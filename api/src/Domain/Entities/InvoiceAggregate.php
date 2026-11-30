@@ -87,6 +87,11 @@ class InvoiceAggregate
         return (string)$this->receiverBusiness->taxAddress;
     }
 
+    public function receiverBusiness(): Business
+    {
+        return $this->receiverBusiness;
+    }
+
     public function invoice(): Invoice
     {
         return $this->invoice;

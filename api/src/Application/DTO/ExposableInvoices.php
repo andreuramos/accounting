@@ -24,6 +24,12 @@ class ExposableInvoices
                 "base_amount" => (string) $invoice->baseAmount(),
                 "vat_amount" => (string) $invoice->vatAmount(),
                 "total_amount" => (string) $invoice->totalAmount(),
+                "base_amount_cents" => $invoice->baseAmount()->amountCents,
+                "vat_amount_cents" => $invoice->vatAmount()->amountCents,
+                "total_amount_cents" => $invoice->totalAmount()->amountCents,
+                "receiver_name" => $invoice->receiverBusiness()->name,
+                "receiver_tax_address_street" => $invoice->receiverBusiness()->taxAddress->street,
+                "receiver_tax_address_zip_code" => $invoice->receiverBusiness()->taxAddress->zip,
             ];
         }
     }
