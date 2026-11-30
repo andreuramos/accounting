@@ -1,9 +1,14 @@
 <?php
 
+use App\Application\Listeners\RenderInvoiceOnInvoiceEmitted;
+use App\Application\Service\EventDispatcher;
+use App\Domain\Events\InvoiceEmittedEvent;
 use App\Infrastructure\Auth\JWTDecoder;
 use App\Infrastructure\Auth\JWTGenerator;
 use App\Infrastructure\Auth\JWTRefreshTokenGenerator;
 use App\Infrastructure\Service\LocalFileSaver;
+use Predis\Client as RedisClient;
+use Predis\ClientInterface as RedisClientInterface;
 
 require_once __DIR__ . '/../../vendor/autoload.php';
 $dotenv = Dotenv\Dotenv::createImmutable(__DIR__.'/../..');
@@ -35,4 +40,15 @@ return [
     LocalFileSaver::class => new LocalFileSaver(
         env('FILE_DIRECTORY')
     ),
+    // Predis connects lazily, on the first command
+    RedisClientInterface::class => new RedisClient([
+        'scheme' => 'tcp',
+        'host' => env('REDIS_HOST') ?: 'redis',
+        'port' => (int) (env('REDIS_PORT') ?: 6379),
+    ]),
+    EventDispatcher::class => DI\create()->constructor([
+        InvoiceEmittedEvent::class => [
+            DI\get(RenderInvoiceOnInvoiceEmitted::class),
+        ],
+    ]),
 ];

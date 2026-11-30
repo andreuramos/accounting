@@ -9,4 +9,11 @@ abstract class Event implements \JsonSerializable
         private readonly \DateTimeInterface $timestamp,
     ) {
     }
+
+    abstract public static function fromArray(array $payload): self;
+
+    public function name(): string
+    {
+        return $this->name;
+    }
 }
