@@ -28,12 +28,29 @@ render/%:
 
 test: test-static test-unit test-integration
 
-test-integration: # runs all tests
+COMPOSE_TEST := docker-compose -f docker-compose.yml -f docker-compose.test.yml
+
+test-integration: # runs integration tests on a throwaway stack (ENV=TEST), removed afterwards
 	mkdir -p api/tmp
-	docker-compose up -d
-	sleep 5
-	docker-compose run api vendor/bin/phinx migrate --configuration=config/phinx.php -e testing
-	docker-compose run api vendor/bin/phpunit --colors=always --testsuite integration
+	$(COMPOSE_TEST) up -d --build mysql-test api-test nginx-test; \
+	status=$$?; \
+	if [ $$status -eq 0 ]; then $(MAKE) --no-print-directory test-integration-wait-db; status=$$?; fi; \
+	if [ $$status -eq 0 ]; then $(COMPOSE_TEST) run --rm api-test vendor/bin/phinx migrate --configuration=config/phinx.php -e testing; status=$$?; fi; \
+	if [ $$status -eq 0 ]; then $(COMPOSE_TEST) run --rm api-test vendor/bin/phpunit --colors=always --testsuite integration; status=$$?; fi; \
+	$(MAKE) --no-print-directory test-integration-clean; \
+	exit $$status
+
+test-integration-wait-db:
+	@echo "waiting for mysql-test..."
+	@for i in $$(seq 1 90); do \
+		$(COMPOSE_TEST) exec -T mysql-test mysqladmin ping -h 127.0.0.1 -uaccounting -paccpwd --silent >/dev/null 2>&1 && exit 0; \
+		sleep 1; \
+	done; echo "mysql-test did not start"; exit 1
+
+test-integration-clean: # removes the test containers (and so the test database) and the test Redis data
+	$(COMPOSE_TEST) stop mysql-test api-test nginx-test
+	$(COMPOSE_TEST) rm -f mysql-test api-test nginx-test
+	docker-compose exec -T redis redis-cli -n 1 flushdb
 
 test-unit:
 	docker-compose run api vendor/bin/phpunit --colors=always --testsuite unit
@@ -51,3 +68,6 @@ migrate:
 
 run-command:
 	docker-compose run -u $(CURRENT_USER) api php config/console.php $(command)
+
+retry-failed-events: # queues the events the worker gave up on again
+	docker-compose exec api php config/console.php events:retry-failed

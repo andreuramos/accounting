@@ -19,7 +19,7 @@ abstract class EndpointTest extends TestCase
     {
         parent::setUp();
         $this->client = new Client([
-            'base_uri' => 'http://nginx/api/',
+            'base_uri' => getenv('API_URL') ?: 'http://nginx-test/api/',
             'http_errors' => false
         ]);
         $this->container = ContainerFactory::create();

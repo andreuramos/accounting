@@ -1,8 +1,6 @@
 <?php
 declare(strict_types=1);
 
-use Phinx\Db\Adapter\MysqlAdapter;
-use Phinx\Db\Adapter\SQLiteAdapter;
 use Phinx\Migration\AbstractMigration;
 
 final class PopulateInvoiceIdInIncomeExpense extends AbstractMigration
@@ -20,16 +18,17 @@ final class PopulateInvoiceIdInIncomeExpense extends AbstractMigration
      */
     public function change(): void
     {
-        $adapter = $this->getAdapter();
-        
+        // the adapter is wrapped by phinx, so compare its type rather than its class
+        $adapterType = $this->getAdapter()->getAdapterType();
+
         $query = '';
-        if ($adapter instanceof MysqlAdapter) {
+        if ($adapterType === 'mysql') {
             $query = '
                 UPDATE income
                 INNER JOIN invoice ON income.id = invoice.income_id
                 SET income.invoice_id = invoice.id;
             ';
-        } elseif ($adapter instanceof SQLiteAdapter) {
+        } elseif ($adapterType === 'sqlite') {
             $query = '
                 UPDATE income
                 SET invoice_id = (

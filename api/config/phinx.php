@@ -4,6 +4,8 @@ require_once __DIR__ . '/../vendor/autoload.php';
 $dotenv = Dotenv\Dotenv::createImmutable(__DIR__.'/..');
 $dotenv->load();
 
+$testMysql = \App\Infrastructure\Environment::TEST->connections()['mysql'];
+
 return
 [
     'paths' => [
@@ -32,12 +34,12 @@ return
             'charset' => 'utf8',
         ],
         'testing' => [
-            'adapter' => 'sqlite',
-            'host' => 'localhost',
-            'name' => 'tmp/testing_db',
-            'user' => '',
-            'pass' => '',
-            'port' => '3306',
+            'adapter' => $testMysql['driver'],
+            'host' => $testMysql['host'],
+            'name' => $testMysql['name'],
+            'user' => $testMysql['user'],
+            'pass' => $testMysql['password'],
+            'port' => $testMysql['port'],
             'charset' => 'utf8',
         ],
     ],

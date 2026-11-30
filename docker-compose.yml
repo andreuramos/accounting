@@ -50,6 +50,7 @@ services:
       DB_PORT: "3306"
       DB_HOST: "mysql"
       PHINX_DB_HOST: "mysql"
+      ENV: "DEV"
 
   worker:
     build: ./api
@@ -69,6 +70,7 @@ services:
       DB_PWD: "accpwd"
       DB_PORT: "3306"
       DB_HOST: "mysql"
+      ENV: "DEV"
     healthcheck:
       disable: true
 

@@ -1,0 +1,40 @@
+# Isolated stack for the integration tests, used with:
+#   docker-compose -f docker-compose.yml -f docker-compose.test.yml ...
+# (see `make test-integration`). Its MySQL keeps its data in memory, so
+# removing the container removes the test database.
+version: "3"
+services:
+  mysql-test:
+    image: mysql:8.1
+    tmpfs:
+      - /var/lib/mysql
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: "accounting-test"
+      MYSQL_USER: "accounting"
+      MYSQL_PASSWORD: "accpwd"
+    networks:
+      - backend-network
+
+  api-test:
+    build: ./api
+    volumes:
+      - ./api:/api
+    depends_on:
+      - mysql-test
+      - redis
+    networks:
+      - backend-network
+    environment:
+      ENV: "TEST"
+      API_URL: "http://nginx-test/api/"
+
+  nginx-test:
+    image: nginx:latest
+    volumes:
+      - ./api:/api
+      - ./site-test.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - api-test
+    networks:
+      - backend-network
