@@ -40,7 +40,7 @@ class EmitInvoiceUseCase
             $invoiceNumber,
             $emitterBusiness->id,
             $receiverBusiness->id,
-            new \DateTime(),
+            $command->date,
         );
 
         $invoiceLines = [];

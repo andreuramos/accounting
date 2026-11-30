@@ -200,6 +200,41 @@ class EmitInvoiceUseCaseTest extends TestCase
         $this->assertEquals($invoiceNumber, $response);
     }
     
+    public function test_creates_invoice_with_command_date(): void
+    {
+        $useCase = $this->buildUseCase();
+        $taxNumber = "B071892093";
+        $date = date_create('2023-06-29');
+        $command = new EmitInvoiceCommand(
+            $this->user,
+            "My Business",
+            "My Business SL",
+            $taxNumber,
+            "Fake st 123",
+            "07001",
+            $date,
+            [['amount' => 10, 'quantity' => 2, 'concept' => "this", 'vat_percent' => 21]],
+        );
+        $this->incomeRepository->save(Argument::type(Income::class))
+            ->willReturn(new Id(123));
+        $this->businessRepository->getByTaxNumber($taxNumber)
+            ->willReturn(new Business(new Id(1), "Receiver", ...$this->generateTaxData()));
+        $this->businessRepository->getByUserIdOrFail($this->user->id())
+            ->willReturn(new Business(new Id(2), "Emitter", ...$this->generateTaxData()));
+        $this->invoiceNumberGenerator->__invoke(Argument::any())
+            ->willReturn(new InvoiceNumber('20230001'));
+
+        $this->invoiceAggregateRepository
+            ->save(Argument::that(
+                fn (InvoiceAggregate $aggregate) =>
+                    $aggregate->invoiceDate()->format('Y-m-d') === '2023-06-29'
+            ))
+            ->shouldBeCalled()
+            ->willReturn(new Id(9));
+
+        $useCase($command);
+    }
+
     public function test_event_published(): void
     {
         $useCase = $this->buildUseCase();
