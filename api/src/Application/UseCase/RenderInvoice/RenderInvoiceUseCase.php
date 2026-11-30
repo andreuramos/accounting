@@ -4,6 +4,7 @@ namespace App\Application\UseCase\RenderInvoice;
 
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Service\FileSaverInterface;
+use App\Domain\Service\InvoicePdfFileName;
 use App\Domain\Service\InvoiceRendererInterface;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceNumber;
@@ -26,7 +27,10 @@ class RenderInvoiceUseCase
 
         $renderedInvoiceContent = ($this->invoiceRenderer)($invoice);
 
-        $invoiceFileName = $command->accountId . "-" . $command->invoiceNumber . ".pdf";
+        $invoiceFileName = InvoicePdfFileName::for(
+            new Id($command->accountId),
+            new InvoiceNumber($command->invoiceNumber),
+        );
         ($this->fileSaver)($renderedInvoiceContent, $invoiceFileName);
     }
 }

@@ -7,6 +7,7 @@ use App\Infrastructure\Controller\CreateIncomeController;
 use App\Infrastructure\Controller\EmitInvoiceController;
 use App\Infrastructure\Controller\GetExpensesController;
 use App\Infrastructure\Controller\GetIncomesController;
+use App\Infrastructure\Controller\GetInvoicePdfController;
 use App\Infrastructure\Controller\GetInvoicesController;
 use App\Infrastructure\Controller\GetUserController;
 use App\Infrastructure\Controller\LoginController;
@@ -53,6 +54,10 @@ $routes = [
         'path' => '/invoice',
         'controller' => EmitInvoiceController::class,
         'method' => 'POST',
+    ], [
+        'path' => '/invoice/pdf',
+        'controller' => GetInvoicePdfController::class,
+        'method' => 'GET',
     ],[
         'path' => '/invoice/receive',
         'controller' => ReceiveInvoiceController::class,

@@ -7,6 +7,7 @@ use App\Infrastructure\Auth\JWTDecoder;
 use App\Infrastructure\Auth\JWTGenerator;
 use App\Infrastructure\Auth\JWTRefreshTokenGenerator;
 use App\Infrastructure\Environment;
+use App\Infrastructure\Service\LocalFileReader;
 use App\Infrastructure\Service\LocalFileSaver;
 use Predis\Client as RedisClient;
 use Predis\ClientInterface as RedisClientInterface;
@@ -37,6 +38,9 @@ return [
         env('JWT_REFRESH_TTL')
     ),
     LocalFileSaver::class => new LocalFileSaver(
+        env('FILE_DIRECTORY')
+    ),
+    LocalFileReader::class => new LocalFileReader(
         env('FILE_DIRECTORY')
     ),
     // Predis connects lazily, on the first command
