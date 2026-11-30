@@ -43,6 +43,25 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         $this->deleteInvoice('20230000232');
     }
     
+    public function test_vat_exempt_invoice_returns_201(): void
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $request = array_merge(self::BASE_REQUEST, [
+            'invoice_number' => '20230000233',
+            'taxes' => 0,
+        ]);
+        $response = $this->client->post('invoice/receive', [
+            'body' => json_encode($request),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        self::assertEquals(201, $response->getStatusCode(), (string) $response->getBody());
+        $this->deleteInvoice('20230000233');
+    }
+
     public function test_repeated_invoice_returns_400(): void
     {
         $this->registerUser($this->email, "");

@@ -53,7 +53,10 @@ class ReceiveInvoiceController extends AuthorizedController
     protected function guardMandatoryParameters(?array $content): void
     {
         foreach (self::MANDATORY_PARAMETERS as $parameter) {
-            if (empty($content[$parameter])) {
+            $isMissing = 'taxes' === $parameter
+                ? !isset($content[$parameter]) || !is_numeric($content[$parameter])
+                : empty($content[$parameter]);
+            if ($isMissing) {
                 throw new MissingMandatoryParameterException($parameter);
             }
         }

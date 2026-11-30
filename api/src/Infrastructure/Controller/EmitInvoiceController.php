@@ -59,10 +59,19 @@ class EmitInvoiceController extends AuthorizedController
     {
         foreach ($requestLines as $line_number => $requestLine) {
             foreach (self::LINE_PARAMETERS as $parameter) {
-                if (empty($requestLine[$parameter])) {
+                if (!$this->hasValue($requestLine, $parameter)) {
                     throw new MissingMandatoryParameterException($parameter . " (in the line $line_number)");
                 }
             }
         }
+    }
+
+    private function hasValue(array $line, string $parameter): bool
+    {
+        if ('vat_percent' === $parameter) {
+            return isset($line[$parameter]) && is_numeric($line[$parameter]);
+        }
+
+        return !empty($line[$parameter]);
     }
 }
