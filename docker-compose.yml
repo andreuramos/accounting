@@ -75,8 +75,12 @@ services:
       disable: true
 
   frontend:
-    image: node:16-alpine
+    image: node:22-alpine
     working_dir: /code
+    # same user as the host, so node_modules stays editable outside the container
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /tmp
     volumes:
       - ./front:/code
     ports:

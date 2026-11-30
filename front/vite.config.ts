@@ -1,17 +1,19 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tsconfigPaths from 'vite-tsconfig-paths'
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
-// https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [
-    react(),
-    tsconfigPaths()
-  ],
+  plugins: [react()],
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+    // the app is reached through nginx on port 8080 (see site.conf)
+    hmr: { clientPort: 8080 },
+  },
   test: {
     environment: 'jsdom',
-    globals: true,
-    setupFiles: './tests/setup.ts',
-    restoreMocks: true,
+    setupFiles: ['./src/test/setup.ts'],
+    css: false,
+    testTimeout: 20_000,
   },
-})
+});

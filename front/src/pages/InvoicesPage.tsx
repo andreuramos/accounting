@@ -1,0 +1,185 @@
+import { ActionIcon, Button, Center, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { IconDownload, IconFileOff, IconPlus } from '@tabler/icons-react';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../api/client';
+import { getInvoicePdf, type Invoice } from '../api/invoices';
+import { useEmittedInvoices, useUser } from '../api/queries';
+import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
+import { PageHeader } from '../components/PageHeader';
+import { QueryError } from '../components/QueryError';
+import { formatCents } from '../lib/money';
+import { currentQuarter, periodRange, type Period, type Quarter } from '../lib/periods';
+
+const YEARS_SHOWN = 6;
+
+async function downloadPdf(invoiceNumber: string, t: TFunction) {
+  try {
+    const blob = await getInvoicePdf(invoiceNumber);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `invoice-${invoiceNumber}.pdf`;
+    link.click();
+    // revoking right away can cancel the download in some browsers
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch (e) {
+    const notReady = e instanceof ApiError && e.status === 409;
+    notifications.show({
+      color: notReady ? 'yellow' : 'red',
+      message: notReady
+        ? t('invoices.pdfNotReady', { number: invoiceNumber })
+        : t('invoices.pdfFailed', { message: (e as Error).message }),
+    });
+  }
+}
+
+export function InvoicesPage() {
+  const { t, i18n } = useTranslation();
+  const now = new Date();
+  const [period, setPeriod] = useState<Period>({ year: now.getFullYear(), quarter: currentQuarter(now) });
+  const user = useUser();
+  const taxNumber = user.data?.tax_data?.tax_number;
+  const invoices = useEmittedInvoices(taxNumber, periodRange(period));
+
+  const rows = useMemo(
+    () =>
+      [...(invoices.data ?? [])].sort(
+        (a, b) => b.invoice_date.localeCompare(a.invoice_date) || b.invoice_number.localeCompare(a.invoice_number),
+      ),
+    [invoices.data],
+  );
+  const totals = rows.reduce(
+    (sum, invoice) => ({
+      base: sum.base + invoice.base_amount_cents,
+      vat: sum.vat + invoice.vat_amount_cents,
+      total: sum.total + invoice.total_amount_cents,
+    }),
+    { base: 0, vat: 0, total: 0 },
+  );
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
+  const years = Array.from({ length: YEARS_SHOWN }, (_, i) => String(now.getFullYear() - i));
+  const hasNoTaxData = user.isSuccess && !user.data.tax_data;
+
+  return (
+    <>
+      <PageHeader
+        title={t('invoices.title')}
+        subtitle={t('invoices.subtitle')}
+        actions={
+          <Button component={Link} to="/invoices/new" leftSection={<IconPlus size={16} />} disabled={hasNoTaxData}>
+            {t('invoices.new')}
+          </Button>
+        }
+      />
+
+      {hasNoTaxData && <MissingTaxDataAlert />}
+
+      <Group mb="md" gap="sm">
+        <Select
+          aria-label={t('periods.year')}
+          data={years}
+          value={String(period.year)}
+          onChange={(year) => year && setPeriod((p) => ({ ...p, year: Number(year) }))}
+          allowDeselect={false}
+          w={110}
+        />
+        <SegmentedControl
+          value={period.quarter === null ? 'year' : String(period.quarter)}
+          onChange={(value) =>
+            setPeriod((p) => ({ ...p, quarter: value === 'year' ? null : (Number(value) as Quarter) }))
+          }
+          data={[
+            { value: 'year', label: t('periods.wholeYear') },
+            ...[1, 2, 3, 4].map((q) => ({ value: String(q), label: t('periods.quarter', { quarter: q }) })),
+          ]}
+        />
+      </Group>
+
+      {user.isError && <QueryError error={user.error} onRetry={() => user.refetch()} />}
+      {invoices.isError && <QueryError error={invoices.error} onRetry={() => invoices.refetch()} />}
+
+      <Paper withBorder radius="md">
+        <Table.ScrollContainer minWidth={720}>
+          <Table verticalSpacing="sm" highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t('invoices.number')}</Table.Th>
+                <Table.Th>{t('invoices.date')}</Table.Th>
+                <Table.Th>{t('invoices.customer')}</Table.Th>
+                <Table.Th ta="right">{t('invoices.base')}</Table.Th>
+                <Table.Th ta="right">{t('invoices.vat')}</Table.Th>
+                <Table.Th ta="right">{t('invoices.total')}</Table.Th>
+                <Table.Th w={48} />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {(user.isPending || invoices.isLoading) &&
+                [0, 1, 2].map((i) => (
+                  <Table.Tr key={i}>
+                    <Table.Td colSpan={7}>
+                      <Skeleton h={20} />
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              {rows.map((invoice: Invoice) => (
+                <Table.Tr key={invoice.invoice_number}>
+                  <Table.Td fw={500}>{invoice.invoice_number}</Table.Td>
+                  <Table.Td>{dateFormat.format(new Date(`${invoice.invoice_date}T00:00:00`))}</Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{invoice.receiver_tax_name}</Text>
+                    <Text size="xs" c="dimmed">
+                      {invoice.receiver_tax_number}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td ta="right">{formatCents(invoice.base_amount_cents)}</Table.Td>
+                  <Table.Td ta="right">{formatCents(invoice.vat_amount_cents)}</Table.Td>
+                  <Table.Td ta="right" fw={500}>
+                    {formatCents(invoice.total_amount_cents)}
+                  </Table.Td>
+                  <Table.Td>
+                    <Tooltip label={t('invoices.download')}>
+                      <ActionIcon
+                        variant="subtle"
+                        aria-label={`${t('invoices.download')} ${invoice.invoice_number}`}
+                        onClick={() => downloadPdf(invoice.invoice_number, t)}
+                      >
+                        <IconDownload size={18} />
+                      </ActionIcon>
+                    </Tooltip>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+            {rows.length > 0 && (
+              <Table.Tfoot>
+                <Table.Tr fw={600}>
+                  <Table.Td colSpan={3}>{t('invoices.periodTotal', { count: rows.length })}</Table.Td>
+                  <Table.Td ta="right">{formatCents(totals.base)}</Table.Td>
+                  <Table.Td ta="right">{formatCents(totals.vat)}</Table.Td>
+                  <Table.Td ta="right">{formatCents(totals.total)}</Table.Td>
+                  <Table.Td />
+                </Table.Tr>
+              </Table.Tfoot>
+            )}
+          </Table>
+        </Table.ScrollContainer>
+
+        {invoices.isSuccess && rows.length === 0 && (
+          <Center py={48}>
+            <Stack align="center" gap={4}>
+              <IconFileOff size={32} color="var(--mantine-color-gray-5)" />
+              <Text fw={500}>{t('invoices.empty')}</Text>
+              <Text size="sm" c="dimmed">
+                {t('invoices.emptyHint')}
+              </Text>
+            </Stack>
+          </Center>
+        )}
+      </Paper>
+    </>
+  );
+}

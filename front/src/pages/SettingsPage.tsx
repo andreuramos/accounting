@@ -1,0 +1,109 @@
+import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { useForm } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { IconInfoCircle } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
+import { queryKeys, useUser } from '../api/queries';
+import { setTaxData, type TaxData, type TaxDataInput } from '../api/user';
+import { PageHeader } from '../components/PageHeader';
+import { QueryError } from '../components/QueryError';
+
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const user = useUser();
+
+  return (
+    <>
+      <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
+      {user.isError && <QueryError error={user.error} onRetry={() => user.refetch()} />}
+      {user.isSuccess &&
+        (user.data.tax_data ? <TaxDataDetails taxData={user.data.tax_data} /> : <TaxDataForm />)}
+    </>
+  );
+}
+
+function TaxDataDetails({ taxData }: { taxData: TaxData }) {
+  const { t } = useTranslation();
+  const fields = [
+    [t('settings.taxName'), taxData.tax_name],
+    [t('settings.taxNumber'), taxData.tax_number],
+    [t('settings.street'), taxData.tax_address_street],
+    [t('settings.zipCode'), taxData.tax_address_zip_code],
+  ];
+
+  return (
+    <Stack maw={720}>
+      <Paper withBorder radius="md" p="lg">
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
+          {fields.map(([label, value]) => (
+            <div key={label}>
+              <Text size="sm" c="dimmed">
+                {label}
+              </Text>
+              <Text fw={500}>{value}</Text>
+            </div>
+          ))}
+        </SimpleGrid>
+      </Paper>
+      <Alert variant="light" color="gray" icon={<IconInfoCircle size={18} />}>
+        {t('settings.readOnly')}
+      </Alert>
+    </Stack>
+  );
+}
+
+function TaxDataForm() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const required = (value: string) => (value.trim() ? null : t('common.required'));
+  const form = useForm<TaxDataInput>({
+    initialValues: { tax_name: '', tax_number: '', tax_address_street: '', tax_address_zip_code: '' },
+    validate: {
+      tax_name: required,
+      tax_number: required,
+      tax_address_street: required,
+      tax_address_zip_code: required,
+    },
+  });
+  const mutation = useMutation({
+    mutationFn: setTaxData,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.user });
+      notifications.show({ color: 'green', message: t('settings.saved') });
+    },
+  });
+
+  const submit = form.onSubmit((values) =>
+    mutation.mutate({
+      tax_name: values.tax_name.trim(),
+      tax_number: values.tax_number.trim(),
+      tax_address_street: values.tax_address_street.trim(),
+      tax_address_zip_code: values.tax_address_zip_code.trim(),
+    }),
+  );
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <Stack maw={720}>
+        <Alert variant="light" icon={<IconInfoCircle size={18} />}>
+          {t('settings.setupHint')}
+        </Alert>
+        {mutation.isError && <Alert color="red">{t('settings.failed', { message: mutation.error.message })}</Alert>}
+        <Paper withBorder radius="md" p="lg">
+          <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <TextInput label={t('settings.taxName')} withAsterisk {...form.getInputProps('tax_name')} />
+            <TextInput label={t('settings.taxNumber')} withAsterisk {...form.getInputProps('tax_number')} />
+            <TextInput label={t('settings.street')} withAsterisk {...form.getInputProps('tax_address_street')} />
+            <TextInput label={t('settings.zipCode')} withAsterisk {...form.getInputProps('tax_address_zip_code')} />
+          </SimpleGrid>
+        </Paper>
+        <Group justify="flex-end">
+          <Button type="submit" loading={mutation.isPending}>
+            {t('common.save')}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}

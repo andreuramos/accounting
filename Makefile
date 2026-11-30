@@ -26,7 +26,10 @@ enter-redis:
 render/%:
 	docker-compose exec api php config/console.php invoice:render 22 $*
 
-test: test-static test-unit test-integration
+test: test-static test-unit test-front test-integration
+
+test-front: # typechecks and runs the frontend tests
+	docker-compose run --rm --no-deps frontend sh -c "npm run typecheck && npm run test:run"
 
 COMPOSE_TEST := docker-compose -f docker-compose.yml -f docker-compose.test.yml
 

@@ -1,0 +1,98 @@
+{
+  "app": {
+    "name": "Accounting"
+  },
+  "nav": {
+    "invoices": "Invoices",
+    "settings": "Business details",
+    "logout": "Log out"
+  },
+  "login": {
+    "title": "Sign in",
+    "subtitle": "Manage your invoices and accounting",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "invalid": "Wrong email or password",
+    "failed": "Could not sign in: {{message}}"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "required": "Required",
+    "loadFailed": "Could not load the data: {{message}}",
+    "retry": "Retry"
+  },
+  "periods": {
+    "year": "Year",
+    "wholeYear": "Whole year",
+    "quarter": "Q{{quarter}}"
+  },
+  "invoices": {
+    "title": "Invoices",
+    "subtitle": "Invoices you have emitted",
+    "new": "New invoice",
+    "empty": "No invoices in this period",
+    "emptyHint": "Emitted invoices will show up here.",
+    "number": "Number",
+    "date": "Date",
+    "customer": "Customer",
+    "base": "Base",
+    "vat": "VAT",
+    "total": "Total",
+    "periodTotal": "Total ({{count}} invoices)",
+    "download": "Download PDF",
+    "pdfNotReady": "The PDF of invoice {{number}} is still being generated. Try again in a few seconds.",
+    "pdfFailed": "Could not download the PDF: {{message}}",
+    "missingTaxData": "Add your business details before emitting your first invoice: they are printed on every invoice.",
+    "addTaxData": "Add business details"
+  },
+  "newInvoice": {
+    "title": "New invoice",
+    "back": "Back to invoices",
+    "customer": "Customer",
+    "previousCustomer": "Previous customer",
+    "previousCustomerPlaceholder": "Pick a customer to fill in their details",
+    "existingCustomer": "This tax ID belongs to an existing customer: their saved details will be used on the invoice.",
+    "customerName": "Name",
+    "customerTaxName": "Legal name",
+    "customerTaxNumber": "Tax ID",
+    "customerAddress": "Address",
+    "customerZipCode": "ZIP code",
+    "date": "Invoice date",
+    "lines": "Lines",
+    "concept": "Concept",
+    "quantity": "Qty",
+    "unitPrice": "Unit price",
+    "vatPercent": "VAT %",
+    "lineTotal": "Amount",
+    "addLine": "Add line",
+    "removeLine": "Remove line",
+    "atLeastOneLine": "Add at least one line",
+    "mustBePositive": "Must be greater than 0",
+    "wholeNumber": "Must be a whole number",
+    "vatRange": "Between 0 and 100",
+    "base": "Base",
+    "vat": "VAT",
+    "total": "Total",
+    "submit": "Emit invoice",
+    "emitted": "Invoice {{number}} emitted. Its PDF will be ready in a few seconds.",
+    "failed": "Could not emit the invoice: {{message}}"
+  },
+  "settings": {
+    "title": "Business details",
+    "subtitle": "Printed as the emitter on your invoices",
+    "taxName": "Legal name",
+    "taxNumber": "Tax ID",
+    "street": "Address",
+    "zipCode": "ZIP code",
+    "saved": "Business details saved",
+    "failed": "Could not save: {{message}}",
+    "readOnly": "Editing business details is not available yet: these details are already printed on your invoices.",
+    "setupHint": "You only need to do this once. These details cannot be edited afterwards yet."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Go to invoices"
+  }
+}

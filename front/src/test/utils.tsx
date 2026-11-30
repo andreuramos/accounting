@@ -1,0 +1,85 @@
+import { render } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
+import type { Invoice } from '../api/invoices';
+import { setSession } from '../api/session';
+import { AppRoutes, createQueryClient, Providers } from '../App';
+
+type Handler = (request: { method: string; url: URL; body: unknown }) => Response | Promise<Response>;
+
+export const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+export interface ApiCall {
+  method: string;
+  path: string;
+  search: URLSearchParams;
+  body: unknown;
+  authorization: string | null;
+}
+
+/**
+ * Replaces fetch with a fake API. Routes are "METHOD path" (path without /api/).
+ * Returns the list of calls made, for assertions.
+ */
+export function mockApi(routes: Record<string, Handler>) {
+  const calls: ApiCall[] = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = new URL(String(input), 'http://localhost');
+    const method = init.method ?? 'GET';
+    const path = url.pathname.replace(/^\/api\//, '');
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    const headers = new Headers(init.headers);
+    calls.push({ method, path, search: url.searchParams, body, authorization: headers.get('Authorization') });
+    const handler = routes[`${method} ${path}`];
+    if (!handler) return new Response(`no mock for ${method} ${path}`, { status: 404 });
+    return handler({ method, url, body });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return calls;
+}
+
+export const taxData = {
+  name: 'Moixa',
+  tax_name: 'Moixa Brewing SL',
+  tax_number: 'B12345678',
+  tax_address_street: 'C Major 1',
+  tax_address_zip_code: '07001',
+};
+
+export function renderApp(path: string, { loggedIn = true }: { loggedIn?: boolean } = {}) {
+  if (loggedIn) setSession({ token: 'token-1', refresh: 'refresh-1' });
+  return render(
+    <Providers queryClient={createQueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </Providers>,
+  );
+}
+
+export function renderWithProviders(ui: ReactElement) {
+  return render(
+    <Providers queryClient={createQueryClient()}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </Providers>,
+  );
+}
+
+export const invoice = (overrides: Partial<Invoice> = {}): Invoice => ({
+  invoice_number: '2026-00087',
+  invoice_date: '2026-11-28',
+  emitter_tax_name: taxData.tax_name,
+  emitter_tax_number: taxData.tax_number,
+  receiver_name: 'Atomic Garden',
+  receiver_tax_name: 'Jaume Pons',
+  receiver_tax_number: '43186666T',
+  receiver_tax_address_street: 'C Major 23',
+  receiver_tax_address_zip_code: '07001',
+  base_amount_cents: 5000,
+  vat_amount_cents: 756,
+  total_amount_cents: 5756,
+  ...overrides,
+});
+
