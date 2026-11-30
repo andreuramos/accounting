@@ -95,6 +95,45 @@ describe('NewInvoicePage', () => {
     expect(screen.getByText(/belongs to an existing customer/)).toBeInTheDocument();
   });
 
+  it.each([
+    ['business name', 'atomic gar'],
+    ['tax name', 'jaume'],
+    ['tax ID', '4318'],
+  ])('finds a previous customer by %s', async (_field, query) => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice': () =>
+        json([
+          invoice(),
+          invoice({
+            receiver_name: 'Cafè Riutort',
+            receiver_tax_name: 'Riutort SL',
+            receiver_tax_number: 'B07111111',
+          }),
+        ]),
+    });
+    renderApp('/invoices/new');
+    const user = userEvent.setup({ delay: null });
+
+    await user.type(await screen.findByRole('textbox', { name: 'Previous customer' }), query);
+
+    expect(await screen.findByRole('option', { name: /Jaume Pons/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Riutort/ })).not.toBeInTheDocument();
+  });
+
+  it('ignores accents when searching by business name', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice': () => json([invoice({ receiver_name: 'Cafè Riutort' })]),
+    });
+    renderApp('/invoices/new');
+    const user = userEvent.setup({ delay: null });
+
+    await user.type(await screen.findByRole('textbox', { name: 'Previous customer' }), 'cafe');
+
+    expect(await screen.findByRole('option', { name: /Jaume Pons/ })).toBeInTheDocument();
+  });
+
   it('shows the API error when emitting fails', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),

@@ -3,8 +3,10 @@ import {
   Alert,
   Anchor,
   Button,
+  type ComboboxItem,
   Divider,
   Group,
+  type OptionsFilter,
   NumberInput,
   Paper,
   Select,
@@ -60,6 +62,20 @@ const emptyLine = (): LineValues => ({
 });
 
 const toNumber = (value: number | string) => (value === '' ? NaN : Number(value));
+
+/** Lowercase and without accents, so "atomic" finds "Atòmic". */
+const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** Customer option: searchable by business name, tax name and tax ID. */
+type CustomerOption = ComboboxItem & { name: string; taxName: string };
+
+const filterCustomers: OptionsFilter = ({ options, search }) => {
+  const query = normalize(search.trim());
+  if (!query) return options;
+  return (options as CustomerOption[]).filter((option) =>
+    [option.name, option.taxName, option.value].some((field) => normalize(field).includes(query)),
+  );
+};
 
 /** Customers of previous invoices, latest details first, one per tax ID. */
 function previousCustomers(invoices: Invoice[]) {
@@ -195,10 +211,28 @@ export function NewInvoicePage() {
               <Select
                 label={t('newInvoice.previousCustomer')}
                 placeholder={t('newInvoice.previousCustomerPlaceholder')}
-                data={customers.map((c) => ({
-                  value: c.receiver_tax_number,
-                  label: `${c.receiver_tax_name} · ${c.receiver_tax_number}`,
-                }))}
+                data={customers.map(
+                  (c): CustomerOption => ({
+                    value: c.receiver_tax_number,
+                    label: `${c.receiver_tax_name} · ${c.receiver_tax_number}`,
+                    name: c.receiver_name,
+                    taxName: c.receiver_tax_name,
+                  }),
+                )}
+                filter={filterCustomers}
+                renderOption={({ option }) => {
+                  const { name, label } = option as CustomerOption;
+                  return (
+                    <div>
+                      <Text size="sm">{label}</Text>
+                      {name && (
+                        <Text size="xs" c="dimmed">
+                          {name}
+                        </Text>
+                      )}
+                    </div>
+                  );
+                }}
                 onChange={fillCustomer}
                 searchable
                 clearable
