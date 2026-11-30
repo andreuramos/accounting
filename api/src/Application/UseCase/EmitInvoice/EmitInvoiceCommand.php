@@ -6,8 +6,6 @@ use App\Domain\Entities\User;
 
 class EmitInvoiceCommand
 {
-    public readonly int $invoiceAmount;
-
     public function __construct(
         public readonly User $user,
         public readonly string $customerName,
@@ -18,10 +16,5 @@ class EmitInvoiceCommand
         public readonly \DateTime $date,
         public readonly array $invoiceLines,
     ) {
-        $invoiceAmount = 0;
-        foreach ($this->invoiceLines as $line) {
-            $invoiceAmount += $line['amount'];
-        }
-        $this->invoiceAmount = $invoiceAmount;
     }
 }

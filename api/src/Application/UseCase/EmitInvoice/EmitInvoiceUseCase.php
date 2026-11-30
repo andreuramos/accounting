@@ -66,7 +66,8 @@ class EmitInvoiceUseCase
         $income = new Income(
             new Id(null),
             $command->user->accountId(),
-            new Money($command->invoiceAmount, 'EUR'),
+            // the income is the base amount, VAT excluded, like expenses
+            $invoiceAggregate->baseAmount(),
             "invoice " . $invoiceNumber,
             $command->date,
             $invoiceId,

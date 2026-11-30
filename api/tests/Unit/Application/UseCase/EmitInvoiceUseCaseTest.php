@@ -235,6 +235,39 @@ class EmitInvoiceUseCaseTest extends TestCase
         $useCase($command);
     }
 
+    public function test_income_is_the_invoice_base_amount(): void
+    {
+        $useCase = $this->buildUseCase();
+        $taxNumber = "B071892093";
+        $command = new EmitInvoiceCommand(
+            $this->user,
+            "My Business",
+            "My Business SL",
+            $taxNumber,
+            "Fake st 123",
+            "07001",
+            date_create('2023-06-29'),
+            [
+                ['amount' => 1000, 'quantity' => 3, 'concept' => "this", 'vat_percent' => 21],
+                ['amount' => 250, 'quantity' => 2, 'concept' => "that", 'vat_percent' => 0],
+            ],
+        );
+        $this->businessRepository->getByTaxNumber($taxNumber)
+            ->willReturn(new Business(new Id(1), "Receiver", ...$this->generateTaxData()));
+        $this->businessRepository->getByUserIdOrFail($this->user->id())
+            ->willReturn(new Business(new Id(2), "Emitter", ...$this->generateTaxData()));
+        $this->invoiceNumberGenerator->__invoke(Argument::any())
+            ->willReturn(new InvoiceNumber('20230001'));
+        $this->invoiceAggregateRepository->save(Argument::any())->willReturn(new Id(9));
+
+        // 3 x 10.00 + 2 x 2.50, VAT excluded
+        $this->incomeRepository->save(Argument::that(
+            fn (Income $income) => $income->amount->amountCents === 3500
+        ))->shouldBeCalled()->willReturn(new Id(1));
+
+        $useCase($command);
+    }
+
     public function test_event_published(): void
     {
         $useCase = $this->buildUseCase();

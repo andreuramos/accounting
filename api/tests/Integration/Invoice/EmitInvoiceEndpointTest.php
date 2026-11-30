@@ -100,6 +100,39 @@ class EmitInvoiceEndpointTest extends EndpointTest
         $this->assertInvoiceExistsInDatabase($this->invoiceNumber);
     }
 
+    public function test_vat_exempt_line_is_accepted_and_income_is_the_base()
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $response = $this->client->post('invoice', [
+            'body' => json_encode([
+                'customer_name' => "CUSTOMER Bar",
+                'customer_tax_name' => "Jaume de s'Atomic",
+                'customer_tax_number' => "435678122F",
+                'customer_tax_address' => "Cardenal despuig 41",
+                'customer_tax_zip_code' => "07013",
+                'date' => '2023-06-27',
+                'lines' => [
+                    ['amount' => 1000, 'concept' => 'Exempt course', 'quantity' => 3, 'vat_percent' => 0],
+                    ['amount' => 500, 'concept' => 'Capsa', 'quantity' => 1, 'vat_percent' => 21],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->invoiceNumber = json_decode((string) $response->getBody(), true)['invoice_number'];
+        $stmt = $this->pdo->prepare(
+            'SELECT income.amount FROM income JOIN invoice ON invoice.id = income.invoice_id
+            JOIN user ON user.business_id = invoice.emitter_id
+            WHERE invoice.number = :number AND user.email = :email'
+        );
+        $stmt->execute([':number' => $this->invoiceNumber, ':email' => $this->email]);
+        $this->assertEquals(3500, $stmt->fetchColumn());
+    }
+
     public function tearDown(): void
     {
         parent::tearDown();
