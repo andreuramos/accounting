@@ -30,6 +30,29 @@ class SetUserTaxDataEndpointTest extends EndpointTest
         $this->assertEquals(200, $response->getStatusCode());
     }
 
+    public function test_setting_tax_data_twice_returns_409()
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $post = fn (string $street) => $this->client->post('user/tax_data', [
+            'body' => json_encode([
+                'tax_name' => "SET TAX DATA TEST",
+                'tax_number' => "B07656566",
+                'tax_address_street' => $street,
+                'tax_address_zip_code' => "07013",
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        $first = $post("First street 1");
+        $second = $post("Second street 2");
+
+        $this->assertEquals(200, $first->getStatusCode());
+        $this->assertEquals(409, $second->getStatusCode());
+        $stmt = $this->pdo->query('SELECT COUNT(*) FROM business WHERE tax_id = "B07656566"');
+        $this->assertEquals(1, $stmt->fetchColumn());
+    }
+
     public function tearDown(): void
     {
         parent::tearDown();

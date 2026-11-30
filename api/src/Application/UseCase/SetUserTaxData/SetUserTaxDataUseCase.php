@@ -2,6 +2,8 @@
 
 namespace App\Application\UseCase\SetUserTaxData;
 
+use App\Domain\Exception\BusinessAlreadySetException;
+use App\Domain\Exception\BusinessNotFoundException;
 use App\Domain\Entities\Business;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
@@ -21,6 +23,7 @@ class SetUserTaxDataUseCase
         if (!$command->taxName) {
             throw new \InvalidArgumentException();
         }
+        $this->guardUserHasNoBusiness($command);
         $address = new Address(
             $command->taxAddressStreet,
             $command->taxAddressZipCode,
@@ -39,5 +42,20 @@ class SetUserTaxDataUseCase
             $command->user->id(),
             $command->taxNumber,
         );
+    }
+
+    /**
+     * Tax data is set once: saving it again would add a second business that the
+     * user is never linked to.
+     */
+    private function guardUserHasNoBusiness(SetUserTaxDataCommand $command): void
+    {
+        try {
+            $this->businessRepository->getByUserIdOrFail($command->user->id());
+        } catch (BusinessNotFoundException) {
+            return;
+        }
+
+        throw new BusinessAlreadySetException();
     }
 }

@@ -4,11 +4,12 @@ namespace App\Infrastructure\Controller;
 
 use App\Application\UseCase\SetUserTaxData\SetUserTaxDataCommand;
 use App\Application\UseCase\SetUserTaxData\SetUserTaxDataUseCase;
-use App\Domain\Exception\MissingMandatoryParameterException;
+use App\Domain\Exception\BusinessAlreadySetException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class SetUserTaxDataController extends AuthorizedController
 {
@@ -40,17 +41,12 @@ class SetUserTaxDataController extends AuthorizedController
             $content['tax_address_street'],
             $content['tax_address_zip_code'],
         );
-        ($this->setTaxDataUseCase)($command);
+        try {
+            ($this->setTaxDataUseCase)($command);
+        } catch (BusinessAlreadySetException $exception) {
+            return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_CONFLICT);
+        }
 
         return new ApiResponse([]);
     }
-
-//    private function guardMandatoryParameters(array $content): void
-//    {
-//        foreach (self::MANDATORY_PARAMETERS as $parameter) {
-//            if (!array_key_exists($parameter, $content)) {
-//                throw new MissingMandatoryParameterException($parameter);
-//            }
-//        }
-//    }
 }
