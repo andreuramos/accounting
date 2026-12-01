@@ -194,7 +194,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     private function getInvoiceLines(Invoice $invoice): array
     {
         $lines = [];
-        $stmt = $this->pdo->prepare("SELECT * FROM invoice_line WHERE invoice_id = :invoice_id;");
+        $stmt = $this->pdo->prepare("SELECT * FROM invoice_line WHERE invoice_id = :invoice_id ORDER BY position;");
         $invoice_id = $invoice->id->getInt();
         $stmt->bindParam(':invoice_id', $invoice_id);
         $stmt->execute();
