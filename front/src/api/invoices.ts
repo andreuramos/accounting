@@ -15,6 +15,22 @@ export interface Invoice {
   total_amount_cents: number;
 }
 
+export interface InvoiceLine {
+  concept: string;
+  quantity: number;
+  unit_price_cents: number;
+  vat_percent: number;
+  base_amount_cents: number;
+  vat_amount_cents: number;
+  total_amount_cents: number;
+}
+
+export interface InvoiceDetail extends Invoice {
+  receiver_tax_address: string;
+  emitter_tax_address: string;
+  lines: InvoiceLine[];
+}
+
 export interface InvoiceFilters {
   emittedBy?: string;
   from?: string;
@@ -42,6 +58,9 @@ export interface EmitInvoiceInput {
 
 export const getInvoices = ({ emittedBy, from, to }: InvoiceFilters) =>
   requestJson<Invoice[]>('invoice', { query: { emitted_by: emittedBy, from, to } });
+
+export const getInvoice = (invoiceNumber: string) =>
+  requestJson<InvoiceDetail>('invoice/detail', { query: { number: invoiceNumber } });
 
 export const emitInvoice = (invoice: EmitInvoiceInput) =>
   requestJson<{ invoice_number: string }>('invoice', { method: 'POST', body: invoice });

@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Anchor,
   Button,
   Center,
   CloseButton,
@@ -14,47 +15,27 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { IconDownload, IconFileOff, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { Link } from 'react-router-dom';
-import { ApiError } from '../api/client';
-import { getInvoicePdf, type Invoice } from '../api/invoices';
+import { Link, useNavigate } from 'react-router-dom';
+import { type Invoice } from '../api/invoices';
 import { useEmittedInvoices, useUser } from '../api/queries';
 import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
+import { downloadInvoicePdf } from '../lib/downloadInvoicePdf';
 import { formatCents } from '../lib/money';
 import { matchesQuery } from '../lib/search';
 import { currentQuarter, periodRange, type Period, type Quarter } from '../lib/periods';
 
 const YEARS_SHOWN = 6;
 
-async function downloadPdf(invoiceNumber: string, t: TFunction) {
-  try {
-    const blob = await getInvoicePdf(invoiceNumber);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `invoice-${invoiceNumber}.pdf`;
-    link.click();
-    // revoking right away can cancel the download in some browsers
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  } catch (e) {
-    const notReady = e instanceof ApiError && e.status === 409;
-    notifications.show({
-      color: notReady ? 'yellow' : 'red',
-      message: notReady
-        ? t('invoices.pdfNotReady', { number: invoiceNumber })
-        : t('invoices.pdfFailed', { message: (e as Error).message }),
-    });
-  }
-}
+const invoicePath = (invoiceNumber: string) => `/invoices/${encodeURIComponent(invoiceNumber)}`;
 
 export function InvoicesPage() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const now = new Date();
   const [period, setPeriod] = useState<Period>({ year: now.getFullYear(), quarter: currentQuarter(now) });
   const user = useUser();
@@ -159,8 +140,21 @@ export function InvoicesPage() {
                   </Table.Tr>
                 ))}
               {rows.map((invoice: Invoice) => (
-                <Table.Tr key={invoice.invoice_number}>
-                  <Table.Td fw={500}>{invoice.invoice_number}</Table.Td>
+                <Table.Tr
+                  key={invoice.invoice_number}
+                  onClick={() => navigate(invoicePath(invoice.invoice_number))}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <Table.Td fw={500}>
+                    <Anchor
+                      component={Link}
+                      to={invoicePath(invoice.invoice_number)}
+                      onClick={(event) => event.stopPropagation()}
+                      inherit
+                    >
+                      {invoice.invoice_number}
+                    </Anchor>
+                  </Table.Td>
                   <Table.Td>{dateFormat.format(new Date(`${invoice.invoice_date}T00:00:00`))}</Table.Td>
                   <Table.Td>
                     <Text size="sm">{invoice.receiver_tax_name}</Text>
@@ -178,7 +172,11 @@ export function InvoicesPage() {
                       <ActionIcon
                         variant="subtle"
                         aria-label={`${t('invoices.download')} ${invoice.invoice_number}`}
-                        onClick={() => downloadPdf(invoice.invoice_number, t)}
+                        onClick={(event) => {
+                          // the row opens the invoice
+                          event.stopPropagation();
+                          downloadInvoicePdf(invoice.invoice_number, t);
+                        }}
                       >
                         <IconDownload size={18} />
                       </ActionIcon>

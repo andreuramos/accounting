@@ -98,5 +98,20 @@
   "notFound": {
     "title": "Page not found",
     "back": "Go to invoices"
+  },
+  "invoice": {
+    "back": "Back to invoices",
+    "title": "Invoice {{number}}",
+    "customer": "Customer",
+    "issuer": "Issued by",
+    "lines": "Lines",
+    "concept": "Concept",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price",
+    "base": "Base",
+    "vat": "VAT",
+    "total": "Total",
+    "download": "Download PDF",
+    "notFound": "Invoice {{number}} does not exist, or it is not one of yours."
   }
 }

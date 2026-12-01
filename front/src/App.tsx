@@ -9,6 +9,7 @@ import { AuthProvider } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
 import { AppLayout } from './components/AppLayout';
 import i18n from './i18n';
+import { InvoicePage } from './pages/InvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { NewInvoicePage } from './pages/NewInvoicePage';
@@ -37,6 +38,7 @@ export function AppRoutes() {
           <Route index element={<Navigate to="/invoices" replace />} />
           <Route path="/invoices" element={<InvoicesPage />} />
           <Route path="/invoices/new" element={<NewInvoicePage />} />
+          <Route path="/invoices/:number" element={<InvoicePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

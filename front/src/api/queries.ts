@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { getInvoices, type InvoiceFilters } from './invoices';
+import { ApiError } from './client';
+import { getInvoice, getInvoices, type InvoiceFilters } from './invoices';
 import { getUser } from './user';
 
 export const queryKeys = {
   user: ['user'] as const,
   invoices: (filters: InvoiceFilters) => ['invoices', filters] as const,
   allInvoices: ['invoices'] as const,
+  invoice: (invoiceNumber: string) => ['invoices', 'detail', invoiceNumber] as const,
 };
 
 export const useUser = () => useQuery({ queryKey: queryKeys.user, queryFn: getUser });
@@ -17,5 +19,14 @@ export function useEmittedInvoices(taxNumber: string | undefined, period?: { fro
     queryKey: queryKeys.invoices(filters),
     queryFn: () => getInvoices(filters),
     enabled: Boolean(taxNumber),
+  });
+}
+
+/** One invoice with its lines. A missing invoice (404) is not retried. */
+export function useInvoice(invoiceNumber: string) {
+  return useQuery({
+    queryKey: queryKeys.invoice(invoiceNumber),
+    queryFn: () => getInvoice(invoiceNumber),
+    retry: (failureCount, error) => !(error instanceof ApiError && error.status === 404) && failureCount < 3,
   });
 }
