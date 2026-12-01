@@ -34,7 +34,7 @@ describe('InvoicePage', () => {
   it('shows the customer and the lines with their prices', async () => {
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET invoice/detail': () => json(detail),
+      'GET invoice/2026-00087': () => json(detail),
     });
     renderApp('/invoices/2026-00087');
 
@@ -46,13 +46,13 @@ describe('InvoicePage', () => {
     expect(screen.getByText('Jaume Pons')).toBeInTheDocument();
     expect(screen.getByText('Atomic Garden')).toBeInTheDocument();
     expect(screen.getByText('€95.38')).toBeInTheDocument();
-    expect(calls.find((c) => c.path === 'invoice/detail')!.search.get('number')).toBe('2026-00087');
+    expect(calls.some((c) => c.path === 'invoice/2026-00087')).toBe(true);
   });
 
   it('explains when the invoice does not exist', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET invoice/detail': () => json({ error: 'not found' }, 404),
+      'GET invoice/2026-99999': () => json({ error: 'not found' }, 404),
     });
     renderApp('/invoices/2026-99999');
 
@@ -63,7 +63,7 @@ describe('InvoicePage', () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
       'GET invoice': () => json([invoice()]),
-      'GET invoice/detail': () => json(detail),
+      'GET invoice/2026-00087': () => json(detail),
     });
     renderApp('/invoices');
     const user = userEvent.setup({ delay: null });

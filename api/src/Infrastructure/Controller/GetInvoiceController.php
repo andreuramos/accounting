@@ -5,7 +5,6 @@ namespace App\Infrastructure\Controller;
 use App\Application\UseCase\GetInvoice\GetInvoiceCommand;
 use App\Application\UseCase\GetInvoice\GetInvoiceUseCase;
 use App\Domain\Exception\InvoiceNotFoundException;
-use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
@@ -25,10 +24,7 @@ class GetInvoiceController extends AuthorizedController
     public function __invoke(Request $request): ApiResponse
     {
         $this->auth($request);
-        $invoiceNumber = (string) $request->query->get('number', '');
-        if ('' === $invoiceNumber) {
-            throw new MissingMandatoryParameterException('number');
-        }
+        $invoiceNumber = (string) $request->attributes->get('number');
 
         try {
             $invoice = ($this->getInvoiceUseCase)(

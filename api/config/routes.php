@@ -56,11 +56,11 @@ $routes = [
         'controller' => EmitInvoiceController::class,
         'method' => 'POST',
     ], [
-        'path' => '/invoice/detail',
+        'path' => '/invoice/{number}',
         'controller' => GetInvoiceController::class,
         'method' => 'GET',
     ], [
-        'path' => '/invoice/pdf',
+        'path' => '/invoice/{number}/pdf',
         'controller' => GetInvoicePdfController::class,
         'method' => 'GET',
     ],[

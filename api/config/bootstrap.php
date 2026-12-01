@@ -24,6 +24,7 @@ $container = ContainerFactory::create();
 
 try {
     $parameters = $matcher->match($context->getPathInfo());
+    $request->attributes->add($parameters);
     $controller = $container->get($parameters['controller']);
     $response = $controller($request);
 } catch (RouteNotFoundException | ResourceNotFoundException $exception) {

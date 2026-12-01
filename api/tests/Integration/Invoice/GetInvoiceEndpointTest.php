@@ -13,18 +13,9 @@ class GetInvoiceEndpointTest extends EndpointTest
 
     public function test_unauthorized_fails(): void
     {
-        $response = $this->client->get('invoice/detail?number=1');
+        $response = $this->client->get('invoice/1');
 
         $this->assertEquals(401, $response->getStatusCode());
-    }
-
-    public function test_missing_number_fails(): void
-    {
-        $this->loginWithBusiness();
-
-        $response = $this->getInvoice('');
-
-        $this->assertEquals(400, $response->getStatusCode());
     }
 
     public function test_unknown_invoice_returns_404(): void
@@ -111,7 +102,7 @@ class GetInvoiceEndpointTest extends EndpointTest
 
     private function getInvoice(string $invoiceNumber)
     {
-        return $this->client->get('invoice/detail?number=' . urlencode($invoiceNumber), [
+        return $this->client->get('invoice/' . rawurlencode($invoiceNumber), [
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
         ]);
     }

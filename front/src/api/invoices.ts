@@ -56,16 +56,19 @@ export interface EmitInvoiceInput {
   lines: InvoiceLineInput[];
 }
 
+/** API path of one invoice: invoice/{number} */
+const invoicePath = (invoiceNumber: string) => `invoice/${encodeURIComponent(invoiceNumber)}`;
+
 export const getInvoices = ({ emittedBy, from, to }: InvoiceFilters) =>
   requestJson<Invoice[]>('invoice', { query: { emitted_by: emittedBy, from, to } });
 
 export const getInvoice = (invoiceNumber: string) =>
-  requestJson<InvoiceDetail>('invoice/detail', { query: { number: invoiceNumber } });
+  requestJson<InvoiceDetail>(invoicePath(invoiceNumber));
 
 export const emitInvoice = (invoice: EmitInvoiceInput) =>
   requestJson<{ invoice_number: string }>('invoice', { method: 'POST', body: invoice });
 
 export async function getInvoicePdf(invoiceNumber: string): Promise<Blob> {
-  const response = await request('invoice/pdf', { query: { number: invoiceNumber } });
+  const response = await request(`${invoicePath(invoiceNumber)}/pdf`);
   return response.blob();
 }

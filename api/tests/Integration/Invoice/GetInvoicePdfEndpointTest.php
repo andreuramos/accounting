@@ -18,18 +18,9 @@ class GetInvoicePdfEndpointTest extends EndpointTest
 
     public function test_unauthorized_fails(): void
     {
-        $response = $this->client->get('invoice/pdf?number=1');
+        $response = $this->client->get('invoice/1/pdf');
 
         $this->assertEquals(401, $response->getStatusCode());
-    }
-
-    public function test_missing_number_fails(): void
-    {
-        $this->loginWithBusiness();
-
-        $response = $this->getPdf('');
-
-        $this->assertEquals(400, $response->getStatusCode());
     }
 
     public function test_unknown_invoice_returns_404(): void
@@ -124,7 +115,7 @@ class GetInvoicePdfEndpointTest extends EndpointTest
 
     private function getPdf(string $invoiceNumber)
     {
-        return $this->client->get('invoice/pdf?number=' . urlencode($invoiceNumber), [
+        return $this->client->get('invoice/' . rawurlencode($invoiceNumber) . '/pdf', [
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
         ]);
     }

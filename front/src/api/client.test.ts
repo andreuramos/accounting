@@ -52,9 +52,9 @@ describe('API client', () => {
 
   it('turns API errors into ApiError with their message', async () => {
     setSession({ token: 'token-1', refresh: 'refresh-1' });
-    mockApi({ 'GET invoice/pdf': () => json({ error: 'The PDF of invoice 1 is not generated yet' }, 409) });
+    mockApi({ 'GET invoice/1/pdf': () => json({ error: 'The PDF of invoice 1 is not generated yet' }, 409) });
 
-    const error = await requestJson('invoice/pdf').catch((e) => e);
+    const error = await requestJson('invoice/1/pdf').catch((e) => e);
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 409, message: 'The PDF of invoice 1 is not generated yet' });

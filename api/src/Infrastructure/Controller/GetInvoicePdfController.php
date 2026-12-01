@@ -6,7 +6,6 @@ use App\Application\UseCase\GetInvoicePdf\GetInvoicePdfCommand;
 use App\Application\UseCase\GetInvoicePdf\GetInvoicePdfUseCase;
 use App\Domain\Exception\InvoiceNotFoundException;
 use App\Domain\Exception\InvoicePdfNotReadyException;
-use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
@@ -27,10 +26,7 @@ class GetInvoicePdfController extends AuthorizedController
     public function __invoke(Request $request): Response
     {
         $this->auth($request);
-        $invoiceNumber = (string) $request->query->get('number', '');
-        if ('' === $invoiceNumber) {
-            throw new MissingMandatoryParameterException('number');
-        }
+        $invoiceNumber = (string) $request->attributes->get('number');
 
         try {
             $pdf = ($this->getInvoicePdfUseCase)(
