@@ -32,6 +32,7 @@ import { PageHeader } from '../components/PageHeader';
 import { computeTotals, lineBaseCents } from '../lib/invoiceTotals';
 import { eurosToCents, formatCents } from '../lib/money';
 import { toIsoDate } from '../lib/periods';
+import { matchesQuery } from '../lib/search';
 
 interface LineValues {
   key: number;
@@ -63,17 +64,12 @@ const emptyLine = (): LineValues => ({
 
 const toNumber = (value: number | string) => (value === '' ? NaN : Number(value));
 
-/** Lowercase and without accents, so "atomic" finds "Atòmic". */
-const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-
 /** Customer option: searchable by business name, tax name and tax ID. */
 type CustomerOption = ComboboxItem & { name: string; taxName: string };
 
 const filterCustomers: OptionsFilter = ({ options, search }) => {
-  const query = normalize(search.trim());
-  if (!query) return options;
   return (options as CustomerOption[]).filter((option) =>
-    [option.name, option.taxName, option.value].some((field) => normalize(field).includes(query)),
+    matchesQuery(search, [option.name, option.taxName, option.value]),
   );
 };
 
