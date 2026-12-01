@@ -4,14 +4,236 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
+- **Fix the GitHub Actions pipeline: `docker-compose` not found.** Size: small.
+  `make up` fails in CI with `make: docker-compose: No such file or directory`. GitHub's
+  `ubuntu-latest` runners no longer ship the standalone Compose v1 (`docker-compose`, end of life
+  since 2023), only Compose v2 as a Docker plugin (`docker compose`, with a space). The Makefile
+  calls `docker-compose` 22 times. Locally it still works because this machine has v1 (1.17.1)
+  and no v2 plugin, so switching the Makefile to `docker compose` would break it here instead.
+  Fix:
+  - One `DOCKER_COMPOSE` variable in the Makefile, detected once: `docker compose` when the plugin
+    exists, `docker-compose` otherwise, overridable (`make up DOCKER_COMPOSE=…`). Every rule uses
+    it; `COMPOSE_TEST` builds on it.
+  - The pipeline (`.github/workflows/test_php.yml`): `actions/checkout@v3` → `@v4` (v3 runs on a
+    deprecated Node version), a meaningful workflow name ("Tests" instead of "PHP Composer"), and
+    run the whole suite, not only unit tests: `test-static`, `test-front`, `test-integration`.
+    No `make up` either: the test rules start what they need (`up` starts the dev stack, including
+    the Vite dev server).
+  - Drop the obsolete `version: "3"` from `docker-compose.yml`, which Compose v2 warns about.
+  - Check v2 differences that could bite: container names change from `accounting_mysql_1` to
+    `accounting-mysql-1` (nothing refers to them by name today), and `run` behaves the same.
+  Recommended locally: install the Compose v2 plugin. v1.17 is from 2017 and gets no fixes; the
+  variable keeps both working meanwhile.
+- **Bank account (IBAN) as an account setting.** Size: small.
+  The IBAN printed in every invoice PDF is hard-coded in `DompdfInvoiceRenderer.php` (line 61,
+  since `e325bae9`), so every account's invoices ask customers to pay into the same bank account.
+  Wrong as soon as a second account exists.
+  - Account setting: IBAN (optional), with a section in the settings page. Validated on save
+    (format and mod-97 check digits), shown grouped by four (`ES97 0128 …`) in the PDF.
+  - Store the IBAN on the invoice when emitting it, so changing bank account later does not alter
+    invoices already emitted if their PDF is rendered again.
+  - The PDF payment footer shows "Payment by bank transfer to IBAN …" when set, and nothing when
+    not.
+  - The form 303 already asks for an IBAN (`Manual303FormCommand`); prefill it from the setting.
+  Open questions:
+  - One IBAN per account, or several (e.g. a different bank per customer)?
+  - Other payment details on the invoice: the bank's name, a BIC/SWIFT for foreign customers, or
+    payment terms text ("Payment within 30 days")? Ties in with the payment-status item.
+  - Is the repository public? The IBAN is in its history. It is printed on every invoice anyway,
+    so not a secret, but worth knowing.
 - **Hide stack traces from error responses outside DEV/TEST.** The catch-all in
   `api/config/bootstrap.php` returns the exception class, message and full stack trace as the
   response body, which exposes file paths and internals in production. Use
   `App\Infrastructure\Environment::current()` to keep the details in DEV/TEST and answer a plain
   "Internal server error" otherwise, logging the details instead. Changes how every unexpected
   error looks, so its own commit. Also: `getCode() ?? 500` never falls back for a code of 0.
+- **Equivalence surcharge (recargo de equivalencia) per invoice line.** Size: large.
+  Emitted invoices to retailers under this regime must charge the surcharge on top of VAT, and each
+  line can have its own rate. Each line gets a surcharge rate, default 0%, picked from a dropdown of
+  the legal rates. Each one goes with a VAT rate: 5.2% with 21%, 1.4% with 10%, 0.5% with 4%, and
+  1.75% for tobacco; there were also temporary ones (0.62% with 5%, 0.26% with 2%). Check the
+  current list against the law (Ley 37/1992, art. 161) before building.
+  What it touches:
+  - DB: a new `invoice_line.equivalence_surcharge_percent` column. The unused
+    `invoice.retail_surcharge` column (migration `20250811213331`) goes, unless it holds data.
+  - Domain: `InvoiceLine` gets a surcharge `Percentage` and amount; `InvoiceAggregate` gets a
+    surcharge total, and the invoice total becomes base + VAT + surcharge.
+  - API: emit invoice takes an optional `equivalence_surcharge_percent` per line (default 0). The
+    invoice list and detail return the surcharge amounts.
+  - PDF template: surcharge per line and as a total, shown only when the invoice has any.
+  - Frontend: a dropdown on each line of the invoice form, the form totals, the invoice page and
+    the list.
+  - Bookkeeping: like VAT, the surcharge is not income (the income stays the base). Form 303 is
+    filled in by hand today, so nothing there changes yet; it has its own boxes (16 to 24) if the
+    form is ever computed from invoices.
+  Open questions:
+  - The surcharge rate follows from the line's VAT rate. Should the dropdown offer only the rate
+    that matches the line's VAT (0% or that one), or every rate?
+  - In practice the regime belongs to the customer: a retailer is charged on every line. Would a
+    "customer under equivalence surcharge" flag that fills in the lines help, or is choosing per
+    line enough?
+  - Received invoices (expenses) can also carry it, as a cost for you, if you buy from
+    wholesalers. Is that in scope?
+- **Delivery and payment status of invoices.** Size: medium.
+  Record on each invoice whether the order has been delivered and whether it has been paid, to know
+  what is pending. These are follow-up facts, not invoice content: they can change after the
+  invoice is emitted and are not printed on the PDF.
+  Proposal: store dates instead of yes/no (`delivered_on`, `paid_on`, empty while pending). A date
+  answers "since when" and allows cash-flow views later; "delivered?" is just "has a date".
+  What it touches:
+  - DB: two nullable date columns on `invoice` (it has only number, parties and date today).
+  - Domain/API: a use case to mark an invoice delivered or paid, or to clear it. It would be
+    `PATCH /invoice/{number}` with `{"delivered_on": "2026-12-01", "paid_on": null}`, which follows
+    the path conventions. The list and detail responses return both fields.
+  - Frontend: status badges in the invoice list (delivered, paid, pending), "Mark as delivered" and
+    "Mark as paid" actions on the invoice page (date defaults to today), and a status filter in the
+    list ("unpaid" is the usual question).
+  Open questions:
+  - Is a date enough, or do you also need how it was paid (transfer, cash, card) or partial
+    payments?
+  - Does "delivered" apply to every invoice, or only to orders with goods (services have nothing to
+    deliver)? If only some, delivery could be "not applicable".
+  - Due dates: do invoices have payment terms (e.g. 30 days), so overdue ones can be flagged?
+  - Payment status for received invoices (what you owe suppliers) too, or only emitted ones?
+- **Customer language for invoices and other documents.** Size: large, best split in three.
+  Some customers want their invoices, and any future message from the app, in their own language.
+  The account sets a default language in its settings; each customer can override it, when created
+  from the invoice form or later from a customer page.
+  Today: businesses are global rows matched by tax number and shared by every account. If two
+  accounts invoice the same customer they share one row, so a per-customer setting cannot live on
+  `business`. The PDF template (`InvoiceTemplate/invoice.php`) is in Spanish, with no translations.
+  Proposed parts:
+  1. **Customers per account.** A `customer` table (account, business, language, and later other
+     per-customer settings such as the equivalence surcharge regime or payment terms), filled from
+     the existing invoices. A customer list and page in the frontend to see and edit them. This is
+     also the place for other customer data the backlog will need.
+  2. **Account settings: default language.** A setting on the account (not the user), with its
+     section in the settings page. New customers get it unless the invoice form says otherwise.
+  3. **Translated invoice PDF.** Template strings in translation files, one per language, picked
+     from the customer's language when rendering. Dates and amounts formatted for that language.
+  Open questions:
+  - Which languages? (Spanish, Catalan, English?)
+  - Legal: Spanish invoices may be issued in other languages, but the tax agency can ask for a
+    translation. Check whether a bilingual invoice (Spanish plus the customer's language) is
+    preferable.
+  - Only documents, or the app's own interface language as well? The UI is English-only today
+    (i18next is already in place, so adding languages there is cheap).
+  - Should invoices already emitted keep their language if the customer's language changes later?
+    (Proposal: yes, store the language on each invoice when emitting it.)
+  - Related: for an existing customer, the backend keeps the stored name and address and ignores
+    what is typed in the invoice form (`getOrCreateReceiverBusiness`; the form warns about it).
+    There is no way to update a customer's address today: the customer page would add one. Since
+    businesses are shared, editing one would change it for every account that invoices it, which
+    is one more reason for per-account customers.
+
+- **Expense tracking, with or without a received invoice.** Size: large, best split in four.
+  Record what the business spends: a list with filters, a creation form, a detail page for each
+  expense or received invoice, the invoice file (PDF or photo) and its payment status.
+  Today:
+  - `expense` and `income` are two tables with the same columns: account, amount (cents, VAT
+    excluded), description, date, optional `invoice_id`. Entities, repositories, use cases and
+    endpoints are duplicated (`/expense`, `/income`); the tests already call them "Transaction".
+  - `POST /invoice/receive` creates a received invoice (supplier as emitter) plus its expense, but
+    with a single line, and VAT given as an amount, from which a percentage is worked out.
+  - No frontend for expenses yet. No file upload anywhere (`LocalFileSaver` only writes the PDFs we
+    render).
+  Proposal, data model:
+  - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
+    lines, so a received invoice gets the same detail page and line handling as an emitted one.
+  - Merge `income` and `expense` into one `movement` table with a `direction` (income | expense),
+    instead of signed amounts, which are easy to get wrong. Same columns, so the merge is a
+    rename plus a data migration, and it removes the duplicated code. Balances and reports become
+    one query. "Transaction" is avoided as a name because it clashes with database transactions.
+  - Payment status comes from the payment-status item (`paid_on`, and a due date), on the invoice
+    when there is one, on the movement when there is not.
+  Proposed parts:
+  1. **Merge income and expense into `movement`** (refactor, no behaviour change, API unchanged).
+  2. **Received invoices like emitted ones:** several lines, a VAT percent per line (as in the emit
+     form), the supplier picked from previous ones. Replaces the single-line `invoice/receive`.
+  3. **Attachments:** upload a PDF or a picture (JPEG, PNG, and HEIC, which iPhones use) to an
+     expense or received invoice. Stored outside the web root, size limit, type checked from the
+     content and not from the name, served only to its account. Pictures shown on the page, PDFs
+     downloaded.
+  4. **Frontend:** an expenses list (filters: period, supplier, paid or due, with or without
+     invoice), a form (without invoice: date, concept, amount, VAT; with invoice: the full
+     received invoice), and a detail page with the file.
+  Open questions:
+  - VAT is only deductible with a full invoice; a simplified one (ticket) has limits. Should an
+    expense without invoice record VAT at all, or only a total? Affects form 303.
+  - Categories (rent, supplies, travel, materials…) for reports and the income tax return, or not
+    for now?
+  - Suppliers have the same problem as customers: businesses are shared by all accounts. The
+    "customers per account" part of the customer language item could cover both, as contacts with
+    a role (customer, supplier).
+  - Is the expense amount always VAT-excluded, as incomes are now, with VAT in the invoice? (It is
+    today, keep it.)
+  - Should a received invoice file be read automatically (amounts, supplier, date filled in from
+    the PDF or photo)? Large on its own; an idea for later.
+
+- **Consistent invoice writes: transaction, outbox, idempotent consumers.** Size: medium to large.
+  Emitting or receiving an invoice writes several things: business, invoice, lines, income or
+  expense, and the `InvoiceEmitted` event to Redis. Idea: create the income or expense
+  asynchronously from the event, and make sure nothing is left half done if a step fails.
+  Problems found today, even before going async:
+  - No database transaction anywhere (`beginTransaction` is never called). The invoice row and its
+    lines are separate statements, so a failure in between leaves an invoice without lines. That
+    invoice then cannot be loaded: `InvoiceAggregate` throws on empty lines. The same goes for an
+    invoice without its income.
+  - Dual write: the event goes to Redis after the MySQL writes. If Redis is down, or the process
+    dies in between, the invoice exists but its PDF is never rendered. The other way round is not
+    possible today, but it would be with a transaction (event published, then rollback).
+  - Redis has no volume or persistence configured in `docker-compose.yml`, so queued events are lost
+    when its container is recreated.
+  - Invoice numbers are "last one + 1" (`findLastEmittedByBusiness`) and `invoice.number` has a
+    plain, non-unique index. Two invoices emitted at the same time can get the same number. (Its
+    own bug, and the first thing to fix.)
+  - `POST /invoice` has no protection against a double click or a retried request: it emits two
+    invoices.
+  Proposal, in steps:
+  1. Unique `(emitter_id, number)` on `invoice`, and retry the numbering on conflict.
+  2. One database transaction per use case: invoice, lines and income or expense commit together
+     or not at all. This alone solves the inconsistency, because they all live in one database.
+  3. Transactional outbox: the event is written to an `outbox` table inside that same transaction,
+     and a relay in the worker moves it to Redis and marks it sent. The event is published if and
+     only if the invoice was committed, and is delivered at least once.
+  4. Idempotent consumers: at-least-once means an event can arrive twice. Each consumer must give
+     the same result when run twice: a unique `income.invoice_id`, an "already rendered" check, or
+     an inbox table of processed event ids.
+  5. Optional, mainly for learning: move the income or expense creation to a consumer of the event,
+     now safe thanks to 3 and 4. The trade-off is eventual consistency: right after emitting, the
+     income can take a moment to show up.
+  6. Idempotency keys on `POST /invoice` and `POST /invoice/receive`: the client sends a key per
+     attempt; a repeated key returns the first result instead of emitting again.
+  7. Safety nets: retries with exponential backoff (today a failed event is re-queued at once), a
+     reconciliation command that finds invoices without income or PDF and fixes them, and Redis
+     persistence (AOF and a volume).
+  Note: compensating by deleting the invoice when a later step fails is not an option here.
+  Spanish invoices must be numbered without gaps, and an emitted invoice is corrected with a
+  rectifying invoice, not deleted. Recovery has to go forward (retry until done), not backward.
+  Open question: is step 5 worth it for this app, or is the transaction (step 2) enough, keeping
+  the queue for side effects outside the database (PDFs, emails)?
 
 ## Later
+
+- **Custom invoice PDF filename.** Size: small to medium.
+  The downloaded PDF is always `invoice-<number>.pdf`; people file invoices with their own naming
+  (e.g. `2026-11-28-Atomic Garden-2026-00087.pdf`, or just the number). The account sets a filename
+  pattern in its settings, with placeholders, and a preview of the result for a sample invoice.
+  Today the name is built twice: the API's `Content-Disposition` (`GetInvoicePdfController`) and
+  the frontend's `link.download` (`downloadInvoicePdf.ts`), and the frontend one wins. Build it
+  only in the backend, and have the frontend use the name from `Content-Disposition`. The file
+  stored on disk keeps its internal name (`<account>-<number>.pdf`).
+  Placeholders: `{number}`, `{date}` (invoice date, `YYYY-MM-DD`, so files sort by date),
+  `{customer}` (business name), `{customer_tax_name}`, `{year}`, `{quarter}`. Default pattern:
+  `invoice-{number}`, the current name.
+  Filenames must be safe on every system: remove `/ \ : * ? " < > |`, trim spaces and dots, cap
+  the length, and keep accents (sent with `filename*`, RFC 6266) with an ASCII fallback.
+  Open questions:
+  - "Timestamp": the invoice date, or the moment of the download? (Proposal: the invoice date; a
+    download time changes every time you download the same invoice.)
+  - "Business name": the customer's, or your own business's (useful if you run several)?
+  - Should the word "invoice" follow the customer's language (`factura-…`) once the customer
+    language feature exists? It would be a `{doc}` placeholder.
 
 - **Search invoices by line concept.** Answers "what did I charge customer X for product Y" without
   opening invoices one by one. Needs the lines in the search (backend filter or a dedicated
@@ -21,6 +243,65 @@ Most important first within each section. Each item: what and why, then open que
 - **Received invoices: their own detail page.** `/invoice/{number}` only finds emitted invoices.
   Received invoice numbers are chosen by each supplier and can collide, so they need another
   identifier (supplier + number, or an id).
+
+- **Income tax withholding (retención de IRPF) on invoices.** Size: medium to large. A
+  withholding rate per invoice (common ones: 15%, 7% for the first years of activity, 19% for
+  rentals), subtracted from the total the customer pays: total = base + VAT + surcharge −
+  withholding. Emitted invoices (customers who withhold from you) and received ones (professionals
+  you withhold from). Needed by forms 130, 111 and 190. Same shape as the equivalence surcharge
+  item; worth designing both together. Open: per invoice or per line (normally per invoice)?
+
+### Tax Agency forms
+
+A page per form and period that lists every box (casilla) the user has to fill in on the Tax
+Agency's website: its number, its official label, the value, and how the value was obtained (which
+invoices and movements add up to it, with links). It is a guide for filling the forms in, not a
+filing: nothing is sent to the Tax Agency.
+
+Open questions for all of them:
+- **Is the business a self-employed person (autónomo) or a company (SL)?** It decides which forms
+  apply: 130 is only for self-employed people in direct estimation; a company pays corporate tax
+  instead (forms 200 and 202), which is not in the list. Fixture data uses "Moixa Brewing SL".
+- Should the page also produce the Tax Agency's import file where one exists (as the 303 code
+  tried), or is the guide enough?
+- Each form's boxes are checked against the Tax Agency's instructions for the year before it is
+  built, and kept per year, since box numbers and rules change.
+
+- **Tax forms foundation.** Size: medium. Everything the form pages share: period selector
+  (quarter or year), totals by period, by VAT rate and by contact from invoices and movements, a
+  "box" component (number, label, value, copy button, "where does this come from"), per-year box
+  definitions, and warnings when data is missing (e.g. an invoice without VAT rate).
+  Today: `POST /form/303` exists, but its value inputs are typed by hand (`Manual303FormUseCase`,
+  accrued VAT fixed at 21%), and `TA303FormRenderer` has no implementation or DI binding, so the
+  endpoint cannot work. Replaced by this.
+- **Form 303: quarterly VAT return.** Size: medium. Accrued VAT from emitted invoices, by rate
+  (21%, 10%, 4%, plus 0%/exempt), equivalence surcharge collected, deductible VAT from received
+  invoices; result, compensation of previous periods' credit. Needs: received invoices with VAT per
+  line (expenses item), equivalence surcharge item. The only form with all its basic data almost
+  available today.
+- **Form 390: annual VAT summary.** Size: medium, once 303 exists. The four quarters of 303 added
+  up, by rate, plus the year's total operations. Mostly the 303 totals for the whole year. Open:
+  check whether this taxpayer is exempt from filing it.
+- **Form 130: quarterly income tax prepayment (self-employed).** Size: medium. Year-to-date income
+  minus deductible expenses, 20% of the result, minus income tax withheld by customers, minus the
+  previous quarters' payments. Needs: deductible expenses (expenses item, likely with categories),
+  income tax withholding on emitted invoices (see below). Only if the business is self-employed.
+- **Form 111: quarterly income tax withheld from others.** Size: medium to large. Income tax the
+  business withheld when paying professionals (their invoices carry a withholding, e.g. 15%) and
+  employees' wages, to be paid to the Tax Agency. Needs: withholding on received invoices; payroll
+  is not in the app at all. Open: are there employees, or only professionals' invoices?
+- **Form 190: annual summary of withholdings.** Size: medium, once 111 exists. Every person the
+  business withheld income tax from during the year, with their tax ID, amounts paid and withheld,
+  and key. Needs: per-contact totals (contacts per account) and the 111 data.
+- **Form 347: annual operations with third parties.** Size: medium. Every customer and supplier
+  with whom the year's operations exceed €3,005.06 VAT included, with their tax ID and the total per
+  quarter. Excludes operations already reported elsewhere (e.g. with withholding, in form 190).
+  Needs: contacts per account (customers and suppliers), received invoices.
+
+New dependency found: **income tax withholding (retención de IRPF) on invoices**, emitted (if the
+customer withholds, common for professionals) and received (professionals you pay). Forms 130, 111
+and 190 need it; no invoice has it today. It is its own item, next to the equivalence surcharge
+one, and works the same way (a rate per invoice, subtracted from the total instead of added).
 
 ## Ideas
 
