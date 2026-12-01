@@ -1,6 +1,21 @@
-import { ActionIcon, Button, Center, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, Tooltip } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Center,
+  CloseButton,
+  Group,
+  Paper,
+  SegmentedControl,
+  Select,
+  Skeleton,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Tooltip,
+} from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconDownload, IconFileOff, IconPlus } from '@tabler/icons-react';
+import { IconDownload, IconFileOff, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -12,6 +27,7 @@ import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
 import { formatCents } from '../lib/money';
+import { matchesQuery } from '../lib/search';
 import { currentQuarter, periodRange, type Period, type Quarter } from '../lib/periods';
 
 const YEARS_SHOWN = 6;
@@ -44,14 +60,18 @@ export function InvoicesPage() {
   const user = useUser();
   const taxNumber = user.data?.tax_data?.tax_number;
   const invoices = useEmittedInvoices(taxNumber, periodRange(period));
+  const [customerQuery, setCustomerQuery] = useState('');
 
   const rows = useMemo(
     () =>
-      [...(invoices.data ?? [])].sort(
-        (a, b) => b.invoice_date.localeCompare(a.invoice_date) || b.invoice_number.localeCompare(a.invoice_number),
-      ),
-    [invoices.data],
+      (invoices.data ?? [])
+        .filter((invoice) => matchesQuery(customerQuery, [invoice.receiver_name, invoice.receiver_tax_name]))
+        .sort(
+          (a, b) => b.invoice_date.localeCompare(a.invoice_date) || b.invoice_number.localeCompare(a.invoice_number),
+        ),
+    [invoices.data, customerQuery],
   );
+  const isFiltered = customerQuery.trim() !== '';
   const totals = rows.reduce(
     (sum, invoice) => ({
       base: sum.base + invoice.base_amount_cents,
@@ -97,6 +117,19 @@ export function InvoicesPage() {
             ...[1, 2, 3, 4].map((q) => ({ value: String(q), label: t('periods.quarter', { quarter: q }) })),
           ]}
         />
+        <TextInput
+          aria-label={t('invoices.customerFilter')}
+          placeholder={t('invoices.customerFilter')}
+          leftSection={<IconSearch size={16} />}
+          rightSection={
+            isFiltered && (
+              <CloseButton aria-label={t('invoices.clearFilter')} onClick={() => setCustomerQuery('')} size="sm" />
+            )
+          }
+          value={customerQuery}
+          onChange={(event) => setCustomerQuery(event.currentTarget.value)}
+          w={{ base: '100%', sm: 280 }}
+        />
       </Group>
 
       {user.isError && <QueryError error={user.error} onRetry={() => user.refetch()} />}
@@ -132,7 +165,7 @@ export function InvoicesPage() {
                   <Table.Td>
                     <Text size="sm">{invoice.receiver_tax_name}</Text>
                     <Text size="xs" c="dimmed">
-                      {invoice.receiver_tax_number}
+                      {[invoice.receiver_name, invoice.receiver_tax_number].filter(Boolean).join(' · ')}
                     </Text>
                   </Table.Td>
                   <Table.Td ta="right">{formatCents(invoice.base_amount_cents)}</Table.Td>
@@ -172,9 +205,11 @@ export function InvoicesPage() {
           <Center py={48}>
             <Stack align="center" gap={4}>
               <IconFileOff size={32} color="var(--mantine-color-gray-5)" />
-              <Text fw={500}>{t('invoices.empty')}</Text>
+              <Text fw={500}>
+                {isFiltered ? t('invoices.noMatches', { query: customerQuery.trim() }) : t('invoices.empty')}
+              </Text>
               <Text size="sm" c="dimmed">
-                {t('invoices.emptyHint')}
+                {isFiltered ? t('invoices.noMatchesHint') : t('invoices.emptyHint')}
               </Text>
             </Stack>
           </Center>

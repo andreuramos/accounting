@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { invoice, json, mockApi, renderApp, taxData } from '../test/utils';
 
@@ -44,5 +45,56 @@ describe('InvoicesPage', () => {
     renderApp('/invoices');
 
     expect(await screen.findByText('No invoices in this period')).toBeInTheDocument();
+  });
+
+  describe('customer filter', () => {
+    function setUpTwoCustomers() {
+      mockApi({
+        'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+        'GET invoice': () =>
+          json([
+            invoice(),
+            invoice({
+              invoice_number: '2026-00088',
+              receiver_name: 'Cafè Riutort',
+              receiver_tax_name: 'Riutort SL',
+              receiver_tax_number: 'B07111111',
+              base_amount_cents: 10000,
+              vat_amount_cents: 2100,
+              total_amount_cents: 12100,
+            }),
+          ]),
+      });
+      renderApp('/invoices');
+      return userEvent.setup({ delay: null });
+    }
+
+    it.each([
+      ['business name', 'cafe riu'],
+      ['tax name', 'riutort sl'],
+    ])('keeps only the invoices of a customer by %s, with their totals', async (_field, query) => {
+      const user = setUpTwoCustomers();
+      await screen.findByText('2026-00088');
+
+      await user.type(screen.getByRole('textbox', { name: 'Filter by customer' }), query);
+
+      const rows = screen.getAllByRole('row');
+      // header, the matching invoice, totals
+      expect(rows).toHaveLength(3);
+      expect(within(rows[1]).getByText('2026-00088')).toBeInTheDocument();
+      expect(within(rows[2]).getByText('€121.00')).toBeInTheDocument();
+    });
+
+    it('explains when no invoice matches and can be cleared', async () => {
+      const user = setUpTwoCustomers();
+      await screen.findByText('2026-00088');
+
+      await user.type(screen.getByRole('textbox', { name: 'Filter by customer' }), 'nobody');
+      expect(screen.getByText('No invoices for "nobody" in this period')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Clear filter' }));
+      expect(screen.getByText('2026-00087')).toBeInTheDocument();
+      expect(screen.getByText('2026-00088')).toBeInTheDocument();
+    });
   });
 });
