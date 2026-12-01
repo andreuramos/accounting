@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Application\DTO;
+
+use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\ValueObject\InvoiceLine;
+
+/**
+ * An invoice as the API exposes it: amounts both formatted and in cents.
+ */
+class ExposableInvoice
+{
+    public static function summary(InvoiceAggregate $invoice): array
+    {
+        return [
+            "invoice_number" => $invoice->invoiceNumber()->number,
+            "invoice_date" => $invoice->invoiceDate()->format("Y-m-d"),
+            "emitter_tax_name" => $invoice->emitterTaxName(),
+            "emitter_tax_number" => $invoice->emitterTaxNumber(),
+            "emitter_tax_address" => $invoice->emitterTaxAddress(),
+            "receiver_tax_name" => $invoice->receiverTaxName(),
+            "receiver_tax_number" => $invoice->receiverTaxNumber(),
+            "receiver_tax_address" => $invoice->receiverTaxAddress(),
+            "base_amount" => (string) $invoice->baseAmount(),
+            "vat_amount" => (string) $invoice->vatAmount(),
+            "total_amount" => (string) $invoice->totalAmount(),
+            "base_amount_cents" => $invoice->baseAmount()->amountCents,
+            "vat_amount_cents" => $invoice->vatAmount()->amountCents,
+            "total_amount_cents" => $invoice->totalAmount()->amountCents,
+            "receiver_name" => $invoice->receiverBusiness()->name,
+            "receiver_tax_address_street" => $invoice->receiverBusiness()->taxAddress->street,
+            "receiver_tax_address_zip_code" => $invoice->receiverBusiness()->taxAddress->zip,
+        ];
+    }
+
+    /**
+     * The summary plus its lines, in the order they were invoiced.
+     */
+    public static function withLines(InvoiceAggregate $invoice): array
+    {
+        return self::summary($invoice) + [
+            "lines" => array_map(
+                fn (InvoiceLine $line) => [
+                    "concept" => $line->product,
+                    "quantity" => $line->quantity,
+                    "unit_price_cents" => $line->amount->amountCents,
+                    "vat_percent" => $line->vat_percentage->value,
+                    "base_amount_cents" => $line->baseAmount()->amountCents,
+                    "vat_amount_cents" => $line->vatAmount()->amountCents,
+                    "total_amount_cents" => $line->totalAmount()->amountCents,
+                ],
+                $invoice->invoiceLines(),
+            ),
+        ];
+    }
+}
