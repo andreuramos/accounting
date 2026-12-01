@@ -1,5 +1,6 @@
 .idea
 .DS_Store
+.vscode/
 api/config/definitions/shared-values.json
 api/tmp/
 api/uploads/
