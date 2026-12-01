@@ -19,11 +19,13 @@ class InvoiceLine
 
     public function vatAmount(): Money
     {
-        return new Money(
+        // rounded per line, like the invoice VAT total
+        return new Money((int) round(
             $this->amount->amountCents *
-            $this->quantity *
-            ($this->vat_percentage->value / 100)
-        );
+            $this->vat_percentage->value *
+            $this->quantity
+            / 100
+        ));
     }
 
     public function totalAmount(): Money

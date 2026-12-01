@@ -53,4 +53,13 @@ class InvoiceLineTest extends TestCase
         self::assertInstanceOf(Money::class, $totalAmount);
         self::assertEquals(2420, $totalAmount->amountCents);
     }
+
+    public function test_rounds_vat_amount_to_cents(): void
+    {
+        // 3 x 12.50 at 21% is 7.875 VAT
+        $invoiceLine = new InvoiceLine("product", 3, new Money(1250), new Percentage(21.00));
+
+        self::assertEquals(788, $invoiceLine->vatAmount()->amountCents);
+        self::assertEquals(4538, $invoiceLine->totalAmount()->amountCents);
+    }
 }
