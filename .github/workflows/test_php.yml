@@ -1,4 +1,4 @@
-name: PHP Composer
+name: Tests
 
 on:
   push:
@@ -10,22 +10,50 @@ permissions:
   contents: read
 
 jobs:
-  build:
-
+  backend:
+    name: Backend (style and unit tests)
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
 
     - name: generate dotenv
       run: cp api/.env.sample api/.env
 
-    - name: Build Docker environment
-      run: make up
-
-    - name: Init BE
+    - name: install backend dependencies
       run: make init-be
 
-    - name: run phpunit
+    - name: code style
+      run: make test-static
+
+    - name: unit tests
       run: make test-unit
 
+  frontend:
+    name: Frontend (typecheck and tests)
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: generate dotenv
+      run: cp api/.env.sample api/.env
+
+    - name: install frontend dependencies
+      run: make init-front
+
+    - name: typecheck and tests
+      run: make test-front
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: generate dotenv
+      run: cp api/.env.sample api/.env
+
+    - name: install backend dependencies
+      run: make init-be
+
+    - name: integration tests
+      run: make test-integration

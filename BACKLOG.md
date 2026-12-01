@@ -4,26 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Fix the GitHub Actions pipeline: `docker-compose` not found.** Size: small.
-  `make up` fails in CI with `make: docker-compose: No such file or directory`. GitHub's
-  `ubuntu-latest` runners no longer ship the standalone Compose v1 (`docker-compose`, end of life
-  since 2023), only Compose v2 as a Docker plugin (`docker compose`, with a space). The Makefile
-  calls `docker-compose` 22 times. Locally it still works because this machine has v1 (1.17.1)
-  and no v2 plugin, so switching the Makefile to `docker compose` would break it here instead.
-  Fix:
-  - One `DOCKER_COMPOSE` variable in the Makefile, detected once: `docker compose` when the plugin
-    exists, `docker-compose` otherwise, overridable (`make up DOCKER_COMPOSE=…`). Every rule uses
-    it; `COMPOSE_TEST` builds on it.
-  - The pipeline (`.github/workflows/test_php.yml`): `actions/checkout@v3` → `@v4` (v3 runs on a
-    deprecated Node version), a meaningful workflow name ("Tests" instead of "PHP Composer"), and
-    run the whole suite, not only unit tests: `test-static`, `test-front`, `test-integration`.
-    No `make up` either: the test rules start what they need (`up` starts the dev stack, including
-    the Vite dev server).
-  - Drop the obsolete `version: "3"` from `docker-compose.yml`, which Compose v2 warns about.
-  - Check v2 differences that could bite: container names change from `accounting_mysql_1` to
-    `accounting-mysql-1` (nothing refers to them by name today), and `run` behaves the same.
-  Recommended locally: install the Compose v2 plugin. v1.17 is from 2017 and gets no fixes; the
-  variable keeps both working meanwhile.
 - **Bank account (IBAN) as an account setting.** Size: small.
   The IBAN printed in every invoice PDF is hard-coded in `DompdfInvoiceRenderer.php` (line 61,
   since `e325bae9`), so every account's invoices ask customers to pay into the same bank account.
@@ -317,6 +297,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- fix: GitHub Actions pipeline works with Compose v2 (Makefile detects `docker compose` or
+  `docker-compose`), runs the whole test suite
 - `14b29268` fix: return 405 with the allowed methods instead of 500 for an unsupported method
 - `f6bf7659` fix: round invoice line VAT to cents instead of truncating
 - `49295321` fix: load invoice lines in the order they were invoiced
