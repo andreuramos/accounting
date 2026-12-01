@@ -195,6 +195,43 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Later
 
+- **Customer invoicing channel: how each customer gets their invoices.** Size: large, in three
+  parts.
+  Each customer has a preferred channel (email, WhatsApp, Telegram, Instagram, other) and the
+  contact for it: an email address, a phone number (stored as `+34…`, E.164), or a username.
+  Several contacts per customer are possible; one is the preferred one. Depends on customers per
+  account (customer language item), where this data lives, with its fields on the customer page and
+  in the invoice form when creating a customer.
+  What each channel allows; the apps' rules limit what can be automated:
+  - **Email:** can be fully automated (send the PDF attached from the invoice page, or on
+    emitting). Needs a sending service (SMTP or a provider) and a sender domain set up so mail is
+    not marked as spam (SPF, DKIM).
+  - **WhatsApp:** sending automatically needs the WhatsApp Business Platform (Meta business
+    verification, pre-approved message templates, a cost per conversation). Without it: a
+    "Send via WhatsApp" button opening a chat with the customer (`wa.me/<number>`) with the text
+    filled in, and the user attaches the PDF or sends a link to it.
+  - **Telegram:** a bot can only message people who started a chat with it first, so the customer
+    would have to opt in once. Otherwise the same "open the chat" approach (`t.me/<username>`).
+  - **Instagram:** the messaging API only answers people who wrote first, within 24 hours, so in
+    practice it is manual: open the profile, send it yourself.
+  - On phones, the browser's share sheet (Web Share API) can hand the PDF file itself to any app
+    (WhatsApp, Telegram, Instagram…). Probably the most useful option for the non-email channels.
+  Proposed parts:
+  1. **Contact data:** channel and contacts per customer, validated (email format, phone number).
+  2. **Sending helpers:** on the invoice page, a "Send" action for the customer's channel: email
+     sent by the app, a share sheet or "open chat" for the rest. Message text in the customer's
+     language (customer language item).
+  3. **Sent record:** when and how each invoice was sent ("sent by email on 2026-12-01"), shown
+     with the delivery and payment status.
+  Open questions:
+  - Should the app send emails itself (needs the sending setup above), or is opening the mail app
+    with everything filled in (`mailto:`) enough to start?
+  - Sharing a link instead of the file needs a public link to the PDF: a signed link that expires,
+    since invoices hold personal data. OK, or files only?
+  - Which channels besides these four?
+  - Customers' emails and phone numbers are personal data (GDPR) when the customer is a person:
+    only what is needed, and deleted with the customer.
+
 - **Custom invoice PDF filename.** Size: small to medium.
   The downloaded PDF is always `invoice-<number>.pdf`; people file invoices with their own naming
   (e.g. `2026-11-28-Atomic Garden-2026-00087.pdf`, or just the number). The account sets a filename
