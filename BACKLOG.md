@@ -323,8 +323,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: IBAN as an account setting (`GET`/`PATCH /account`, settings page), printed on the
-  invoice PDF from the account when rendering, instead of hard-coded
+- `483d24fd` feat: IBAN as an account setting (`GET`/`PATCH /account`, settings page), printed
+  on the invoice PDF from the account when rendering, instead of hard-coded
 - `1695d6b6` fix: GitHub Actions pipeline works with Compose v2 (Makefile detects
   `docker compose` or `docker-compose`), runs the whole test suite
 - `14b29268` fix: return 405 with the allowed methods instead of 500 for an unsupported method
