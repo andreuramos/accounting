@@ -93,7 +93,13 @@
     "saved": "Business details saved",
     "failed": "Could not save: {{message}}",
     "readOnly": "Editing business details is not available yet: these details are already printed on your invoices.",
-    "setupHint": "You only need to do this once. These details cannot be edited afterwards yet."
+    "setupHint": "You only need to do this once. These details cannot be edited afterwards yet.",
+    "bankAccount": {
+      "title": "Bank account",
+      "iban": "IBAN",
+      "ibanHint": "Printed on your invoices so customers can pay by bank transfer. Leave it empty to print none.",
+      "saved": "Bank account saved"
+    }
   },
   "notFound": {
     "title": "Page not found",

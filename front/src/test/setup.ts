@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { notifications } from '@mantine/notifications';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import '../i18n';
@@ -32,6 +33,7 @@ window.getComputedStyle = (element) => getComputedStyle(element);
 
 afterEach(() => {
   cleanup();
+  notifications.clean();
   localStorage.clear();
   vi.unstubAllGlobals();
 });

@@ -1,10 +1,11 @@
-import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { queryKeys, useUser } from '../api/queries';
+import { formatIban, updateAccount, type Account } from '../api/account';
+import { queryKeys, useAccount, useUser } from '../api/queries';
 import { setTaxData, type TaxData, type TaxDataInput } from '../api/user';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
@@ -19,7 +20,57 @@ export function SettingsPage() {
       {user.isError && <QueryError error={user.error} onRetry={() => user.refetch()} />}
       {user.isSuccess &&
         (user.data.tax_data ? <TaxDataDetails taxData={user.data.tax_data} /> : <TaxDataForm />)}
+      <BankAccountSection />
     </>
+  );
+}
+
+function BankAccountSection() {
+  const { t } = useTranslation();
+  const account = useAccount();
+
+  return (
+    <Stack maw={720} mt="xl">
+      <Title order={3}>{t('settings.bankAccount.title')}</Title>
+      {account.isError && <QueryError error={account.error} onRetry={() => account.refetch()} />}
+      {account.isSuccess && <BankAccountForm account={account.data} />}
+    </Stack>
+  );
+}
+
+function BankAccountForm({ account }: { account: Account }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const form = useForm({ initialValues: { iban: account.iban ? formatIban(account.iban) : '' } });
+  const mutation = useMutation({
+    mutationFn: updateAccount,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.account });
+      notifications.show({ color: 'green', message: t('settings.bankAccount.saved') });
+    },
+  });
+
+  const submit = form.onSubmit((values) => mutation.mutate({ iban: values.iban.trim() || null }));
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <Stack>
+        {mutation.isError && <Alert color="red">{t('settings.failed', { message: mutation.error.message })}</Alert>}
+        <Paper withBorder radius="md" p="lg">
+          <TextInput
+            label={t('settings.bankAccount.iban')}
+            description={t('settings.bankAccount.ibanHint')}
+            placeholder="ES91 2100 0418 4502 0005 1332"
+            {...form.getInputProps('iban')}
+          />
+        </Paper>
+        <Group justify="flex-end">
+          <Button type="submit" loading={mutation.isPending}>
+            {t('common.save')}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
   );
 }
 

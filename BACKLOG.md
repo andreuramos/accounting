@@ -4,23 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Bank account (IBAN) as an account setting.** Size: small.
-  The IBAN printed in every invoice PDF is hard-coded in `DompdfInvoiceRenderer.php` (line 61,
-  since `e325bae9`), so every account's invoices ask customers to pay into the same bank account.
-  Wrong as soon as a second account exists.
-  - Account setting: IBAN (optional), with a section in the settings page. Validated on save
-    (format and mod-97 check digits), shown grouped by four (`ES97 0128 …`) in the PDF.
-  - Store the IBAN on the invoice when emitting it, so changing bank account later does not alter
-    invoices already emitted if their PDF is rendered again.
-  - The PDF payment footer shows "Payment by bank transfer to IBAN …" when set, and nothing when
-    not.
-  - The form 303 already asks for an IBAN (`Manual303FormCommand`); prefill it from the setting.
-  Open questions:
-  - One IBAN per account, or several (e.g. a different bank per customer)?
-  - Other payment details on the invoice: the bank's name, a BIC/SWIFT for foreign customers, or
-    payment terms text ("Payment within 30 days")? Ties in with the payment-status item.
-  - Is the repository public? The IBAN is in its history. It is printed on every invoice anyway,
-    so not a secret, but worth knowing.
 - **Business logo as an account setting.** Size: small to medium. Same problem as the IBAN: the
   PDF header prints `api/uploads/moixa.png` for every account (`DompdfInvoiceRenderer`), and the
   file is not in the repository, so a fresh install has no logo. Since the fix that came with the
@@ -340,6 +323,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: IBAN as an account setting (`GET`/`PATCH /account`, settings page), printed on the
+  invoice PDF from the account when rendering, instead of hard-coded
 - `1695d6b6` fix: GitHub Actions pipeline works with Compose v2 (Makefile detects
   `docker compose` or `docker-compose`), runs the whole test suite
 - `14b29268` fix: return 405 with the allowed methods instead of 500 for an unsupported method
