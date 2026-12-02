@@ -7,21 +7,36 @@ use PHPUnit\Framework\TestCase;
 
 class LocalFileSaverTest extends TestCase
 {
-    private const TEST_BASE_PATH = 'tmp/';
+    private string $basePath;
+
+    public function setUp(): void
+    {
+        parent::setUp();
+        $this->basePath = $this->createFreshTemporaryDirectory();
+    }
+
+    private function createFreshTemporaryDirectory(): string
+    {
+        $path = sys_get_temp_dir() . '/' . uniqid('local-file-saver-', true) . '/';
+        mkdir($path);
+
+        return $path;
+    }
 
     public function test_saves_file_with_contents(): void
     {
-        $localFileSaver = new LocalFileSaver(self::TEST_BASE_PATH);
-        
-        $file_route = $localFileSaver("hello", "hello.txt");     
-        
+        $localFileSaver = new LocalFileSaver($this->basePath);
+
+        $file_route = $localFileSaver("hello", "hello.txt");
+
         $this->assertFileExists($file_route);
-        $file_contents = file_get_contents($file_route);
-        $this->assertEquals($file_contents, "hello");
+        $this->assertEquals("hello", file_get_contents($file_route));
     }
-    
+
     public function tearDown(): void
     {
-        unlink(self::TEST_BASE_PATH . "hello.txt");
+        @unlink($this->basePath . "hello.txt");
+        @rmdir($this->basePath);
+        parent::tearDown();
     }
 }

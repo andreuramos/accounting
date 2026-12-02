@@ -21,6 +21,12 @@ Most important first within each section. Each item: what and why, then open que
     payment terms text ("Payment within 30 days")? Ties in with the payment-status item.
   - Is the repository public? The IBAN is in its history. It is printed on every invoice anyway,
     so not a secret, but worth knowing.
+- **Business logo as an account setting.** Size: small to medium. Same problem as the IBAN: the
+  PDF header prints `api/uploads/moixa.png` for every account (`DompdfInvoiceRenderer`), and the
+  file is not in the repository, so a fresh install has no logo. Since the fix that came with the
+  CI pipeline, the PDF is rendered without a logo when the file is missing. Next: upload a logo
+  (PNG or JPEG, size limit) in the settings page, stored per account, printed when set. Shares the
+  upload handling with the expense attachments.
 - **Hide stack traces from error responses outside DEV/TEST.** The catch-all in
   `api/config/bootstrap.php` returns the exception class, message and full stack trace as the
   response body, which exposes file paths and internals in production. Use

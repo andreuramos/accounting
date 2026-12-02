@@ -50,6 +50,8 @@ Everything runs in Docker through the Makefile (it includes `api/.env`):
 - Tests come with every change: unit tests with Prophecy for use cases, integration tests through
   HTTP (`api/tests/Integration`, extending `EndpointTest`), and page tests on the frontend with a
   mocked API (`front/src/test/utils.tsx`).
+- No comments or docblocks unless the code can't say it itself: clear names and types come first.
+  Comment only non-obvious reasons (a workaround, a surprising constraint), never what the code does.
 - Commits: conventional commit messages (`feat:`, `fix:`, `refactor:`, `test:`, `build:`). Split
   work into logical commits; each bug fix in its own commit, apart from features.
 - Before committing, show the diff and the full changed code, propose the message and wait for the

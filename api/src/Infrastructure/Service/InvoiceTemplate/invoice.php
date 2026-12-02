@@ -93,7 +93,10 @@
     <!-- Header -->
     <div class="header">
         <div class="logo">
-            <img src="<?= $logo ?>" alt="Moixa" style="max-width: 100%; height: auto;">
+            <?php if ($logo) : ?>
+                <img src="<?= $logo ?>" alt="<?= $this->e($emitter['tax_name']) ?>"
+                     style="max-width: 100%; height: auto;">
+            <?php endif ?>
         </div>
         <div class="invoice-info">
             <h1>FACTURA</h1>

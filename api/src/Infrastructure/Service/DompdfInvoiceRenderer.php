@@ -11,6 +11,13 @@ use League\Plates\Engine;
 
 class DompdfInvoiceRenderer implements InvoiceRendererInterface
 {
+    private const DEFAULT_LOGO_PATH = __DIR__ . "/../../../uploads/moixa.png";
+
+    public function __construct(
+        private readonly string $logoPath = self::DEFAULT_LOGO_PATH,
+    ) {
+    }
+
     public function __invoke(InvoiceAggregate $invoiceAggregate): string
     {
         $options = new Options();
@@ -63,10 +70,16 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
         ]);
     }
 
-    private function getLogoContents(): string
+    private function getLogoContents(): ?string
     {
-        $image = base64_encode(file_get_contents(__DIR__ . "/../../../uploads/moixa.png"));
+        if (!is_file($this->logoPath)) {
+            return null;
+        }
+        $image = file_get_contents($this->logoPath);
+        if (false === $image) {
+            return null;
+        }
 
-        return "data:image/png;base64," . $image;
+        return "data:image/png;base64," . base64_encode($image);
     }
 }
