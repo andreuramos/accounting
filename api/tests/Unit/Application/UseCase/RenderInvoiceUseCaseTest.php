@@ -4,14 +4,15 @@ namespace Test\Unit\Application\UseCase;
 
 use App\Application\UseCase\RenderInvoice\RenderInvoiceCommand;
 use App\Application\UseCase\RenderInvoice\RenderInvoiceUseCase;
-use App\Domain\Entities\Invoice;
+use App\Domain\Entities\Account;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Exception\InvoiceNotFoundException;
+use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Service\FileSaverInterface;
 use App\Domain\Service\InvoiceRendererInterface;
-use App\Domain\ValueObject\InvoiceLine;
-use App\Domain\ValueObject\Percentage;
+use App\Domain\ValueObject\Iban;
+use App\Domain\ValueObject\Id;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -23,12 +24,15 @@ class RenderInvoiceUseCaseTest extends TestCase
     private $invoiceAggregateRepository;
     private $invoiceRenderer;
     private $fileSaver;
+    private $accountRepository;
 
     public function setUp(): void
     {
         $this->invoiceAggregateRepository = $this->prophesize(InvoiceAggregateRepositoryInterface::class);
         $this->invoiceRenderer = $this->prophesize(InvoiceRendererInterface::class);
         $this->fileSaver = $this->prophesize(FileSaverInterface::class);
+        $this->accountRepository = $this->prophesize(AccountRepositoryInterface::class);
+        $this->accountRepository->getByIdOrFail(Argument::any())->willReturn(new Account(new Id(1), new Id(1)));
     }
 
     public function test_throws_exception_when_invoice_not_found(): void
@@ -53,7 +57,7 @@ class RenderInvoiceUseCaseTest extends TestCase
         $this->fileSaver->__invoke(Argument::cetera())
             ->willReturn("file/url.pdf");
         
-        $this->invoiceRenderer->__invoke($invoiceAggregate)
+        $this->invoiceRenderer->__invoke($invoiceAggregate, null)
             ->shouldBeCalled()
             ->willReturn("filecontents");
         
@@ -61,6 +65,24 @@ class RenderInvoiceUseCaseTest extends TestCase
         $useCase($command);
     }
     
+    public function test_renders_with_the_iban_of_the_account(): void
+    {
+        $command = new RenderInvoiceCommand(1, "2026001");
+        $invoiceAggregate = $this->createMock(InvoiceAggregate::class);
+        $this->invoiceAggregateRepository->findByAccountIdAndNumber(Argument::cetera())
+            ->willReturn($invoiceAggregate);
+        $iban = new Iban('ES9121000418450200051332');
+        $this->accountRepository->getByIdOrFail(Argument::that(fn (Id $id) => $id->getInt() === 1))
+            ->willReturn(new Account(new Id(1), new Id(1), $iban));
+        $this->fileSaver->__invoke(Argument::cetera())->willReturn("file/url.pdf");
+
+        $this->invoiceRenderer->__invoke($invoiceAggregate, $iban)
+            ->shouldBeCalled()
+            ->willReturn("filecontents");
+
+        $this->buildUseCase()($command);
+    }
+
     public function test_saves_invoice_file(): void
     {
         $command = new RenderInvoiceCommand(1,"2025001");
@@ -90,6 +112,7 @@ class RenderInvoiceUseCaseTest extends TestCase
             $this->invoiceAggregateRepository->reveal(),
             $this->invoiceRenderer->reveal(),
             $this->fileSaver->reveal(),
+            $this->accountRepository->reveal(),
         );
     }
 }

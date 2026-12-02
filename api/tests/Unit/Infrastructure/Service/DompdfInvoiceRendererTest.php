@@ -6,6 +6,7 @@ use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\ValueObject\Address;
+use App\Domain\ValueObject\Iban;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
@@ -20,9 +21,34 @@ class DompdfInvoiceRendererTest extends TestCase
     {
         $renderer = new DompdfInvoiceRenderer('/does/not/exist/logo.png');
 
-        $pdf = $renderer($this->invoice());
+        $pdf = $renderer($this->invoice(), null);
 
         $this->assertStringStartsWith('%PDF', $pdf);
+    }
+
+    public function test_prints_the_iban_grouped_by_four(): void
+    {
+        $renderer = new DompdfInvoiceRenderer('/does/not/exist/logo.png');
+
+        $pdf = $renderer($this->invoice(), new Iban('ES9121000418450200051332'));
+
+        $this->assertStringContainsString('ES91 2100 0418 4502 0005 1332', $this->textOf($pdf));
+    }
+
+    public function test_prints_no_iban_when_the_account_has_none(): void
+    {
+        $renderer = new DompdfInvoiceRenderer('/does/not/exist/logo.png');
+
+        $pdf = $renderer($this->invoice(), null);
+
+        $this->assertStringNotContainsString('IBAN', $this->textOf($pdf));
+    }
+
+    private function textOf(string $pdf): string
+    {
+        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $streams);
+
+        return implode("\n", array_map(fn (string $stream) => @gzuncompress($stream) ?: $stream, $streams[1]));
     }
 
     private function invoice(): InvoiceAggregate

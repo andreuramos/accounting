@@ -4,6 +4,7 @@ namespace App\Infrastructure\Service;
 
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Service\InvoiceRendererInterface;
+use App\Domain\ValueObject\Iban;
 use App\Domain\ValueObject\InvoiceLine;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -18,20 +19,20 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
     ) {
     }
 
-    public function __invoke(InvoiceAggregate $invoiceAggregate): string
+    public function __invoke(InvoiceAggregate $invoiceAggregate, ?Iban $iban): string
     {
         $options = new Options();
         $options->setIsRemoteEnabled(true);
 
         $pdf = new Dompdf($options);
-        $pdf->loadHtml($this->renderTemplate($invoiceAggregate));
+        $pdf->loadHtml($this->renderTemplate($invoiceAggregate, $iban));
         $pdf->setPaper('A4');
         $pdf->render();
 
         return $pdf->output();
     }
 
-    private function renderTemplate(InvoiceAggregate $invoiceAggregate): string
+    private function renderTemplate(InvoiceAggregate $invoiceAggregate, ?Iban $iban): string
     {
         $template = new Engine(__DIR__ . '/InvoiceTemplate');
 
@@ -65,7 +66,7 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
             'baseAmount' => $invoiceAggregate->baseAmount(),
             'vatAmount' => $invoiceAggregate->vatAmount(),
             'totalAmount' => $invoiceAggregate->totalAmount(),
-            'bankAccount' => "ES9701280581210100059701",
+            'iban' => $iban?->formatted(),
             'logo' => $this->getLogoContents(),
         ]);
     }

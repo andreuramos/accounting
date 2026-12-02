@@ -6,6 +6,7 @@ use App\Domain\Entities\Account;
 use App\Domain\Exception\AccountNotFoundException;
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\ValueObject\Email;
+use App\Domain\ValueObject\Iban;
 use App\Domain\ValueObject\Id;
 
 class MysqlAccountRepository implements AccountRepositoryInterface
@@ -16,18 +17,41 @@ class MysqlAccountRepository implements AccountRepositoryInterface
 
     public function save(Account $account): void
     {
-        $stmt = $this->PDO->prepare(
-            'INSERT INTO account (main_user_id) VALUES (:user_id)'
-        );
-        $userId = $account->mainUserId->getInt();
-        $stmt->bindParam(':user_id', $userId);
+        if (null === $account->id->getInt()) {
+            $stmt = $this->PDO->prepare(
+                'INSERT INTO account (main_user_id, iban) VALUES (:user_id, :iban)'
+            );
+        } else {
+            $stmt = $this->PDO->prepare(
+                'UPDATE account SET main_user_id = :user_id, iban = :iban WHERE id = :id'
+            );
+            $stmt->bindValue(':id', $account->id->getInt());
+        }
+        $stmt->bindValue(':user_id', $account->mainUserId->getInt());
+        $stmt->bindValue(':iban', $account->iban?->value);
         $stmt->execute();
+    }
+
+    public function getByIdOrFail(Id $id): Account
+    {
+        $stmt = $this->PDO->prepare(
+            'SELECT id as account_id, main_user_id as user_id, iban FROM account WHERE id = :id'
+        );
+        $stmt->bindValue(':id', $id->getInt());
+        $stmt->execute();
+        $result = $stmt->fetch();
+
+        if (false === $result) {
+            throw AccountNotFoundException::withId($id);
+        }
+
+        return $this->toAccount($result);
     }
 
     public function getByOwnerEmailOrFail(Email $email): Account
     {
         $stmt = $this->PDO->prepare(
-            'SELECT a.id as account_id, u.id as user_id FROM account a ' .
+            'SELECT a.id as account_id, u.id as user_id, a.iban FROM account a ' .
             'LEFT JOIN user u ON a.main_user_id = u.id ' .
             'WHERE u.email = :email'
         );
@@ -38,12 +62,18 @@ class MysqlAccountRepository implements AccountRepositoryInterface
         $result = $stmt->fetch();
 
         if (false === $result) {
-            throw new AccountNotFoundException($stringEmail);
+            throw AccountNotFoundException::ownedBy($stringEmail);
         }
 
+        return $this->toAccount($result);
+    }
+
+    private function toAccount(array $row): Account
+    {
         return new Account(
-            new Id($result['account_id']),
-            new Id($result['user_id']),
+            new Id($row['account_id']),
+            new Id($row['user_id']),
+            null === $row['iban'] ? null : new Iban($row['iban']),
         );
     }
 }

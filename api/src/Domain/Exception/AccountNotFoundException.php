@@ -2,13 +2,17 @@
 
 namespace App\Domain\Exception;
 
-use Throwable;
+use App\Domain\ValueObject\Id;
 
 class AccountNotFoundException extends \Exception
 {
-    public function __construct(string $message = "", int $code = 0, ?Throwable $previous = null)
+    public static function ownedBy(string $email): self
     {
-        $message = 'account not found owned by ' . $message;
-        parent::__construct($message, $code, $previous);
+        return new self('account not found owned by ' . $email);
+    }
+
+    public static function withId(Id $id): self
+    {
+        return new self('account not found with id ' . $id);
     }
 }

@@ -163,10 +163,11 @@
         <p><strong>Total Factura:</strong> <?= $totalAmount ?></p>
     </div>
 
-    <!-- Footer -->
-    <div class="footer">
-        <p>IBAN: <?= $bankAccount ?></p>
-    </div>
+    <?php if ($iban) : ?>
+        <div class="footer">
+            <p>Pago por transferencia bancaria a IBAN: <?= $this->e($iban) ?></p>
+        </div>
+    <?php endif ?>
 </div>
 </body>
 </html>
