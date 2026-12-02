@@ -340,8 +340,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- fix: GitHub Actions pipeline works with Compose v2 (Makefile detects `docker compose` or
-  `docker-compose`), runs the whole test suite
+- `1695d6b6` fix: GitHub Actions pipeline works with Compose v2 (Makefile detects
+  `docker compose` or `docker-compose`), runs the whole test suite
 - `14b29268` fix: return 405 with the allowed methods instead of 500 for an unsupported method
 - `f6bf7659` fix: round invoice line VAT to cents instead of truncating
 - `49295321` fix: load invoice lines in the order they were invoiced
