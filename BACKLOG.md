@@ -332,8 +332,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- fix: hide error details from responses outside DEV/TEST (`ErrorResponseFactory`), log them
-  instead, and answer 500 when the exception code is not an HTTP error status
+- `f9997e97` fix: hide error details from responses outside DEV/TEST (`ErrorResponseFactory`),
+  log them instead, and answer 500 when the exception code is not an HTTP error status
 - `85c2827d` feat: business logo as an account setting (`PUT`/`GET`/`DELETE /account/logo`,
   settings page), printed on the invoice PDF from the account when rendering
 - `483d24fd` feat: IBAN as an account setting (`GET`/`PATCH /account`, settings page), printed
