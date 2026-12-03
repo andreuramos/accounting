@@ -329,9 +329,10 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- fix: invoice numbers are unique per emitter (index, numbering retried on conflict, a
-  received invoice saved twice at once answers 400)
-- fix: the invoice numbering restarts each year from the last number's year, not its date
+- `132794dd` fix: invoice numbers are unique per emitter (index, numbering retried on
+  conflict, a received invoice saved twice at once answers 400)
+- `487a4b18` fix: the invoice numbering restarts each year from the last number's year, not
+  its date
 - `f9997e97` fix: hide error details from responses outside DEV/TEST (`ErrorResponseFactory`),
   log them instead, and answer 500 when the exception code is not an HTTP error status
 - `85c2827d` feat: business logo as an account setting (`PUT`/`GET`/`DELETE /account/logo`,
