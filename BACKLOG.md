@@ -184,6 +184,16 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Later
 
+- **`ops/prod.conf` serves every file under `api/`.** Size: small. Not urgent: nothing is deployed
+  with it (production is a local laptop running the Docker stack). It sets `root /api` with
+  `try_files $uri`, so any existing file is served as-is: `/.env` (database password, JWT signing
+  key), `/tmp/<account>-<number>.pdf` (any account's invoice, without logging in), uploaded logos,
+  `composer.json`. Fix: an empty public root, or route everything to `index.php`.
+  Where it comes from: `user_data.sh` (December 2022, `9a9e0697`) set up an AWS Ubuntu instance,
+  installing nginx and PHP-FPM and downloading this file from GitHub as nginx's default site.
+  Open question: is that setup still wanted? If not, delete both files instead of fixing the
+  config.
+
 - **Customer invoicing channel: how each customer gets their invoices.** Size: large, in three
   parts.
   Each customer has a preferred channel (email, WhatsApp, Telegram, Instagram, other) and the
