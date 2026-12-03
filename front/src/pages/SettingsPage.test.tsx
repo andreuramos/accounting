@@ -1,7 +1,12 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { json, mockApi, renderApp, taxData } from '../test/utils';
+
+const pngFile = (bytes = 4) => new File([new Uint8Array(bytes)], 'logo.png', { type: 'image/png' });
+const pngResponse = () => new Response('png', { headers: { 'Content-Type': 'image/png' } });
+const noLogo = () => json({ error: 'the account has no logo' }, 404);
+const fileInput = () => document.querySelector<HTMLInputElement>('input[type=file]')!;
 
 describe('SettingsPage', () => {
   it('saves business details the first time', async () => {
@@ -89,5 +94,92 @@ describe('SettingsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText(/IBAN check digits do not match/)).toBeInTheDocument();
+  });
+
+  it('shows the logo of the account', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET account': () => json({ iban: null }),
+      'GET account/logo': () => pngResponse(),
+    });
+    renderApp('/settings');
+
+    expect(await screen.findByRole('img', { name: 'Your logo' })).toHaveAttribute('src', 'blob:preview');
+    expect(screen.getByRole('button', { name: 'Replace logo' })).toBeInTheDocument();
+  });
+
+  it('uploads a logo', async () => {
+    let uploaded = false;
+    const calls = mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET account': () => json({ iban: null }),
+      'GET account/logo': () =>
+        uploaded ? pngResponse() : noLogo(),
+      'PUT account/logo': () => {
+        uploaded = true;
+        return json([]);
+      },
+    });
+    renderApp('/settings');
+    const user = userEvent.setup({ delay: null });
+    const file = pngFile();
+
+    expect(await screen.findByText(/No logo yet/)).toBeInTheDocument();
+    await user.upload(fileInput(), file);
+
+    expect(await screen.findByText('Logo saved')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PUT')!.body).toBe(file);
+    expect(await screen.findByRole('img', { name: 'Your logo' })).toBeInTheDocument();
+  });
+
+  it('removes the logo', async () => {
+    const calls = mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET account': () => json({ iban: null }),
+      'GET account/logo': () =>
+        calls.some((c) => c.method === 'DELETE')
+          ? noLogo()
+          : pngResponse(),
+      'DELETE account/logo': () => json([]),
+    });
+    renderApp('/settings');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    expect(await screen.findByText('Logo removed')).toBeInTheDocument();
+    expect(await screen.findByText(/No logo yet/)).toBeInTheDocument();
+  });
+
+  it('rejects a logo that is not PNG or JPEG without sending it', async () => {
+    const calls = mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET account': () => json({ iban: null }),
+      'GET account/logo': noLogo,
+    });
+    renderApp('/settings');
+    const user = userEvent.setup({ delay: null, applyAccept: false });
+
+    await screen.findByText(/No logo yet/);
+    await user.upload(fileInput(), new File(['gif'], 'logo.gif', { type: 'image/gif' }));
+
+    expect(await screen.findByText('The logo must be a PNG or JPEG image.')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('rejects a logo over 1 MB without sending it', async () => {
+    const calls = mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET account': () => json({ iban: null }),
+      'GET account/logo': noLogo,
+    });
+    renderApp('/settings');
+    const user = userEvent.setup({ delay: null });
+
+    await screen.findByText(/No logo yet/);
+    await user.upload(fileInput(), pngFile(1024 * 1024 + 1));
+
+    expect(await screen.findByText('The logo must be at most 1 MB.')).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(false));
   });
 });

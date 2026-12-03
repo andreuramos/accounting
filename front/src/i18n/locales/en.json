@@ -99,6 +99,19 @@
       "iban": "IBAN",
       "ibanHint": "Printed on your invoices so customers can pay by bank transfer. Leave it empty to print none.",
       "saved": "Bank account saved"
+    },
+    "logo": {
+      "title": "Logo",
+      "hint": "Printed at the top of your invoices. PNG or JPEG, up to 1 MB.",
+      "none": "No logo yet: invoices are printed without one.",
+      "preview": "Your logo",
+      "upload": "Upload logo",
+      "replace": "Replace logo",
+      "remove": "Remove",
+      "saved": "Logo saved",
+      "removed": "Logo removed",
+      "wrongType": "The logo must be a PNG or JPEG image.",
+      "tooLarge": "The logo must be at most 1 MB."
     }
   },
   "notFound": {

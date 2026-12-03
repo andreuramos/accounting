@@ -28,6 +28,8 @@ class ResizeObserverStub {
   disconnect() {}
 }
 window.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+URL.createObjectURL = vi.fn(() => 'blob:preview');
+URL.revokeObjectURL = vi.fn();
 const { getComputedStyle } = window;
 window.getComputedStyle = (element) => getComputedStyle(element);
 

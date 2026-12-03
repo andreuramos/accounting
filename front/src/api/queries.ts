@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getAccount } from './account';
+import { getAccount, getLogo } from './account';
 import { ApiError } from './client';
 import { getInvoice, getInvoices, type InvoiceFilters } from './invoices';
 import { getUser } from './user';
@@ -7,6 +7,7 @@ import { getUser } from './user';
 export const queryKeys = {
   user: ['user'] as const,
   account: ['account'] as const,
+  logo: ['account', 'logo'] as const,
   invoices: (filters: InvoiceFilters) => ['invoices', filters] as const,
   allInvoices: ['invoices'] as const,
   invoice: (invoiceNumber: string) => ['invoices', 'detail', invoiceNumber] as const,
@@ -15,6 +16,8 @@ export const queryKeys = {
 export const useUser = () => useQuery({ queryKey: queryKeys.user, queryFn: getUser });
 
 export const useAccount = () => useQuery({ queryKey: queryKeys.account, queryFn: getAccount });
+
+export const useLogo = () => useQuery({ queryKey: queryKeys.logo, queryFn: getLogo });
 
 /** Invoices emitted by the user's business. Disabled until the business is known. */
 export function useEmittedInvoices(taxNumber: string | undefined, period?: { from: string; to: string }) {

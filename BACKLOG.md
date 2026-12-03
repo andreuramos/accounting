@@ -4,12 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Business logo as an account setting.** Size: small to medium. Same problem as the IBAN: the
-  PDF header prints `api/uploads/moixa.png` for every account (`DompdfInvoiceRenderer`), and the
-  file is not in the repository, so a fresh install has no logo. Since the fix that came with the
-  CI pipeline, the PDF is rendered without a logo when the file is missing. Next: upload a logo
-  (PNG or JPEG, size limit) in the settings page, stored per account, printed when set. Shares the
-  upload handling with the expense attachments.
 - **Hide stack traces from error responses outside DEV/TEST.** The catch-all in
   `api/config/bootstrap.php` returns the exception class, message and full stack trace as the
   response body, which exposes file paths and internals in production. Use
@@ -333,6 +327,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: business logo as an account setting (`PUT`/`GET`/`DELETE /account/logo`, settings
+  page), printed on the invoice PDF from the account when rendering
 - `483d24fd` feat: IBAN as an account setting (`GET`/`PATCH /account`, settings page), printed
   on the invoice PDF from the account when rendering, instead of hard-coded
 - `1695d6b6` fix: GitHub Actions pipeline works with Compose v2 (Makefile detects

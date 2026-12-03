@@ -29,7 +29,7 @@ export function mockApi(routes: Record<string, Handler>) {
     const url = new URL(String(input), 'http://localhost');
     const method = init.method ?? 'GET';
     const path = url.pathname.replace(/^\/api\//, '');
-    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    const body = init.body instanceof Blob ? init.body : init.body ? JSON.parse(String(init.body)) : undefined;
     const headers = new Headers(init.headers);
     calls.push({ method, path, search: url.searchParams, body, authorization: headers.get('Authorization') });
     const handler = routes[`${method} ${path}`];
