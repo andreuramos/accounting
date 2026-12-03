@@ -327,8 +327,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: business logo as an account setting (`PUT`/`GET`/`DELETE /account/logo`, settings
-  page), printed on the invoice PDF from the account when rendering
+- `85c2827d` feat: business logo as an account setting (`PUT`/`GET`/`DELETE /account/logo`,
+  settings page), printed on the invoice PDF from the account when rendering
 - `483d24fd` feat: IBAN as an account setting (`GET`/`PATCH /account`, settings page), printed
   on the invoice PDF from the account when rendering, instead of hard-coded
 - `1695d6b6` fix: GitHub Actions pipeline works with Compose v2 (Makefile detects
