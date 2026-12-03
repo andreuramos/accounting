@@ -225,6 +225,17 @@ Most important first within each section. Each item: what and why, then open que
   - Customers' emails and phone numbers are personal data (GDPR) when the customer is a person:
     only what is needed, and deleted with the customer.
 
+- **Business contact details on the invoice PDF.** Size: small to medium. Email, phone and website
+  as account settings, like the IBAN: edited in the settings page, read from the account when
+  rendering (not stored on the invoice), each printed only when set.
+  Comes with a refactor: the renderer already takes the IBAN and the logo next to the invoice
+  (`InvoiceRendererInterface`), so instead of a fourth argument, group what the account adds to
+  the document in one value object (e.g. `Letterhead(?Iban, ?Logo, ...)`), built in
+  `RenderInvoiceUseCase`. Not in the aggregate: these are account data read at render time, not
+  part of the invoice. Do the same with whatever other parameter reaches the renderer first.
+  Open questions: which details (email, phone, website, social media)? Printed in the emitter
+  block or in a footer?
+
 - **Custom invoice PDF filename.** Size: small to medium.
   The downloaded PDF is always `invoice-<number>.pdf`; people file invoices with their own naming
   (e.g. `2026-11-28-Atomic Garden-2026-00087.pdf`, or just the number). The account sets a filename
