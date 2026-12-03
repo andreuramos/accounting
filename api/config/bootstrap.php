@@ -5,6 +5,8 @@ require_once './vendor/autoload.php';
 use App\Domain\Exception\InvalidCredentialsException;
 use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Infrastructure\ContainerFactory;
+use App\Infrastructure\Environment;
+use App\Infrastructure\ErrorResponseFactory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
@@ -39,20 +41,7 @@ try {
 } catch (MissingMandatoryParameterException $exception) {
     $response = new Response($exception->getMessage(), Response::HTTP_BAD_REQUEST);
 } catch (Throwable $exception) {
-    $className = get_class($exception);
-    $errorText = <<<EOF
-    ${className}:
-    {$exception->getMessage()}
-    
-    {$exception->getTraceAsString()}
-    EOF;
-    $status = $exception->getCode() ?? Response::HTTP_INTERNAL_SERVER_ERROR;
-    if (!array_key_exists($status, Response::$statusTexts)) {
-        $status = Response::HTTP_INTERNAL_SERVER_ERROR;
-    }
-    $response = new Response($errorText, $status, [
-        'Content-Type' => 'text/plain',
-    ]);
+    $response = (new ErrorResponseFactory(Environment::current()))->fromThrowable($exception);
 }
 
 $response->send();

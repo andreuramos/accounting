@@ -4,12 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Hide stack traces from error responses outside DEV/TEST.** The catch-all in
-  `api/config/bootstrap.php` returns the exception class, message and full stack trace as the
-  response body, which exposes file paths and internals in production. Use
-  `App\Infrastructure\Environment::current()` to keep the details in DEV/TEST and answer a plain
-  "Internal server error" otherwise, logging the details instead. Changes how every unexpected
-  error looks, so its own commit. Also: `getCode() ?? 500` never falls back for a code of 0.
 - **Equivalence surcharge (recargo de equivalencia) per invoice line.** Size: large.
   Emitted invoices to retailers under this regime must charge the surcharge on top of VAT, and each
   line can have its own rate. Each line gets a surcharge rate, default 0%, picked from a dropdown of
@@ -338,6 +332,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- fix: hide error details from responses outside DEV/TEST (`ErrorResponseFactory`), log them
+  instead, and answer 500 when the exception code is not an HTTP error status
 - `85c2827d` feat: business logo as an account setting (`PUT`/`GET`/`DELETE /account/logo`,
   settings page), printed on the invoice PDF from the account when rendering
 - `483d24fd` feat: IBAN as an account setting (`GET`/`PATCH /account`, settings page), printed
