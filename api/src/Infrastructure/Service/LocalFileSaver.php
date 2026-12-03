@@ -13,7 +13,11 @@ class LocalFileSaver implements FileSaverInterface
 
     public function __invoke(string $content, string $filename): string
     {
-        file_put_contents($this->basepath . $filename, $content);
-        return $this->basepath . $filename;
+        $path = $this->basepath . $filename;
+        if (false === @file_put_contents($path, $content)) {
+            throw new \RuntimeException("Could not save the file $path");
+        }
+
+        return $path;
     }
 }

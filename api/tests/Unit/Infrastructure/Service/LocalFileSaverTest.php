@@ -33,6 +33,15 @@ class LocalFileSaverTest extends TestCase
         $this->assertEquals("hello", file_get_contents($file_route));
     }
 
+    public function test_fails_when_the_file_cannot_be_written(): void
+    {
+        $localFileSaver = new LocalFileSaver($this->basePath . 'missing-directory/');
+
+        $this->expectException(\RuntimeException::class);
+
+        $localFileSaver("hello", "hello.txt");
+    }
+
     public function tearDown(): void
     {
         @unlink($this->basePath . "hello.txt");
