@@ -11,6 +11,9 @@ RUN docker-php-ext-install zip mysqli pdo pdo_mysql \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) gd
 
+ARG UID=1000
+RUN usermod -u $UID www-data && groupmod -g $UID www-data
+
 WORKDIR /api
 
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
