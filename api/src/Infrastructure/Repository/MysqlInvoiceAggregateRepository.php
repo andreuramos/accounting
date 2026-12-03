@@ -7,6 +7,7 @@ use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Exception\InvoiceNotFoundException;
+use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -18,6 +19,8 @@ use PDOStatement;
 
 class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInterface
 {
+    private const DUPLICATE_KEY_ERROR = 1062;
+
     public function __construct(
         private readonly \PDO $pdo
     ) {
@@ -148,7 +151,14 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $date = $invoice->dateTime->format('Y-m-d');
         $stmt->bindParam(':date', $date);
 
-        $stmt->execute();
+        try {
+            $stmt->execute();
+        } catch (\PDOException $exception) {
+            if (self::DUPLICATE_KEY_ERROR === ($exception->errorInfo[1] ?? null)) {
+                throw new InvoiceNumberAlreadyTakenException($invoice->invoiceNumber, $exception);
+            }
+            throw $exception;
+        }
 
         return new Id($this->pdo->lastInsertId());
     }

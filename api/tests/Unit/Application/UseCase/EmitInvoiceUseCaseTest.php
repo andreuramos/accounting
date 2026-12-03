@@ -12,6 +12,7 @@ use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Entities\User;
 use App\Domain\Events\InvoiceEmittedEvent;
 use App\Domain\Exception\BusinessNotFoundException;
+use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\IncomeRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
@@ -311,6 +312,66 @@ class EmitInvoiceUseCaseTest extends TestCase
             ->shouldBeCalled();
         
         $useCase($command);
+    }
+
+    public function test_retries_with_a_new_number_when_the_number_is_taken(): void
+    {
+        $this->givenBusinessesExist();
+        $this->invoiceNumberGenerator->__invoke(Argument::any())
+            ->willReturn(new InvoiceNumber('2023-00001'), new InvoiceNumber('2023-00002'));
+        $this->invoiceAggregateRepository->save(Argument::any())->will(function (array $arguments) {
+            $number = $arguments[0]->invoiceNumber();
+            if ('2023-00001' === $number->number) {
+                throw new InvoiceNumberAlreadyTakenException($number);
+            }
+
+            return new Id(9);
+        });
+        $this->incomeRepository->save(Argument::that(
+            fn (Income $income) => $income->invoiceId == new Id(9)
+        ))->shouldBeCalledOnce()->willReturn(new Id(1));
+
+        $result = $this->buildUseCase()($this->emitCommand());
+
+        $this->assertEquals(new InvoiceNumber('2023-00002'), $result);
+    }
+
+    public function test_gives_up_when_every_number_is_taken(): void
+    {
+        $this->givenBusinessesExist();
+        $this->invoiceNumberGenerator->__invoke(Argument::any())
+            ->shouldBeCalledTimes(EmitInvoiceUseCase::NUMBERING_ATTEMPTS)
+            ->willReturn(new InvoiceNumber('2023-00001'));
+        $this->invoiceAggregateRepository->save(Argument::any())
+            ->willThrow(new InvoiceNumberAlreadyTakenException(new InvoiceNumber('2023-00001')));
+        $this->incomeRepository->save(Argument::any())->shouldNotBeCalled();
+        $this->eventPublisher->publish(Argument::any())->shouldNotBeCalled();
+
+        $this->expectException(InvoiceNumberAlreadyTakenException::class);
+
+        $this->buildUseCase()($this->emitCommand());
+    }
+
+    private function givenBusinessesExist(): void
+    {
+        $this->businessRepository->getByTaxNumber(Argument::any())
+            ->willReturn(new Business(new Id(1), "Receiver", ...$this->generateTaxData()));
+        $this->businessRepository->getByUserIdOrFail($this->user->id())
+            ->willReturn(new Business(new Id(2), "Emitter", ...$this->generateTaxData()));
+    }
+
+    private function emitCommand(): EmitInvoiceCommand
+    {
+        return new EmitInvoiceCommand(
+            $this->user,
+            "My Business",
+            "My Business SL",
+            "B071892093",
+            "Fake st 123",
+            "07001",
+            date_create('2023-06-29'),
+            [['amount' => 10, 'quantity' => 2, 'concept' => "this", 'vat_percent' => 21]],
+        );
     }
 
     private function buildUseCase(): EmitInvoiceUseCase

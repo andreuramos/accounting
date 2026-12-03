@@ -141,13 +141,10 @@ Most important first within each section. Each item: what and why, then open que
     possible today, but it would be with a transaction (event published, then rollback).
   - Redis has no volume or persistence configured in `docker-compose.yml`, so queued events are lost
     when its container is recreated.
-  - Invoice numbers are "last one + 1" (`findLastEmittedByBusiness`) and `invoice.number` has a
-    plain, non-unique index. Two invoices emitted at the same time can get the same number. (Its
-    own bug, and the first thing to fix.)
   - `POST /invoice` has no protection against a double click or a retried request: it emits two
     invoices.
   Proposal, in steps:
-  1. Unique `(emitter_id, number)` on `invoice`, and retry the numbering on conflict.
+  1. Done: unique `(emitter_id, number)` on `invoice`, and the numbering retried on conflict.
   2. One database transaction per use case: invoice, lines and income or expense commit together
      or not at all. This alone solves the inconsistency, because they all live in one database.
   3. Transactional outbox: the event is written to an `outbox` table inside that same transaction,
@@ -332,6 +329,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- fix: invoice numbers are unique per emitter (index, numbering retried on conflict, a
+  received invoice saved twice at once answers 400)
 - fix: the invoice numbering restarts each year from the last number's year, not its date
 - `f9997e97` fix: hide error details from responses outside DEV/TEST (`ErrorResponseFactory`),
   log them instead, and answer 500 when the exception code is not an HTTP error status

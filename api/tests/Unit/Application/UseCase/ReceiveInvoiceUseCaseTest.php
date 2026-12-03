@@ -10,6 +10,7 @@ use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Entities\User;
 use App\Domain\Exception\BusinessNotFoundException;
 use App\Domain\Exception\InvoiceAlreadyExistsException;
+use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\ExpenseRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
@@ -66,6 +67,24 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $useCase($this->command);
     }
     
+    public function test_fails_if_the_invoice_is_saved_by_someone_else_meanwhile(): void
+    {
+        $this->invoiceAggregateRepository
+            ->findByEmitterTaxNumberAndInvoiceNumber(Argument::cetera())
+            ->willReturn(null);
+        $this->businessRepository->getByUserIdOrFail($this->user->id())
+            ->willReturn($this->buildBusiness("43186322G"));
+        $this->businessRepository->getByTaxNumber("B076546546")
+            ->willReturn($this->buildBusiness("B076546546"));
+        $this->invoiceAggregateRepository->save(Argument::any())
+            ->willThrow(new InvoiceNumberAlreadyTakenException(new InvoiceNumber("20230000232")));
+        $this->expenseRepository->save(Argument::any())->shouldNotBeCalled();
+
+        $this->expectException(InvoiceAlreadyExistsException::class);
+
+        $this->buildUseCase()($this->command);
+    }
+
     public function test_fails_if_user_has_no_tax_data(): void
     {
         $useCase = $this->buildUseCase();

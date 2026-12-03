@@ -8,6 +8,7 @@ use App\Domain\Entities\Income;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Events\InvoiceEmittedEvent;
+use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\IncomeRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
@@ -20,6 +21,8 @@ use App\Domain\ValueObject\Percentage;
 
 class EmitInvoiceUseCase
 {
+    public const NUMBERING_ATTEMPTS = 3;
+
     public function __construct(
         private readonly IncomeRepositoryInterface $incomeRepository,
         private readonly BusinessRepositoryInterface $businessRepository,
@@ -33,35 +36,14 @@ class EmitInvoiceUseCase
     {
         $receiverBusiness = $this->getOrCreateReceiverBusiness($command);
         $emitterBusiness = $this->businessRepository->getByUserIdOrFail($command->user->id());
-        $invoiceNumber = ($this->invoiceNumberGenerator)($emitterBusiness);
-
-        $invoice = new Invoice(
-            new Id(null),
-            $invoiceNumber,
-            $emitterBusiness->id,
-            $receiverBusiness->id,
-            $command->date,
-        );
-
-        $invoiceLines = [];
-        foreach ($command->invoiceLines as $invoiceLine) {
-            $product = $invoiceLine['concept'];
-            $quantity = $invoiceLine['quantity'];
-            $amount = $invoiceLine['amount'];
-            $invoiceLines[] = new InvoiceLine(
-                $product,
-                $quantity,
-                new Money($amount),
-                new Percentage($invoiceLine['vat_percent']),
-            );
-        }
-        $invoiceAggregate = new InvoiceAggregate(
-            $invoice,
+        $invoiceLines = $this->buildInvoiceLines($command);
+        [$invoiceAggregate, $invoiceId] = $this->saveWithNextNumber(
+            $command,
             $invoiceLines,
             $emitterBusiness,
             $receiverBusiness,
         );
-        $invoiceId = $this->invoiceAggregateRepository->save($invoiceAggregate);
+        $invoiceNumber = $invoiceAggregate->invoiceNumber();
 
         $income = new Income(
             new Id(null),
@@ -77,6 +59,59 @@ class EmitInvoiceUseCase
         $this->publishEvent($invoiceAggregate, $command->user->accountId());
 
         return $invoiceNumber;
+    }
+
+    /** @return array{InvoiceAggregate, Id} */
+    private function saveWithNextNumber(
+        EmitInvoiceCommand $command,
+        array $invoiceLines,
+        Business $emitterBusiness,
+        Business $receiverBusiness,
+        int $attemptsLeft = self::NUMBERING_ATTEMPTS,
+    ): array {
+        $invoiceAggregate = new InvoiceAggregate(
+            new Invoice(
+                new Id(null),
+                ($this->invoiceNumberGenerator)($emitterBusiness),
+                $emitterBusiness->id,
+                $receiverBusiness->id,
+                $command->date,
+            ),
+            $invoiceLines,
+            $emitterBusiness,
+            $receiverBusiness,
+        );
+
+        try {
+            return [$invoiceAggregate, $this->invoiceAggregateRepository->save($invoiceAggregate)];
+        } catch (InvoiceNumberAlreadyTakenException $exception) {
+            if (1 === $attemptsLeft) {
+                throw $exception;
+            }
+
+            return $this->saveWithNextNumber(
+                $command,
+                $invoiceLines,
+                $emitterBusiness,
+                $receiverBusiness,
+                $attemptsLeft - 1,
+            );
+        }
+    }
+
+    private function buildInvoiceLines(EmitInvoiceCommand $command): array
+    {
+        $invoiceLines = [];
+        foreach ($command->invoiceLines as $invoiceLine) {
+            $invoiceLines[] = new InvoiceLine(
+                $invoiceLine['concept'],
+                $invoiceLine['quantity'],
+                new Money($invoiceLine['amount']),
+                new Percentage($invoiceLine['vat_percent']),
+            );
+        }
+
+        return $invoiceLines;
     }
 
     private function getOrCreateReceiverBusiness(EmitInvoiceCommand $command): Business

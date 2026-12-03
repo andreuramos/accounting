@@ -7,6 +7,7 @@ use App\Domain\Entities\Expense;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Exception\InvoiceAlreadyExistsException;
+use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\ExpenseRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
@@ -51,7 +52,11 @@ class ReceiveInvoiceUseCase
             $emitter_business,
             $receiver_business,
         );
-        $invoice_id = $this->invoiceAggregateRepository->save($invoiceAggregate);
+        try {
+            $invoice_id = $this->invoiceAggregateRepository->save($invoiceAggregate);
+        } catch (InvoiceNumberAlreadyTakenException) {
+            throw new InvoiceAlreadyExistsException($command->provider_tax_number, $invoice->invoiceNumber);
+        }
 
         $expense = new Expense(
             new Id(null),
