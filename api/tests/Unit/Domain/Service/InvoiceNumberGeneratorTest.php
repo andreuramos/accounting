@@ -81,23 +81,34 @@ class InvoiceNumberGeneratorTest extends TestCase
     
     public function test_starts_over_numeration_if_last_invoice_is_in_previous_year(): void
     {
-        $invoiceDate = (new \DateTime())->sub(new \DateInterval('P1Y'));
-        $lastInvoice = new Invoice(
-            new Id(1),
-            new InvoiceNumber('2023-00005'),
-            $this->business->id,
-            new Id(23),
-            $invoiceDate,
-        );
+        $this->lastInvoiceIs('2023-00005', '2023-12-20');
+        $this->timestamper->__invoke()->willReturn(date_create('2024-01-10'));
+
+        $result = $this->buildService()($this->business);
+
+        $this->assertEquals('2024-00001', $result->number);
+    }
+
+    public function test_continues_the_numeration_of_the_year_when_the_last_invoice_is_dated_in_the_previous_one(): void
+    {
+        $this->lastInvoiceIs('2027-00001', '2026-12-31');
+        $this->timestamper->__invoke()->willReturn(date_create('2027-01-02'));
+
+        $result = $this->buildService()($this->business);
+
+        $this->assertEquals('2027-00002', $result->number);
+    }
+
+    private function lastInvoiceIs(string $number, string $date): void
+    {
         $this->invoiceAggregateRepository->findLastEmittedByBusiness(Argument::type(Business::class))
-            ->willReturn($lastInvoice);
-        $this->timestamper->__invoke()->willReturn(new \DateTime());
-        $service = $this->buildService();
-
-        $result = $service($this->business);
-
-        $correlativeValue = (int) substr($result->number, 5);
-        $this->assertEquals(1, $correlativeValue);
+            ->willReturn(new Invoice(
+                new Id(1),
+                new InvoiceNumber($number),
+                $this->business->id,
+                new Id(23),
+                new \DateTime($date),
+            ));
     }
 
     private function buildService(): InvoiceNumberGenerator

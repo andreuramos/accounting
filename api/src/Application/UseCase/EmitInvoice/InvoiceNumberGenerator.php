@@ -20,7 +20,7 @@ class InvoiceNumberGenerator
         $timestamp = ($this->timestamper)();
         $yearSuffix = $timestamp->format('Y');
 
-        $correlativeNumber = $this->getNextInvoiceNumber($business, (int) $yearSuffix);
+        $correlativeNumber = $this->getNextInvoiceNumber($business, $yearSuffix);
         $eightDigits = sprintf("%05d", $correlativeNumber);
 
         return new InvoiceNumber($yearSuffix . '-' . $eightDigits);
@@ -28,11 +28,11 @@ class InvoiceNumberGenerator
 
     private function getNextInvoiceNumber(
         Business $business,
-        int $currentYear,
+        string $yearSuffix,
     ): int {
         $lastInvoice = $this->invoiceAggregateRepository->findLastEmittedByBusiness($business);
 
-        if (null === $lastInvoice || !$lastInvoice->wasEmittedInYear($currentYear)) {
+        if (null === $lastInvoice || !str_starts_with($lastInvoice->invoiceNumber->number, $yearSuffix . '-')) {
             return 1;
         }
 
