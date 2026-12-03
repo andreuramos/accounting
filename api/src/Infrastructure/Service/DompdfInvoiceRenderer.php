@@ -6,33 +6,27 @@ use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Service\InvoiceRendererInterface;
 use App\Domain\ValueObject\Iban;
 use App\Domain\ValueObject\InvoiceLine;
+use App\Domain\ValueObject\Logo;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use League\Plates\Engine;
 
 class DompdfInvoiceRenderer implements InvoiceRendererInterface
 {
-    private const DEFAULT_LOGO_PATH = __DIR__ . "/../../../uploads/moixa.png";
-
-    public function __construct(
-        private readonly string $logoPath = self::DEFAULT_LOGO_PATH,
-    ) {
-    }
-
-    public function __invoke(InvoiceAggregate $invoiceAggregate, ?Iban $iban): string
+    public function __invoke(InvoiceAggregate $invoiceAggregate, ?Iban $iban, ?Logo $logo): string
     {
         $options = new Options();
         $options->setIsRemoteEnabled(true);
 
         $pdf = new Dompdf($options);
-        $pdf->loadHtml($this->renderTemplate($invoiceAggregate, $iban));
+        $pdf->loadHtml($this->renderTemplate($invoiceAggregate, $iban, $logo));
         $pdf->setPaper('A4');
         $pdf->render();
 
         return $pdf->output();
     }
 
-    private function renderTemplate(InvoiceAggregate $invoiceAggregate, ?Iban $iban): string
+    private function renderTemplate(InvoiceAggregate $invoiceAggregate, ?Iban $iban, ?Logo $logo): string
     {
         $template = new Engine(__DIR__ . '/InvoiceTemplate');
 
@@ -67,20 +61,7 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
             'vatAmount' => $invoiceAggregate->vatAmount(),
             'totalAmount' => $invoiceAggregate->totalAmount(),
             'iban' => $iban?->formatted(),
-            'logo' => $this->getLogoContents(),
+            'logo' => $logo?->dataUri(),
         ]);
-    }
-
-    private function getLogoContents(): ?string
-    {
-        if (!is_file($this->logoPath)) {
-            return null;
-        }
-        $image = file_get_contents($this->logoPath);
-        if (false === $image) {
-            return null;
-        }
-
-        return "data:image/png;base64," . base64_encode($image);
     }
 }

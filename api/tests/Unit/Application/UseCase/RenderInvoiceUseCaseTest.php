@@ -9,13 +9,16 @@ use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Exception\InvoiceNotFoundException;
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Service\FileReaderInterface;
 use App\Domain\Service\FileSaverInterface;
 use App\Domain\Service\InvoiceRendererInterface;
 use App\Domain\ValueObject\Iban;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\Logo;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
+use Test\Fixtures\Image;
 
 class RenderInvoiceUseCaseTest extends TestCase
 {
@@ -25,6 +28,7 @@ class RenderInvoiceUseCaseTest extends TestCase
     private $invoiceRenderer;
     private $fileSaver;
     private $accountRepository;
+    private $fileReader;
 
     public function setUp(): void
     {
@@ -33,6 +37,8 @@ class RenderInvoiceUseCaseTest extends TestCase
         $this->fileSaver = $this->prophesize(FileSaverInterface::class);
         $this->accountRepository = $this->prophesize(AccountRepositoryInterface::class);
         $this->accountRepository->getByIdOrFail(Argument::any())->willReturn(new Account(new Id(1), new Id(1)));
+        $this->fileReader = $this->prophesize(FileReaderInterface::class);
+        $this->fileReader->__invoke(Argument::any())->willReturn(null);
     }
 
     public function test_throws_exception_when_invoice_not_found(): void
@@ -57,7 +63,7 @@ class RenderInvoiceUseCaseTest extends TestCase
         $this->fileSaver->__invoke(Argument::cetera())
             ->willReturn("file/url.pdf");
         
-        $this->invoiceRenderer->__invoke($invoiceAggregate, null)
+        $this->invoiceRenderer->__invoke($invoiceAggregate, null, null)
             ->shouldBeCalled()
             ->willReturn("filecontents");
         
@@ -76,9 +82,28 @@ class RenderInvoiceUseCaseTest extends TestCase
             ->willReturn(new Account(new Id(1), new Id(1), $iban));
         $this->fileSaver->__invoke(Argument::cetera())->willReturn("file/url.pdf");
 
-        $this->invoiceRenderer->__invoke($invoiceAggregate, $iban)
+        $this->invoiceRenderer->__invoke($invoiceAggregate, $iban, null)
             ->shouldBeCalled()
             ->willReturn("filecontents");
+
+        $this->buildUseCase()($command);
+    }
+
+    public function test_renders_with_the_logo_of_the_account(): void
+    {
+        $command = new RenderInvoiceCommand(1, "2026001");
+        $invoiceAggregate = $this->createMock(InvoiceAggregate::class);
+        $this->invoiceAggregateRepository->findByAccountIdAndNumber(Argument::cetera())
+            ->willReturn($invoiceAggregate);
+        $png = Image::png();
+        $this->fileReader->__invoke('1-logo')->willReturn($png);
+        $this->fileSaver->__invoke(Argument::cetera())->willReturn("file/url.pdf");
+
+        $this->invoiceRenderer->__invoke(
+            $invoiceAggregate,
+            null,
+            Argument::that(fn (Logo $logo) => $logo->content === $png),
+        )->shouldBeCalled()->willReturn("filecontents");
 
         $this->buildUseCase()($command);
     }
@@ -113,6 +138,7 @@ class RenderInvoiceUseCaseTest extends TestCase
             $this->invoiceRenderer->reveal(),
             $this->fileSaver->reveal(),
             $this->accountRepository->reveal(),
+            $this->fileReader->reveal(),
         );
     }
 }

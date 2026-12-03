@@ -11,6 +11,7 @@ use App\Domain\Repository\IncomeRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TaxDataAggregateRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
+use App\Domain\Service\FileDeleterInterface;
 use App\Domain\Service\FileReaderInterface;
 use App\Domain\Service\FileSaverInterface;
 use App\Domain\Service\InvoiceRendererInterface;
@@ -25,6 +26,7 @@ use App\Infrastructure\Repository\MysqlInvoiceAggregateRepository;
 use App\Infrastructure\Repository\MysqlTaxDataAggregateRepository;
 use App\Infrastructure\Repository\MysqlUserRepository;
 use App\Infrastructure\Service\DompdfInvoiceRenderer;
+use App\Infrastructure\Service\LocalFileDeleter;
 use App\Infrastructure\Service\LocalFileReader;
 use App\Infrastructure\Service\LocalFileSaver;
 use App\Infrastructure\Service\RedisEventPublisher;
@@ -38,6 +40,7 @@ return [
     BusinessRepositoryInterface::class => DI\get(MysqlBusinessRepository::class),
     EventPublisherInterface::class => DI\get(RedisEventPublisher::class),
     ExpenseRepositoryInterface::class => DI\get(MysqlExpenseRepository::class),
+    FileDeleterInterface::class => DI\get(LocalFileDeleter::class),
     FileReaderInterface::class => DI\get(LocalFileReader::class),
     FileSaverInterface::class => DI\get(LocalFileSaver::class),
     IncomeRepositoryInterface::class => DI\get(MysqlIncomeRepository::class),

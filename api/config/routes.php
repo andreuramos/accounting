@@ -4,8 +4,10 @@ require_once './vendor/autoload.php';
 
 use App\Infrastructure\Controller\CreateExpenseController;
 use App\Infrastructure\Controller\CreateIncomeController;
+use App\Infrastructure\Controller\DeleteAccountLogoController;
 use App\Infrastructure\Controller\EmitInvoiceController;
 use App\Infrastructure\Controller\GetAccountController;
+use App\Infrastructure\Controller\GetAccountLogoController;
 use App\Infrastructure\Controller\GetExpensesController;
 use App\Infrastructure\Controller\GetIncomesController;
 use App\Infrastructure\Controller\GetInvoiceController;
@@ -21,6 +23,7 @@ use App\Infrastructure\Controller\SetUserTaxDataController;
 use App\Infrastructure\Controller\SharedDomainController;
 use App\Infrastructure\Controller\StatusCheckController;
 use App\Infrastructure\Controller\UpdateAccountController;
+use App\Infrastructure\Controller\UploadAccountLogoController;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
@@ -33,6 +36,18 @@ $routes = [
         'path' => '/account',
         'controller' => UpdateAccountController::class,
         'method' => 'PATCH'
+    ], [
+        'path' => '/account/logo',
+        'controller' => GetAccountLogoController::class,
+        'method' => 'GET'
+    ], [
+        'path' => '/account/logo',
+        'controller' => UploadAccountLogoController::class,
+        'method' => 'PUT'
+    ], [
+        'path' => '/account/logo',
+        'controller' => DeleteAccountLogoController::class,
+        'method' => 'DELETE'
     ], [
         'path' => '/domain',
         'controller' => SharedDomainController::class,

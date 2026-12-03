@@ -4,11 +4,13 @@ namespace App\Application\UseCase\RenderInvoice;
 
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Service\FileReaderInterface;
 use App\Domain\Service\FileSaverInterface;
 use App\Domain\Service\InvoicePdfFileName;
 use App\Domain\Service\InvoiceRendererInterface;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceNumber;
+use App\Domain\ValueObject\Logo;
 
 class RenderInvoiceUseCase
 {
@@ -17,6 +19,7 @@ class RenderInvoiceUseCase
         private readonly InvoiceRendererInterface $invoiceRenderer,
         private readonly FileSaverInterface $fileSaver,
         private readonly AccountRepositoryInterface $accountRepository,
+        private readonly FileReaderInterface $fileReader,
     ) {
     }
 
@@ -29,7 +32,10 @@ class RenderInvoiceUseCase
 
         $account = $this->accountRepository->getByIdOrFail(new Id($command->accountId));
 
-        $renderedInvoiceContent = ($this->invoiceRenderer)($invoice, $account->iban);
+        $logoContent = ($this->fileReader)($account->id . '-logo');
+        $logo = null === $logoContent ? null : new Logo($logoContent);
+
+        $renderedInvoiceContent = ($this->invoiceRenderer)($invoice, $account->iban, $logo);
 
         $invoiceFileName = InvoicePdfFileName::for(
             new Id($command->accountId),

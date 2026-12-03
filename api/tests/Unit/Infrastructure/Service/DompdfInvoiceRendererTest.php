@@ -10,36 +10,40 @@ use App\Domain\ValueObject\Iban;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
+use App\Domain\ValueObject\Logo;
 use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\Percentage;
 use App\Infrastructure\Service\DompdfInvoiceRenderer;
 use PHPUnit\Framework\TestCase;
+use Test\Fixtures\Image;
 
 class DompdfInvoiceRendererTest extends TestCase
 {
-    public function test_renders_a_pdf_without_logo_when_the_logo_file_is_missing(): void
+    public function test_renders_a_pdf_without_logo_when_the_account_has_none(): void
     {
-        $renderer = new DompdfInvoiceRenderer('/does/not/exist/logo.png');
-
-        $pdf = $renderer($this->invoice(), null);
+        $pdf = (new DompdfInvoiceRenderer())($this->invoice(), null, null);
 
         $this->assertStringStartsWith('%PDF', $pdf);
+        $this->assertStringNotContainsString('/Subtype /Image', $pdf);
+    }
+
+    public function test_embeds_the_logo_of_the_account(): void
+    {
+        $pdf = (new DompdfInvoiceRenderer())($this->invoice(), null, new Logo(Image::png()));
+
+        $this->assertStringContainsString('/Subtype /Image', $pdf);
     }
 
     public function test_prints_the_iban_grouped_by_four(): void
     {
-        $renderer = new DompdfInvoiceRenderer('/does/not/exist/logo.png');
-
-        $pdf = $renderer($this->invoice(), new Iban('ES9121000418450200051332'));
+        $pdf = (new DompdfInvoiceRenderer())($this->invoice(), new Iban('ES9121000418450200051332'), null);
 
         $this->assertStringContainsString('ES91 2100 0418 4502 0005 1332', $this->textOf($pdf));
     }
 
     public function test_prints_no_iban_when_the_account_has_none(): void
     {
-        $renderer = new DompdfInvoiceRenderer('/does/not/exist/logo.png');
-
-        $pdf = $renderer($this->invoice(), null);
+        $pdf = (new DompdfInvoiceRenderer())($this->invoice(), null, null);
 
         $this->assertStringNotContainsString('IBAN', $this->textOf($pdf));
     }
