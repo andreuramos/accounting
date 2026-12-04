@@ -57,10 +57,12 @@ export function InvoicesPage() {
     (sum, invoice) => ({
       base: sum.base + invoice.base_amount_cents,
       vat: sum.vat + invoice.vat_amount_cents,
+      surcharge: sum.surcharge + invoice.equivalence_surcharge_amount_cents,
       total: sum.total + invoice.total_amount_cents,
     }),
-    { base: 0, vat: 0, total: 0 },
+    { base: 0, vat: 0, surcharge: 0, total: 0 },
   );
+  const hasSurcharge = totals.surcharge > 0;
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
   const years = Array.from({ length: YEARS_SHOWN }, (_, i) => String(now.getFullYear() - i));
   const hasNoTaxData = user.isSuccess && !user.data.tax_data;
@@ -126,6 +128,7 @@ export function InvoicesPage() {
                 <Table.Th>{t('invoices.customer')}</Table.Th>
                 <Table.Th ta="right">{t('invoices.base')}</Table.Th>
                 <Table.Th ta="right">{t('invoices.vat')}</Table.Th>
+                {hasSurcharge && <Table.Th ta="right">{t('invoices.surcharge')}</Table.Th>}
                 <Table.Th ta="right">{t('invoices.total')}</Table.Th>
                 <Table.Th w={48} />
               </Table.Tr>
@@ -164,6 +167,9 @@ export function InvoicesPage() {
                   </Table.Td>
                   <Table.Td ta="right">{formatCents(invoice.base_amount_cents)}</Table.Td>
                   <Table.Td ta="right">{formatCents(invoice.vat_amount_cents)}</Table.Td>
+                  {hasSurcharge && (
+                    <Table.Td ta="right">{formatCents(invoice.equivalence_surcharge_amount_cents)}</Table.Td>
+                  )}
                   <Table.Td ta="right" fw={500}>
                     {formatCents(invoice.total_amount_cents)}
                   </Table.Td>
@@ -191,6 +197,7 @@ export function InvoicesPage() {
                   <Table.Td colSpan={3}>{t('invoices.periodTotal', { count: rows.length })}</Table.Td>
                   <Table.Td ta="right">{formatCents(totals.base)}</Table.Td>
                   <Table.Td ta="right">{formatCents(totals.vat)}</Table.Td>
+                  {hasSurcharge && <Table.Td ta="right">{formatCents(totals.surcharge)}</Table.Td>}
                   <Table.Td ta="right">{formatCents(totals.total)}</Table.Td>
                   <Table.Td />
                 </Table.Tr>

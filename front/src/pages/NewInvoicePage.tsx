@@ -12,6 +12,7 @@ import {
   Select,
   SimpleGrid,
   Stack,
+  Switch,
   Text,
   TextInput,
   Title,
@@ -29,6 +30,7 @@ import { emitInvoice, type EmitInvoiceInput, type Invoice } from '../api/invoice
 import { queryKeys, useEmittedInvoices, useUser } from '../api/queries';
 import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
 import { PageHeader } from '../components/PageHeader';
+import { allowedSurchargeRates, surchargeRateForNewVat, usualSurchargeRate } from '../lib/equivalenceSurcharge';
 import { computeTotals, lineBaseCents } from '../lib/invoiceTotals';
 import { eurosToCents, formatCents } from '../lib/money';
 import { toIsoDate } from '../lib/periods';
@@ -40,6 +42,8 @@ interface LineValues {
   quantity: number | string;
   unitPrice: number | string;
   vatPercent: number | string;
+  /** one of the allowed rates, as the dropdown's value */
+  surchargePercent: string;
 }
 
 interface FormValues {
@@ -49,20 +53,24 @@ interface FormValues {
   customerAddress: string;
   customerZipCode: string;
   date: Date | null;
+  equivalenceSurcharge: boolean;
   lines: LineValues[];
 }
 
 const DEFAULT_VAT_PERCENT = 21;
 let nextLineKey = 1;
-const emptyLine = (): LineValues => ({
+const emptyLine = (equivalenceSurcharge: boolean): LineValues => ({
   key: nextLineKey++,
   concept: '',
   quantity: 1,
   unitPrice: '',
   vatPercent: DEFAULT_VAT_PERCENT,
+  surchargePercent: String(equivalenceSurcharge ? usualSurchargeRate(DEFAULT_VAT_PERCENT) : 0),
 });
 
 const toNumber = (value: number | string) => (value === '' ? NaN : Number(value));
+const lineSurchargePercent = (values: FormValues, line: LineValues) =>
+  values.equivalenceSurcharge ? Number(line.surchargePercent) : 0;
 
 /** Customer option: searchable by business name, tax name and tax ID. */
 type CustomerOption = ComboboxItem & { name: string; taxName: string };
@@ -97,6 +105,7 @@ export function toEmitInvoiceInput(values: FormValues): EmitInvoiceInput {
       quantity: toNumber(line.quantity),
       amount: eurosToCents(toNumber(line.unitPrice)),
       vat_percent: toNumber(line.vatPercent),
+      equivalence_surcharge_percent: lineSurchargePercent(values, line),
     })),
   };
 }
@@ -119,7 +128,8 @@ export function NewInvoicePage() {
       customerAddress: '',
       customerZipCode: '',
       date: new Date(),
-      lines: [emptyLine()],
+      equivalenceSurcharge: false,
+      lines: [emptyLine(false)],
     },
     validate: {
       customerName: required,
@@ -140,6 +150,12 @@ export function NewInvoicePage() {
         vatPercent: (value) => {
           const n = toNumber(value);
           return n >= 0 && n <= 100 ? null : t('newInvoice.vatRange');
+        },
+        surchargePercent: (_value, values, path) => {
+          const line = values.lines[Number(path.split('.')[1])];
+          return allowedSurchargeRates(toNumber(line.vatPercent)).includes(lineSurchargePercent(values, line))
+            ? null
+            : t('newInvoice.surchargeNotForVat');
         },
       },
     },
@@ -168,10 +184,28 @@ export function NewInvoicePage() {
     quantity: toNumber(line.quantity),
     unitCents: eurosToCents(toNumber(line.unitPrice)),
     vatPercent: toNumber(line.vatPercent),
+    surchargePercent: lineSurchargePercent(form.values, line),
   }));
   const totals = computeTotals(draftLines);
   const typedTaxNumber = form.values.customerTaxNumber.trim().toUpperCase();
   const isExistingCustomer = customers.some((c) => c.receiver_tax_number.toUpperCase() === typedTaxNumber);
+
+  const withSurcharge = form.values.equivalenceSurcharge;
+  const toggleSurcharge = (checked: boolean) =>
+    form.setValues({
+      equivalenceSurcharge: checked,
+      lines: form.values.lines.map((line) => ({
+        ...line,
+        surchargePercent: String(checked ? usualSurchargeRate(toNumber(line.vatPercent)) : 0),
+      })),
+    });
+  const changeVat = (index: number, vatPercent: number | string) => {
+    const line = form.values.lines[index];
+    const surchargePercent = withSurcharge
+      ? String(surchargeRateForNewVat(Number(line.surchargePercent), toNumber(vatPercent)))
+      : line.surchargePercent;
+    form.setFieldValue(`lines.${index}`, { ...line, vatPercent, surchargePercent });
+  };
 
   const fillCustomer = (taxNumberValue: string | null) => {
     const customer = customers.find((c) => c.receiver_tax_number === taxNumberValue);
@@ -257,9 +291,16 @@ export function NewInvoicePage() {
         </Paper>
 
         <Paper withBorder radius="md" p="lg">
-          <Title order={4} mb="md">
-            {t('newInvoice.lines')}
-          </Title>
+          <Group justify="space-between" align="flex-start" mb="md">
+            <Title order={4}>{t('newInvoice.lines')}</Title>
+            <Switch
+              label={t('newInvoice.equivalenceSurcharge')}
+              description={t('newInvoice.equivalenceSurchargeHint')}
+              checked={withSurcharge}
+              onChange={(event) => toggleSurcharge(event.currentTarget.checked)}
+              maw={360}
+            />
+          </Group>
           <Stack gap="sm">
             {form.values.lines.map((line, index) => (
               <Group key={line.key} align="flex-start" gap="sm" wrap="nowrap">
@@ -294,7 +335,21 @@ export function NewInvoicePage() {
                   max={100}
                   decimalScale={2}
                   {...form.getInputProps(`lines.${index}.vatPercent`)}
+                  onChange={(value) => changeVat(index, value)}
                 />
+                {withSurcharge && (
+                  <Select
+                    label={index === 0 ? t('newInvoice.surchargePercent') : undefined}
+                    aria-label={t('newInvoice.surchargePercent')}
+                    w={100}
+                    data={allowedSurchargeRates(toNumber(line.vatPercent)).map((rate) => ({
+                      value: String(rate),
+                      label: `${rate}%`,
+                    }))}
+                    allowDeselect={false}
+                    {...form.getInputProps(`lines.${index}.surchargePercent`)}
+                  />
+                )}
                 <Stack gap={0} w={110} align="flex-end">
                   {index === 0 && (
                     <Text size="sm" fw={500} mb={4}>
@@ -324,7 +379,7 @@ export function NewInvoicePage() {
             variant="subtle"
             leftSection={<IconPlus size={16} />}
             mt="sm"
-            onClick={() => form.insertListItem('lines', emptyLine())}
+            onClick={() => form.insertListItem('lines', emptyLine(withSurcharge))}
           >
             {t('newInvoice.addLine')}
           </Button>
@@ -333,6 +388,7 @@ export function NewInvoicePage() {
           <Stack gap={4} align="flex-end">
             <TotalRow label={t('newInvoice.base')} cents={totals.baseCents} />
             <TotalRow label={t('newInvoice.vat')} cents={totals.vatCents} />
+            {withSurcharge && <TotalRow label={t('newInvoice.surcharge')} cents={totals.surchargeCents} />}
             <TotalRow label={t('newInvoice.total')} cents={totals.totalCents} strong />
           </Stack>
         </Paper>

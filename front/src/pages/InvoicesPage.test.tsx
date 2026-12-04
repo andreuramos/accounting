@@ -22,10 +22,37 @@ describe('InvoicesPage', () => {
     expect(within(rows[1]).getByText('2026-00088')).toBeInTheDocument();
     expect(within(rows[2]).getByText('2026-00087')).toBeInTheDocument();
     expect(within(rows[3]).getByText('€178.56')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Eq. surcharge' })).not.toBeInTheDocument();
 
     const invoiceCall = calls.find((c) => c.path === 'invoice')!;
     expect(invoiceCall.search.get('emitted_by')).toBe(taxData.tax_number);
     expect(invoiceCall.search.get('from')).toMatch(/^\d{4}-(01|04|07|10)-01$/);
+  });
+
+  it('shows the equivalence surcharge column only when an invoice has it', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice': () =>
+        json([
+          invoice(),
+          invoice({
+            invoice_number: '2026-00088',
+            invoice_date: '2026-11-29',
+            base_amount_cents: 10000,
+            vat_amount_cents: 2100,
+            equivalence_surcharge_amount_cents: 520,
+            total_amount_cents: 12620,
+          }),
+        ]),
+    });
+    renderApp('/invoices');
+
+    await screen.findByText('2026-00088');
+    expect(screen.getByRole('columnheader', { name: 'Eq. surcharge' })).toBeInTheDocument();
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]).getByText('€5.20')).toBeInTheDocument();
+    expect(within(rows[3]).getByText('€5.20')).toBeInTheDocument();
+    expect(within(rows[3]).getByText('€183.76')).toBeInTheDocument();
   });
 
   it('asks for business details before the first invoice', async () => {

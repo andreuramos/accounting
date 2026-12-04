@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { invoice, json, mockApi, renderApp, taxData } from '../test/utils';
@@ -66,8 +66,76 @@ describe('NewInvoicePage', () => {
     await screen.findByRole('heading', { name: 'Invoices' });
     const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
     expect((post.body as { lines: unknown[] }).lines).toEqual([
-      { concept: 'Exempt course', quantity: 1, amount: 10000, vat_percent: 0 },
+      { concept: 'Exempt course', quantity: 1, amount: 10000, vat_percent: 0, equivalence_surcharge_percent: 0 },
     ]);
+  });
+
+  it('charges the equivalence surcharge that goes with each line VAT', async () => {
+    const calls = setUpApi();
+    renderApp('/invoices/new');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('textbox', { name: 'Previous customer' }));
+    await user.click(await screen.findByRole('option', { name: /Jaume Pons/ }));
+    expect(screen.queryByRole('textbox', { name: 'Surch. %' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: /Equivalence surcharge/ }));
+    for (let i = 0; i < 2; i++) await user.click(screen.getByRole('button', { name: 'Add line' }));
+
+    const concepts = screen.getAllByRole('textbox', { name: 'Concept' });
+    const prices = screen.getAllByRole('textbox', { name: 'Unit price' });
+    const surcharges = screen.getAllByRole('textbox', { name: 'Surch. %' });
+    expect(surcharges.map((s) => (s as HTMLInputElement).value)).toEqual(['5.2%', '5.2%', '5.2%']);
+
+    await user.type(concepts[0], 'Capsa');
+    await user.type(prices[0], '10');
+    await user.type(concepts[1], 'Olives');
+    await user.type(prices[1], '5');
+    const olivesVat = screen.getAllByRole('textbox', { name: 'VAT %' })[1];
+    await user.clear(olivesVat);
+    await user.type(olivesVat, '10');
+    expect(surcharges[1]).toHaveValue('1.4%');
+    await user.type(concepts[2], 'Cigars');
+    await user.type(prices[2], '4');
+    await user.click(surcharges[2]);
+    await user.click(await screen.findByRole('option', { name: '1.75%' }));
+
+    // 10.00 € x 5.2 % + 5.00 € x 1.4 % + 4.00 € x 1.75 % = 0.52 + 0.07 + 0.07
+    const surchargeTotal = screen.getByText('Equivalence surcharge', { selector: 'p' }).parentElement!;
+    expect(within(surchargeTotal).getByText('€0.66')).toBeInTheDocument();
+    // base 19.00 + VAT 2.10 + 0.50 + 0.84 + surcharge 0.66
+    expect(screen.getByText('€23.10')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Emit invoice' }));
+
+    await screen.findByRole('heading', { name: 'Invoices' });
+    const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
+    expect((post.body as { lines: unknown[] }).lines).toEqual([
+      { concept: 'Capsa', quantity: 1, amount: 1000, vat_percent: 21, equivalence_surcharge_percent: 5.2 },
+      { concept: 'Olives', quantity: 1, amount: 500, vat_percent: 10, equivalence_surcharge_percent: 1.4 },
+      { concept: 'Cigars', quantity: 1, amount: 400, vat_percent: 21, equivalence_surcharge_percent: 1.75 },
+    ]);
+  });
+
+  it('sends no surcharge once the switch is turned off again', async () => {
+    const calls = setUpApi();
+    renderApp('/invoices/new');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('textbox', { name: 'Previous customer' }));
+    await user.click(await screen.findByRole('option', { name: /Jaume Pons/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Capsa');
+    await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '10');
+    const surchargeSwitch = screen.getByRole('switch', { name: /Equivalence surcharge/ });
+    await user.click(surchargeSwitch);
+    await user.click(surchargeSwitch);
+
+    expect(screen.queryByRole('textbox', { name: 'Surch. %' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Emit invoice' }));
+
+    await screen.findByRole('heading', { name: 'Invoices' });
+    const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
+    const [line] = (post.body as { lines: { equivalence_surcharge_percent: number }[] }).lines;
+    expect(line.equivalence_surcharge_percent).toBe(0);
   });
 
   it('does not send an incomplete invoice', async () => {

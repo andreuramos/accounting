@@ -43,6 +43,7 @@ export function InvoicePage() {
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' });
   const percentFormat = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   const notFound = invoice.error instanceof ApiError && invoice.error.status === 404;
+  const hasSurcharge = (invoice.data?.equivalence_surcharge_amount_cents ?? 0) > 0;
 
   return (
     <>
@@ -105,6 +106,7 @@ export function InvoicePage() {
                     <Table.Th ta="right">{t('invoice.unitPrice')}</Table.Th>
                     <Table.Th ta="right">{t('invoice.base')}</Table.Th>
                     <Table.Th ta="right">{t('invoice.vat')}</Table.Th>
+                    {hasSurcharge && <Table.Th ta="right">{t('invoice.surcharge')}</Table.Th>}
                     <Table.Th ta="right">{t('invoice.total')}</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
@@ -121,21 +123,34 @@ export function InvoicePage() {
                           {percentFormat.format(line.vat_percent)}%
                         </Text>
                       </Table.Td>
+                      {hasSurcharge && (
+                        <Table.Td ta="right">
+                          <Text size="sm">{formatCents(line.equivalence_surcharge_amount_cents)}</Text>
+                          <Text size="xs" c="dimmed">
+                            {percentFormat.format(line.equivalence_surcharge_percent)}%
+                          </Text>
+                        </Table.Td>
+                      )}
                       <Table.Td ta="right">{formatCents(line.total_amount_cents)}</Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
                 <Table.Tfoot>
-                  {[
-                    [t('invoice.base'), invoice.data.base_amount_cents],
-                    [t('invoice.vat'), invoice.data.vat_amount_cents],
-                    [t('invoice.total'), invoice.data.total_amount_cents],
-                  ].map(([label, cents], index, all) => (
+                  {(
+                    [
+                      [t('invoice.base'), invoice.data.base_amount_cents],
+                      [t('invoice.vat'), invoice.data.vat_amount_cents],
+                      ...(hasSurcharge
+                        ? [[t('invoice.surchargeTotal'), invoice.data.equivalence_surcharge_amount_cents]]
+                        : []),
+                      [t('invoice.total'), invoice.data.total_amount_cents],
+                    ] as [string, number][]
+                  ).map(([label, cents], index, all) => (
                     <Table.Tr key={label} fw={index === all.length - 1 ? 700 : 500}>
-                      <Table.Td colSpan={5} ta="right">
+                      <Table.Td colSpan={hasSurcharge ? 6 : 5} ta="right">
                         {label}
                       </Table.Td>
-                      <Table.Td ta="right">{formatCents(cents as number)}</Table.Td>
+                      <Table.Td ta="right">{formatCents(cents)}</Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tfoot>

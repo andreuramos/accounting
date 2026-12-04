@@ -16,6 +16,8 @@ const detail: InvoiceDetail = {
       vat_percent: 21,
       base_amount_cents: 3750,
       vat_amount_cents: 788,
+      equivalence_surcharge_percent: 0,
+      equivalence_surcharge_amount_cents: 0,
       total_amount_cents: 4538,
     },
     {
@@ -25,6 +27,8 @@ const detail: InvoiceDetail = {
       vat_percent: 0,
       base_amount_cents: 5000,
       vat_amount_cents: 0,
+      equivalence_surcharge_percent: 0,
+      equivalence_surcharge_amount_cents: 0,
       total_amount_cents: 5000,
     },
   ],
@@ -47,6 +51,49 @@ describe('InvoicePage', () => {
     expect(screen.getByText('Atomic Garden')).toBeInTheDocument();
     expect(screen.getByText('€95.38')).toBeInTheDocument();
     expect(calls.some((c) => c.path === 'invoice/2026-00087')).toBe(true);
+  });
+
+  it('has no surcharge column when the invoice has no surcharge', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice/2026-00087': () => json(detail),
+    });
+    renderApp('/invoices/2026-00087');
+
+    await screen.findByText('Capsa');
+    expect(screen.queryByText('Eq. surcharge')).not.toBeInTheDocument();
+    expect(screen.queryByText('Equivalence surcharge')).not.toBeInTheDocument();
+  });
+
+  it('shows the equivalence surcharge of each line and its total', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice/2026-00087': () =>
+        json({
+          ...detail,
+          equivalence_surcharge_amount_cents: 195,
+          total_amount_cents: 9733,
+          lines: [
+            {
+              ...detail.lines[0],
+              equivalence_surcharge_percent: 5.2,
+              equivalence_surcharge_amount_cents: 195,
+              total_amount_cents: 4733,
+            },
+            detail.lines[1],
+          ],
+        }),
+    });
+    renderApp('/invoices/2026-00087');
+
+    const capsa = (await screen.findByText('Capsa')).closest('tr')!;
+    expect(screen.getByRole('columnheader', { name: 'Eq. surcharge' })).toBeInTheDocument();
+    expect(within(capsa).getByText('€1.95')).toBeInTheDocument();
+    expect(within(capsa).getByText('5.2%')).toBeInTheDocument();
+    expect(within(capsa).getByText('€47.33')).toBeInTheDocument();
+    const totalRow = screen.getByText('Equivalence surcharge').closest('tr')!;
+    expect(within(totalRow).getByText('€1.95')).toBeInTheDocument();
+    expect(screen.getByText('€97.33')).toBeInTheDocument();
   });
 
   it('explains when the invoice does not exist', async () => {

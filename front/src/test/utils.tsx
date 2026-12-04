@@ -79,6 +79,7 @@ export const invoice = (overrides: Partial<Invoice> = {}): Invoice => ({
   receiver_tax_address_zip_code: '07001',
   base_amount_cents: 5000,
   vat_amount_cents: 756,
+  equivalence_surcharge_amount_cents: 0,
   total_amount_cents: 5756,
   ...overrides,
 });

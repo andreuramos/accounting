@@ -12,6 +12,7 @@ export interface Invoice {
   receiver_tax_address_zip_code: string;
   base_amount_cents: number;
   vat_amount_cents: number;
+  equivalence_surcharge_amount_cents: number;
   total_amount_cents: number;
 }
 
@@ -22,6 +23,8 @@ export interface InvoiceLine {
   vat_percent: number;
   base_amount_cents: number;
   vat_amount_cents: number;
+  equivalence_surcharge_percent: number;
+  equivalence_surcharge_amount_cents: number;
   total_amount_cents: number;
 }
 
@@ -43,6 +46,7 @@ export interface InvoiceLineInput {
   /** unit price, in cents */
   amount: number;
   vat_percent: number;
+  equivalence_surcharge_percent: number;
 }
 
 export interface EmitInvoiceInput {
