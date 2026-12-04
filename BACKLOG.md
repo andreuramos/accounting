@@ -23,14 +23,18 @@ Most important first within each section. Each item: what and why, then open que
   - Bookkeeping: like VAT, the surcharge is not income (the income stays the base). Form 303 is
     filled in by hand today, so nothing there changes yet; it has its own boxes (16 to 24) if the
     form is ever computed from invoices.
-  Open questions:
-  - The surcharge rate follows from the line's VAT rate. Should the dropdown offer only the rate
-    that matches the line's VAT (0% or that one), or every rate?
-  - In practice the regime belongs to the customer: a retailer is charged on every line. Would a
-    "customer under equivalence surcharge" flag that fills in the lines help, or is choosing per
-    line enough?
-  - Received invoices (expenses) can also carry it, as a cost for you, if you buy from
-    wholesalers. Is that in scope?
+  Rates checked (December 2026): 5.2% with 21%, 1.4% with 10%, 0.5% with 4%, 1.75% for tobacco
+  (21% VAT), unchanged since September 2012. The temporary ones (0.62%, 0.26%, 1%) ended on
+  31 December 2024.
+  Decisions:
+  - A line offers 0% plus the rates matching its VAT (21% → 5.2 or 1.75, 10% → 1.4, 4% → 0.5);
+    the API rejects a rate that does not match. Existing lines at other VAT rates (20%, 10.5%)
+    keep 0%.
+  - An invoice-level "equivalence surcharge" switch in the form fills every line with its
+    matching rate (5.2 for 21%); each line can still be changed. It moves to the customer once
+    customers are per account.
+  - Emitted invoices only. Received invoices get it with the expenses item, when they become
+    multi-line.
 - **Delivery and payment status of invoices.** Size: medium.
   Record on each invoice whether the order has been delivered and whether it has been paid, to know
   what is pending. These are follow-up facts, not invoice content: they can change after the
