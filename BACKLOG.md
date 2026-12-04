@@ -173,6 +173,16 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Later
 
+- **PHP warnings and notices break API responses.** Size: small. No PHP error settings are
+  configured (no `php.ini`, `display_errors` or error handler), so PHP's default prints a warning
+  into the response body, before the JSON, which the frontend then cannot parse. Seen with
+  "Undefined array key" in `MysqlInvoiceAggregateRepository` when the database was not migrated;
+  any warning on any endpoint does the same, in every environment, with file paths in the output.
+  Fix: an error handler in `api/config/bootstrap.php` that turns warnings and notices into
+  `ErrorException`, so they reach `ErrorResponseFactory` as a 500 (details hidden outside
+  DEV/TEST, logged), and `display_errors` off for the API. Also worth a check that the worker
+  (`api/config/worker.php`) logs them instead of dying silently.
+
 - **`ops/prod.conf` serves every file under `api/`.** Size: small. Not urgent: nothing is deployed
   with it (production is a local laptop running the Docker stack). It sets `root /api` with
   `try_files $uri`, so any existing file is served as-is: `/.env` (database password, JWT signing
