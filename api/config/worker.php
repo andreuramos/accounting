@@ -2,6 +2,8 @@
 
 require __DIR__ . '/../vendor/autoload.php';
 
+\App\Infrastructure\PhpErrorHandler::register();
+
 $container = \App\Infrastructure\ContainerFactory::create();
 
 $consumer = $container->get(\App\Infrastructure\Service\RedisEventConsumer::class);

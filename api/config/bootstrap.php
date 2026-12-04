@@ -7,6 +7,7 @@ use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Infrastructure\ContainerFactory;
 use App\Infrastructure\Environment;
 use App\Infrastructure\ErrorResponseFactory;
+use App\Infrastructure\PhpErrorHandler;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
@@ -14,6 +15,9 @@ use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Matcher\UrlMatcher;
 use Symfony\Component\Routing\RequestContext;
+
+ini_set('display_errors', '0');
+PhpErrorHandler::register();
 
 $routes = require('routes.php');
 

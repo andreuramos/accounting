@@ -142,16 +142,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Later
 
-- **PHP warnings and notices break API responses.** Size: small. No PHP error settings are
-  configured (no `php.ini`, `display_errors` or error handler), so PHP's default prints a warning
-  into the response body, before the JSON, which the frontend then cannot parse. Seen with
-  "Undefined array key" in `MysqlInvoiceAggregateRepository` when the database was not migrated;
-  any warning on any endpoint does the same, in every environment, with file paths in the output.
-  Fix: an error handler in `api/config/bootstrap.php` that turns warnings and notices into
-  `ErrorException`, so they reach `ErrorResponseFactory` as a 500 (details hidden outside
-  DEV/TEST, logged), and `display_errors` off for the API. Also worth a check that the worker
-  (`api/config/worker.php`) logs them instead of dying silently.
-
 - **`ops/prod.conf` serves every file under `api/`.** Size: small. Not urgent: nothing is deployed
   with it (production is a local laptop running the Docker stack). It sets `root /api` with
   `try_files $uri`, so any existing file is served as-is: `/.env` (database password, JWT signing
@@ -312,9 +302,13 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- `1644fec9`, `03953e21` feat: equivalence surcharge per invoice line (rate matching the line's
-  VAT, checked by the API; form switch and per-line dropdown, totals on the invoice page and the
-  list; rate per line and total on the PDF, shown only when the invoice has any)
+- fix: PHP warnings and notices become an `ErrorException` (`PhpErrorHandler`), answered as a
+  500 by `ErrorResponseFactory` instead of printed before the JSON; `display_errors` off for the
+  API; in the worker they fail the event, which is retried and logged
+- `1644fec9`, `03953e21`, `7cd50483` feat: equivalence surcharge per invoice line (rate
+  matching the line's VAT, checked by the API; form switch and per-line dropdown, totals on the
+  invoice page and the list; rate per line and total on the PDF, shown only when the invoice has
+  any)
 - `132794dd` fix: invoice numbers are unique per emitter (index, numbering retried on
   conflict, a received invoice saved twice at once answers 400)
 - `487a4b18` fix: the invoice numbering restarts each year from the last number's year, not
