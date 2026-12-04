@@ -119,20 +119,15 @@ class InvoiceAggregate
 
     private function aggregateLinesAmount(array $invoiceLines): array
     {
-        $baseAmount = array_reduce($invoiceLines, function ($accumulated, InvoiceLine $invoiceLine) {
-            $accumulated['base'] += $invoiceLine->amount->amountCents * $invoiceLine->quantity;
-            $accumulated['vat'] += round(
-                $invoiceLine->amount->amountCents *
-                $invoiceLine->vat_percentage->value *
-                $invoiceLine->quantity
-                / 100
-            );
+        $totals = array_reduce($invoiceLines, function ($accumulated, InvoiceLine $invoiceLine) {
+            $accumulated['base'] += $invoiceLine->baseAmount()->amountCents;
+            $accumulated['vat'] += $invoiceLine->vatAmount()->amountCents;
             return $accumulated;
         }, ['base' => 0, 'vat' => 0]);
 
         return [
-            new Money($baseAmount['base']),
-            new Money($baseAmount['vat']),
+            new Money($totals['base']),
+            new Money($totals['vat']),
         ];
     }
 }
