@@ -139,6 +139,9 @@
                 <th>Precio Unitario</th>
                 <th>Cantidad</th>
                 <th>IVA (%)</th>
+                <?php if ($hasEquivalenceSurcharge) : ?>
+                    <th>R.E. (%)</th>
+                <?php endif ?>
                 <th>Subtotal</th>
             </tr>
             </thead>
@@ -149,6 +152,9 @@
                     <td><?= $line['price'] ?></td>
                     <td><?= $line['quantity'] ?></td>
                     <td><?= $line['vat_percent'] ?></td>
+                    <?php if ($hasEquivalenceSurcharge) : ?>
+                        <td><?= $line['equivalence_surcharge_percent'] ?></td>
+                    <?php endif ?>
                     <td><?= $line['line_total'] ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -160,6 +166,9 @@
     <div class="totals">
         <p><strong>Base Imponible:</strong> <?= $baseAmount ?></p>
         <p><strong>IVA:</strong> <?= $vatAmount ?></p>
+        <?php if ($hasEquivalenceSurcharge) : ?>
+            <p><strong>Recargo de Equivalencia:</strong> <?= $equivalenceSurchargeAmount ?></p>
+        <?php endif ?>
         <p><strong>Total Factura:</strong> <?= $totalAmount ?></p>
     </div>
 

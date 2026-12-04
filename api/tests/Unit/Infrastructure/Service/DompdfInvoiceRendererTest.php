@@ -48,6 +48,31 @@ class DompdfInvoiceRendererTest extends TestCase
         $this->assertStringNotContainsString('IBAN', $this->textOf($pdf));
     }
 
+    public function test_prints_the_equivalence_surcharge_rate_per_line_and_its_total(): void
+    {
+        $pdf = (new DompdfInvoiceRenderer())(
+            $this->invoice(new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21), new Percentage(5.2))),
+            null,
+            null
+        );
+
+        $text = $this->textOf($pdf);
+        $this->assertStringContainsString('R.E.', $text);
+        $this->assertStringContainsString('5.20 %', $text);
+        $this->assertStringContainsString('Recargo de Equivalencia:', $text);
+        $this->assertStringContainsString('1.95', $text);
+        $this->assertStringContainsString('47.33', $text);
+    }
+
+    public function test_prints_no_equivalence_surcharge_when_no_line_has_it(): void
+    {
+        $pdf = (new DompdfInvoiceRenderer())($this->invoice(), null, null);
+
+        $text = $this->textOf($pdf);
+        $this->assertStringNotContainsString('R.E.', $text);
+        $this->assertStringNotContainsString('Recargo', $text);
+    }
+
     private function textOf(string $pdf): string
     {
         preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $streams);
@@ -55,11 +80,11 @@ class DompdfInvoiceRendererTest extends TestCase
         return implode("\n", array_map(fn (string $stream) => @gzuncompress($stream) ?: $stream, $streams[1]));
     }
 
-    private function invoice(): InvoiceAggregate
+    private function invoice(?InvoiceLine $line = null): InvoiceAggregate
     {
         return new InvoiceAggregate(
             new Invoice(new Id(9), new InvoiceNumber('2026-00001'), new Id(1), new Id(2), new \DateTime('2026-11-28')),
-            [new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21))],
+            [$line ?? new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21))],
             new Business(new Id(1), "Moixa", "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
             new Business(new Id(2), "Atomic Garden", "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
         );

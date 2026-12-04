@@ -39,6 +39,7 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
                 'quantity' => $invoice_line->quantity,
                 'vat' => $invoice_line->vatAmount(),
                 'vat_percent' => $invoice_line->vat_percentage,
+                'equivalence_surcharge_percent' => $invoice_line->equivalence_surcharge_percentage,
                 'line_total' => $invoice_line->totalAmount(),
             ];
         }
@@ -59,9 +60,21 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
             'lines' => $invoice_lines,
             'baseAmount' => $invoiceAggregate->baseAmount(),
             'vatAmount' => $invoiceAggregate->vatAmount(),
+            'hasEquivalenceSurcharge' => $this->hasEquivalenceSurcharge($invoiceAggregate),
+            'equivalenceSurchargeAmount' => $invoiceAggregate->equivalenceSurchargeAmount(),
             'totalAmount' => $invoiceAggregate->totalAmount(),
             'iban' => $iban?->formatted(),
             'logo' => $logo?->dataUri(),
         ]);
+    }
+
+    private function hasEquivalenceSurcharge(InvoiceAggregate $invoiceAggregate): bool
+    {
+        foreach ($invoiceAggregate->invoiceLines() as $invoiceLine) {
+            if ($invoiceLine->equivalence_surcharge_percentage->value > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 }

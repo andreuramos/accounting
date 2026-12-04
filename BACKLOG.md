@@ -4,37 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Equivalence surcharge (recargo de equivalencia) per invoice line.** Size: large.
-  Emitted invoices to retailers under this regime must charge the surcharge on top of VAT, and each
-  line can have its own rate. Each line gets a surcharge rate, default 0%, picked from a dropdown of
-  the legal rates. Each one goes with a VAT rate: 5.2% with 21%, 1.4% with 10%, 0.5% with 4%, and
-  1.75% for tobacco; there were also temporary ones (0.62% with 5%, 0.26% with 2%). Check the
-  current list against the law (Ley 37/1992, art. 161) before building.
-  What it touches:
-  - DB: a new `invoice_line.equivalence_surcharge_percent` column. The unused
-    `invoice.retail_surcharge` column (migration `20250811213331`) goes, unless it holds data.
-  - Domain: `InvoiceLine` gets a surcharge `Percentage` and amount; `InvoiceAggregate` gets a
-    surcharge total, and the invoice total becomes base + VAT + surcharge.
-  - API: emit invoice takes an optional `equivalence_surcharge_percent` per line (default 0). The
-    invoice list and detail return the surcharge amounts.
-  - PDF template: surcharge per line and as a total, shown only when the invoice has any.
-  - Frontend: a dropdown on each line of the invoice form, the form totals, the invoice page and
-    the list.
-  - Bookkeeping: like VAT, the surcharge is not income (the income stays the base). Form 303 is
-    filled in by hand today, so nothing there changes yet; it has its own boxes (16 to 24) if the
-    form is ever computed from invoices.
-  Rates checked (December 2026): 5.2% with 21%, 1.4% with 10%, 0.5% with 4%, 1.75% for tobacco
-  (21% VAT), unchanged since September 2012. The temporary ones (0.62%, 0.26%, 1%) ended on
-  31 December 2024.
-  Decisions:
-  - A line offers 0% plus the rates matching its VAT (21% → 5.2 or 1.75, 10% → 1.4, 4% → 0.5);
-    the API rejects a rate that does not match. Existing lines at other VAT rates (20%, 10.5%)
-    keep 0%.
-  - An invoice-level "equivalence surcharge" switch in the form fills every line with its
-    matching rate (5.2 for 21%); each line can still be changed. It moves to the customer once
-    customers are per account.
-  - Emitted invoices only. Received invoices get it with the expenses item, when they become
-    multi-line.
 - **Delivery and payment status of invoices.** Size: medium.
   Record on each invoice whether the order has been delivered and whether it has been paid, to know
   what is pending. These are follow-up facts, not invoice content: they can change after the
@@ -343,6 +312,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- `1644fec9`, `03953e21` feat: equivalence surcharge per invoice line (rate matching the line's
+  VAT, checked by the API; form switch and per-line dropdown, totals on the invoice page and the
+  list; rate per line and total on the PDF, shown only when the invoice has any)
 - `132794dd` fix: invoice numbers are unique per emitter (index, numbering retried on
   conflict, a received invoice saved twice at once answers 400)
 - `487a4b18` fix: the invoice numbering restarts each year from the last number's year, not
