@@ -108,6 +108,7 @@ class EmitInvoiceUseCase
                 $invoiceLine['quantity'],
                 new Money($invoiceLine['amount']),
                 new Percentage($invoiceLine['vat_percent']),
+                new Percentage($invoiceLine['equivalence_surcharge_percent'] ?? 0),
             );
         }
 

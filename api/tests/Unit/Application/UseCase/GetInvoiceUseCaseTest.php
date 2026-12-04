@@ -49,7 +49,7 @@ class GetInvoiceUseCaseTest extends TestCase
         )->willReturn(new InvoiceAggregate(
             new Invoice(new Id(9), new InvoiceNumber('2026-00001'), new Id(1), new Id(2), new \DateTime('2026-11-28')),
             [
-                new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21)),
+                new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21), new Percentage(5.2)),
                 new InvoiceLine('Exempt course', 1, new Money(5000), new Percentage(0)),
             ],
             new Business(new Id(1), "Moixa", "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
@@ -61,6 +61,8 @@ class GetInvoiceUseCaseTest extends TestCase
         $this->assertSame('2026-00001', $invoice['invoice_number']);
         $this->assertSame('Atomic Garden', $invoice['receiver_name']);
         $this->assertSame(8750, $invoice['base_amount_cents']);
+        $this->assertSame(195, $invoice['equivalence_surcharge_amount_cents']);
+        $this->assertSame('1.95 €', $invoice['equivalence_surcharge_amount']);
         $this->assertSame([
             [
                 'concept' => 'Capsa',
@@ -69,7 +71,9 @@ class GetInvoiceUseCaseTest extends TestCase
                 'vat_percent' => 21.0,
                 'base_amount_cents' => 3750,
                 'vat_amount_cents' => 788,
-                'total_amount_cents' => 4538,
+                'equivalence_surcharge_percent' => 5.2,
+                'equivalence_surcharge_amount_cents' => 195,
+                'total_amount_cents' => 4733,
             ],
             [
                 'concept' => 'Exempt course',
@@ -78,6 +82,8 @@ class GetInvoiceUseCaseTest extends TestCase
                 'vat_percent' => 0.0,
                 'base_amount_cents' => 5000,
                 'vat_amount_cents' => 0,
+                'equivalence_surcharge_percent' => 0.0,
+                'equivalence_surcharge_amount_cents' => 0,
                 'total_amount_cents' => 5000,
             ],
         ], $invoice['lines']);

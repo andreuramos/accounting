@@ -100,7 +100,7 @@ class EmitInvoiceEndpointTest extends EndpointTest
         $this->assertInvoiceExistsInDatabase($this->invoiceNumber);
     }
 
-    public function test_vat_exempt_line_is_accepted_and_income_is_the_base()
+    public function test_exempt_and_surcharged_lines_are_accepted_and_income_is_the_base()
     {
         $this->registerUser($this->email, "");
         $this->login($this->email, "");
@@ -116,7 +116,13 @@ class EmitInvoiceEndpointTest extends EndpointTest
                 'date' => '2023-06-27',
                 'lines' => [
                     ['amount' => 1000, 'concept' => 'Exempt course', 'quantity' => 3, 'vat_percent' => 0],
-                    ['amount' => 500, 'concept' => 'Capsa', 'quantity' => 1, 'vat_percent' => 21],
+                    [
+                        'amount' => 500,
+                        'concept' => 'Capsa',
+                        'quantity' => 1,
+                        'vat_percent' => 21,
+                        'equivalence_surcharge_percent' => 5.2,
+                    ],
                 ],
             ], JSON_THROW_ON_ERROR),
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
@@ -131,6 +137,37 @@ class EmitInvoiceEndpointTest extends EndpointTest
         );
         $stmt->execute([':number' => $this->invoiceNumber, ':email' => $this->email]);
         $this->assertEquals(3500, $stmt->fetchColumn());
+    }
+
+    public function test_equivalence_surcharge_not_matching_the_vat_fails()
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $response = $this->client->post('invoice', [
+            'body' => json_encode([
+                'customer_name' => "CUSTOMER Bar",
+                'customer_tax_name' => "Jaume de s'Atomic",
+                'customer_tax_number' => "435678122F",
+                'customer_tax_address' => "Cardenal despuig 41",
+                'customer_tax_zip_code' => "07013",
+                'date' => '2023-06-27',
+                'lines' => [
+                    [
+                        'amount' => 500,
+                        'concept' => 'Olives',
+                        'quantity' => 1,
+                        'vat_percent' => 10,
+                        'equivalence_surcharge_percent' => 5.2,
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        $this->assertEquals(400, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertStringContainsString('does not go with 10.00 % VAT', (string) $response->getBody());
     }
 
     public function tearDown(): void

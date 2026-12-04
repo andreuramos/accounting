@@ -13,6 +13,7 @@ class InvoiceAggregate
 {
     private Money $baseAmount;
     private Money $vatAmount;
+    private Money $equivalenceSurchargeAmount;
 
     public function __construct(
         private readonly Invoice $invoice,
@@ -21,7 +22,8 @@ class InvoiceAggregate
         private readonly Business $receiverBusiness,
     ) {
         $this->guardInvoiceLines($this->invoiceLines);
-        [$this->baseAmount, $this->vatAmount] = $this->aggregateLinesAmount($this->invoiceLines);
+        [$this->baseAmount, $this->vatAmount, $this->equivalenceSurchargeAmount] =
+            $this->aggregateLinesAmount($this->invoiceLines);
     }
 
     public function id(): Id
@@ -49,11 +51,17 @@ class InvoiceAggregate
         return $this->vatAmount;
     }
 
+    public function equivalenceSurchargeAmount(): Money
+    {
+        return $this->equivalenceSurchargeAmount;
+    }
+
     public function totalAmount(): Money
     {
         return new Money(
             $this->baseAmount->amountCents +
-            $this->vatAmount->amountCents
+            $this->vatAmount->amountCents +
+            $this->equivalenceSurchargeAmount->amountCents
         );
     }
 
@@ -122,12 +130,14 @@ class InvoiceAggregate
         $totals = array_reduce($invoiceLines, function ($accumulated, InvoiceLine $invoiceLine) {
             $accumulated['base'] += $invoiceLine->baseAmount()->amountCents;
             $accumulated['vat'] += $invoiceLine->vatAmount()->amountCents;
+            $accumulated['surcharge'] += $invoiceLine->equivalenceSurchargeAmount()->amountCents;
             return $accumulated;
-        }, ['base' => 0, 'vat' => 0]);
+        }, ['base' => 0, 'vat' => 0, 'surcharge' => 0]);
 
         return [
             new Money($totals['base']),
             new Money($totals['vat']),
+            new Money($totals['surcharge']),
         ];
     }
 }

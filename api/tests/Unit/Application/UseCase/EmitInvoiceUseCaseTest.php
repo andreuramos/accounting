@@ -269,6 +269,48 @@ class EmitInvoiceUseCaseTest extends TestCase
         $useCase($command);
     }
 
+    public function test_lines_carry_their_equivalence_surcharge_and_income_stays_the_base(): void
+    {
+        $useCase = $this->buildUseCase();
+        $taxNumber = "B071892093";
+        $command = new EmitInvoiceCommand(
+            $this->user,
+            "My Business",
+            "My Business SL",
+            $taxNumber,
+            "Fake st 123",
+            "07001",
+            date_create('2023-06-29'),
+            [
+                [
+                    'amount' => 1000,
+                    'quantity' => 3,
+                    'concept' => "this",
+                    'vat_percent' => 21,
+                    'equivalence_surcharge_percent' => 5.2,
+                ],
+                ['amount' => 250, 'quantity' => 2, 'concept' => "that", 'vat_percent' => 21],
+            ],
+        );
+        $this->businessRepository->getByTaxNumber($taxNumber)
+            ->willReturn(new Business(new Id(1), "Receiver", ...$this->generateTaxData()));
+        $this->businessRepository->getByUserIdOrFail($this->user->id())
+            ->willReturn(new Business(new Id(2), "Emitter", ...$this->generateTaxData()));
+        $this->invoiceNumberGenerator->__invoke(Argument::any())
+            ->willReturn(new InvoiceNumber('20230001'));
+
+        // 3 x 10.00 at 5.2%; the second line defaults to no surcharge
+        $this->invoiceAggregateRepository->save(Argument::that(
+            fn (InvoiceAggregate $invoice) => $invoice->equivalenceSurchargeAmount()->amountCents === 156
+                && $invoice->invoiceLines()[1]->equivalence_surcharge_percentage->value === 0.0
+        ))->shouldBeCalled()->willReturn(new Id(9));
+        $this->incomeRepository->save(Argument::that(
+            fn (Income $income) => $income->amount->amountCents === 3500
+        ))->shouldBeCalled()->willReturn(new Id(1));
+
+        $useCase($command);
+    }
+
     public function test_event_published(): void
     {
         $useCase = $this->buildUseCase();

@@ -38,7 +38,8 @@ class GetInvoiceEndpointTest extends EndpointTest
         $invoice = json_decode((string) $response->getBody(), true);
         $this->assertSame($this->invoiceNumber, $invoice['invoice_number']);
         $this->assertSame('Detail customer', $invoice['receiver_name']);
-        $this->assertSame(6250, $invoice['total_amount_cents']);
+        $this->assertSame(130, $invoice['equivalence_surcharge_amount_cents']);
+        $this->assertSame(6380, $invoice['total_amount_cents']);
         $this->assertSame(['Capsa', 'Exempt course'], array_column($invoice['lines'], 'concept'));
         $this->assertEquals([
             'concept' => 'Capsa',
@@ -47,7 +48,9 @@ class GetInvoiceEndpointTest extends EndpointTest
             'vat_percent' => 21,
             'base_amount_cents' => 2500,
             'vat_amount_cents' => 525,
-            'total_amount_cents' => 3025,
+            'equivalence_surcharge_percent' => 5.2,
+            'equivalence_surcharge_amount_cents' => 130,
+            'total_amount_cents' => 3155,
         ], $invoice['lines'][0]);
     }
 
@@ -89,7 +92,13 @@ class GetInvoiceEndpointTest extends EndpointTest
                 'customer_tax_zip_code' => "07001",
                 'date' => '2026-11-30',
                 'lines' => [
-                    ['amount' => 1250, 'concept' => 'Capsa', 'quantity' => 2, 'vat_percent' => 21],
+                    [
+                        'amount' => 1250,
+                        'concept' => 'Capsa',
+                        'quantity' => 2,
+                        'vat_percent' => 21,
+                        'equivalence_surcharge_percent' => 5.2,
+                    ],
                     ['amount' => 3225, 'concept' => 'Exempt course', 'quantity' => 1, 'vat_percent' => 0],
                 ],
             ], JSON_THROW_ON_ERROR),

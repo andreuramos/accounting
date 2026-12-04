@@ -4,11 +4,13 @@ namespace App\Infrastructure\Controller;
 
 use App\Application\UseCase\EmitInvoice\EmitInvoiceCommand;
 use App\Application\UseCase\EmitInvoice\EmitInvoiceUseCase;
+use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class EmitInvoiceController extends AuthorizedController
 {
@@ -46,7 +48,12 @@ class EmitInvoiceController extends AuthorizedController
             date_create($requestContent['date']),
             $requestContent['lines'],
         );
-        $invoiceNumber = ($this->emitInvoiceUseCase)($command);
+        try {
+            $this->guardEquivalenceSurcharges($requestContent['lines']);
+            $invoiceNumber = ($this->emitInvoiceUseCase)($command);
+        } catch (InvalidArgumentException $exception) {
+            return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
+        }
 
         return new ApiResponse(
             [
@@ -62,6 +69,18 @@ class EmitInvoiceController extends AuthorizedController
                 if (!$this->hasValue($requestLine, $parameter)) {
                     throw new MissingMandatoryParameterException($parameter . " (in the line $line_number)");
                 }
+            }
+        }
+    }
+
+    private function guardEquivalenceSurcharges(array $requestLines): void
+    {
+        foreach ($requestLines as $line_number => $requestLine) {
+            if (!is_numeric($requestLine['equivalence_surcharge_percent'] ?? 0)) {
+                throw new InvalidArgumentException(
+                    "equivalence_surcharge_percent (in the line $line_number)",
+                    'must be a number',
+                );
             }
         }
     }

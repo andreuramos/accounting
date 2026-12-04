@@ -154,4 +154,20 @@ class InvoiceAggregateTest extends TestCase
         
         $this->assertEquals(new Money(6776), $aggregate->totalAmount());
     }
+
+    public function test_equivalence_surcharge_amount_from_lines_is_in_the_total(): void
+    {
+        $retailLine = new InvoiceLine("Capsa 12 Moixa Feresta", 2, new Money(2800), new Percentage(21), new Percentage(5.2));
+        $foodLine = new InvoiceLine("Olives", 1, new Money(1000), new Percentage(10), new Percentage(1.4));
+
+        $aggregate = new InvoiceAggregate(
+            $this->invoice,
+            [$retailLine, $foodLine],
+            $this->emitterBusiness,
+            $this->receiverBusiness,
+        );
+
+        $this->assertEquals(new Money(291 + 14), $aggregate->equivalenceSurchargeAmount());
+        $this->assertEquals(new Money(6600 + 1276 + 305), $aggregate->totalAmount());
+    }
 }

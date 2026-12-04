@@ -9,7 +9,9 @@ class InvoiceLine
         public readonly int $quantity,
         public readonly Money $amount,
         public readonly Percentage $vat_percentage,
+        public readonly Percentage $equivalence_surcharge_percentage = new Percentage(0),
     ) {
+        EquivalenceSurchargeRates::guardAllowedFor($this->equivalence_surcharge_percentage, $this->vat_percentage);
     }
 
     public function baseAmount(): Money
@@ -19,20 +21,31 @@ class InvoiceLine
 
     public function vatAmount(): Money
     {
-        // rounded per line, like the invoice VAT total
-        return new Money((int) round(
-            $this->amount->amountCents *
-            $this->vat_percentage->value *
-            $this->quantity
-            / 100
-        ));
+        return $this->percentageOfBase($this->vat_percentage);
+    }
+
+    public function equivalenceSurchargeAmount(): Money
+    {
+        return $this->percentageOfBase($this->equivalence_surcharge_percentage);
     }
 
     public function totalAmount(): Money
     {
         return new Money(
             $this->baseAmount()->amountCents +
-            $this->vatAmount()->amountCents
+            $this->vatAmount()->amountCents +
+            $this->equivalenceSurchargeAmount()->amountCents
         );
+    }
+
+    private function percentageOfBase(Percentage $percentage): Money
+    {
+        // rounded per line: the invoice totals add up the rounded line amounts
+        return new Money((int) round(
+            $this->amount->amountCents *
+            $percentage->value *
+            $this->quantity
+            / 100
+        ));
     }
 }
