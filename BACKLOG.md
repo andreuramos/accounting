@@ -302,9 +302,12 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- fix: PHP warnings and notices become an `ErrorException` (`PhpErrorHandler`), answered as a
-  500 by `ErrorResponseFactory` instead of printed before the JSON; `display_errors` off for the
-  API; in the worker they fail the event, which is retried and logged
+- fix: `api/index.php` only loads the bootstrap, which sends the response itself; it no longer
+  calls `send()` on its return value, and no longer echoes an exception's message with a 200
+- `c753be2c` fix: PHP warnings and notices become an `ErrorException` (`PhpErrorHandler`),
+  answered as a 500 by `ErrorResponseFactory` instead of printed before the JSON;
+  `display_errors` off for the API; in the worker they fail the event, which is retried and
+  logged
 - `1644fec9`, `03953e21`, `7cd50483` feat: equivalence surcharge per invoice line (rate
   matching the line's VAT, checked by the API; form switch and per-line dropdown, totals on the
   invoice page and the list; rate per line and total on the PDF, shown only when the invoice has
