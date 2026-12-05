@@ -41,6 +41,21 @@ class InvoiceAggregate
         return $this->invoice->dateTime;
     }
 
+    public function paidOn(): ?DateTime
+    {
+        return $this->invoice->paidOn();
+    }
+
+    public function markPaidOn(DateTime $paidOn): void
+    {
+        $this->invoice->markPaidOn($paidOn);
+    }
+
+    public function markUnpaid(): void
+    {
+        $this->invoice->markUnpaid();
+    }
+
     public function baseAmount(): Money
     {
         return $this->baseAmount;

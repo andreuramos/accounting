@@ -38,6 +38,9 @@ class GetInvoicesUseCase
         if ($command->toDate !== null) {
             $criteria->filterByToDate($command->toDate);
         }
+        if ($command->paid !== null) {
+            $criteria->filterByPaid($command->paid);
+        }
 
         return $criteria;
     }

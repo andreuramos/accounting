@@ -68,6 +68,31 @@ class GetInvoicesEndpointTest extends EndpointTest
         $this->assertSame([], $this->listInvoices(['emitted_by' => self::OTHER_TAX_NUMBER]));
     }
 
+    public function test_filters_by_payment(): void
+    {
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+        $emitted = $this->emitInvoice();
+        $this->receiveInvoice('LIST-SUPPLIER-2', '2026-12-01');
+
+        $paid = $this->listInvoices(['paid' => 'true']);
+        $unpaid = $this->listInvoices(['paid' => 'false']);
+
+        $this->assertSame([['LIST-SUPPLIER-2', '2026-12-01']], $this->numbersAndPaidDates($paid));
+        $this->assertSame([[$emitted, null]], $this->numbersAndPaidDates($unpaid));
+    }
+
+    public function test_rejects_a_paid_filter_that_is_not_true_or_false(): void
+    {
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+
+        $response = $this->client->get('invoice', [
+            'query' => ['paid' => '1'],
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        $this->assertEquals(400, $response->getStatusCode());
+    }
+
     public function tearDown(): void
     {
         $businesses = 'SELECT id FROM business WHERE tax_id IN ("' . implode('", "', self::TAX_NUMBERS) . '")';
@@ -122,10 +147,16 @@ class GetInvoicesEndpointTest extends EndpointTest
         return json_decode((string) $response->getBody(), true)['invoice_number'];
     }
 
-    private function receiveInvoice(string $number): void
+    private function numbersAndPaidDates(array $invoices): array
+    {
+        return array_map(fn (array $invoice) => [$invoice['invoice_number'], $invoice['paid_on']], $invoices);
+    }
+
+    private function receiveInvoice(string $number, ?string $paidOn = null): void
     {
         $response = $this->client->post('invoice/receive', [
-            'body' => json_encode([
+            'body' => json_encode(array_filter([
+                'paid_on' => $paidOn,
                 'provider_name' => "List supplier",
                 'provider_tax_name' => "List supplier SL",
                 'provider_tax_number' => self::SUPPLIER_TAX_NUMBER,
@@ -136,7 +167,7 @@ class GetInvoicesEndpointTest extends EndpointTest
                 'date' => '2026-11-29',
                 'amount' => 10000,
                 'taxes' => 2100,
-            ], JSON_THROW_ON_ERROR),
+            ]), JSON_THROW_ON_ERROR),
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
         ]);
         $this->assertEquals(201, $response->getStatusCode(), (string) $response->getBody());

@@ -4,6 +4,7 @@ namespace Test\Unit\Infrastructure\Controller;
 
 use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceCommand;
 use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceUseCase;
+use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\Exception\InvalidCredentialsException;
 use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Infrastructure\Controller\ReceiveInvoiceController;
@@ -15,6 +16,19 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
 {
     use ProphecyTrait;
     
+    private const REQUEST = [
+        'provider_name' => "BREWERY",
+        'provider_tax_name' => "Brewery SL",
+        'provider_tax_number' => "B076546546",
+        'provider_tax_address' => 'Camp Llarg 20',
+        'provider_tax_zip_code' => '07130',
+        'invoice_number' => '20230000232',
+        'description' => "Lot 3 cervesa moixa",
+        'date' => '2024-01-03',
+        'amount' => 3000_00,
+        'taxes' => 600_00,
+    ];
+
     private $useCase;
     
     public function setUp(): void
@@ -75,6 +89,43 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
         $response = $controller($request);
         
         self::assertEquals(201, $response->getStatusCode());
+    }
+
+    public function test_passes_the_paid_date_to_the_usecase(): void
+    {
+        $request = $this->buildAuthorizedRequest(self::REQUEST + ['paid_on' => '2024-01-10']);
+        $this->useCase->__invoke(Argument::that(
+            fn (ReceiveInvoiceCommand $command) => $command->paid_on == new \DateTime('2024-01-10')
+        ))->shouldBeCalled();
+
+        $response = $this->getController()($request);
+
+        self::assertEquals(201, $response->getStatusCode());
+    }
+
+    public function test_rejects_an_invalid_paid_date(): void
+    {
+        $request = $this->buildAuthorizedRequest(self::REQUEST + ['paid_on' => '10/01/2024']);
+        $this->useCase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $response = $this->getController()($request);
+
+        self::assertEquals(400, $response->getStatusCode());
+        self::assertSame(
+            ['error' => 'paid_on: must be a date as YYYY-MM-DD, or null'],
+            json_decode($response->getContent(), true),
+        );
+    }
+
+    public function test_answers_400_when_the_usecase_rejects_an_argument(): void
+    {
+        $request = $this->buildAuthorizedRequest(self::REQUEST + ['paid_on' => '2024-01-01']);
+        $this->useCase->__invoke(Argument::any())
+            ->willThrow(new InvalidArgumentException('paid_on', 'cannot be before the invoice date'));
+
+        $response = $this->getController()($request);
+
+        self::assertEquals(400, $response->getStatusCode());
     }
 
     private function getController(): ReceiveInvoiceController

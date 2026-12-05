@@ -4,15 +4,16 @@ namespace App\Infrastructure\Controller;
 
 use App\Application\UseCase\GetInvoices\GetInvoicesCommand;
 use App\Application\UseCase\GetInvoices\GetInvoicesUseCase;
-use App\Domain\Entities\Invoice;
-use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class GetInvoicesController extends AuthorizedController
 {
+    private const PAID_VALUES = ['true' => true, 'false' => false];
+
     public function __construct(
         JWTDecoder $tokenDecoder,
         UserRepositoryInterface $userRepository,
@@ -25,6 +26,11 @@ class GetInvoicesController extends AuthorizedController
     {
         $this->auth($request);
 
+        $paid = $request->query->get('paid');
+        if (null !== $paid && !array_key_exists($paid, self::PAID_VALUES)) {
+            return new ApiResponse(['error' => 'paid: must be true or false'], Response::HTTP_BAD_REQUEST);
+        }
+
         [$from, $to, $emittedBy, $receivedBy] = $this->extractFilters($request);
         $command = new GetInvoicesCommand(
             $this->authUser->accountId(),
@@ -32,6 +38,7 @@ class GetInvoicesController extends AuthorizedController
             $to,
             $emittedBy,
             $receivedBy,
+            null === $paid ? null : self::PAID_VALUES[$paid],
         );
 
         $result = ($this->getInvoicesUseCase)($command);

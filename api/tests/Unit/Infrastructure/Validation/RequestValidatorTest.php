@@ -1,0 +1,42 @@
+<?php
+
+namespace Test\Unit\Infrastructure\Validation;
+
+use App\Domain\Exception\InvalidArgumentException;
+use App\Infrastructure\Validation\RequestValidator;
+use PHPUnit\Framework\TestCase;
+
+class RequestValidatorTest extends TestCase
+{
+    public function test_parses_a_date_at_midnight(): void
+    {
+        $this->assertEquals(new \DateTime('2026-12-01 00:00:00'), RequestValidator::nullableDate('paid_on', '2026-12-01'));
+    }
+
+    public function test_null_is_no_date(): void
+    {
+        $this->assertNull(RequestValidator::nullableDate('paid_on', null));
+    }
+
+    /** @dataProvider invalidDates */
+    public function test_rejects_anything_but_a_date(mixed $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('paid_on: must be a date as YYYY-MM-DD, or null');
+
+        RequestValidator::nullableDate('paid_on', $value);
+    }
+
+    public function invalidDates(): array
+    {
+        return [
+            'empty' => [''],
+            'not a date' => ['yesterday'],
+            'day first' => ['01-12-2026'],
+            'with time' => ['2026-12-01 10:00'],
+            'impossible day' => ['2026-02-30'],
+            'number' => [20261201],
+            'boolean' => [true],
+        ];
+    }
+}

@@ -29,11 +29,28 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     public function save(InvoiceAggregate $invoiceAggregate): Id
     {
         $invoice = $invoiceAggregate->invoice();
+        if (null !== $invoice->id->getInt()) {
+            $this->updatePayment($invoice);
+            return $invoice->id;
+        }
+
         $invoiceId = $this->saveInvoice($invoice);
 
         $this->saveInvoiceLines($invoiceAggregate->invoiceLines(), $invoiceId);
 
         return $invoiceId;
+    }
+
+    private function updatePayment(Invoice $invoice): void
+    {
+        // the payment is all that can change: an invoice is corrected with a rectifying invoice,
+        // never edited
+        $stmt = $this->pdo->prepare('UPDATE invoice SET paid_on = :paid_on WHERE id = :id');
+        $paidOn = $invoice->paidOn()?->format('Y-m-d');
+        $stmt->bindParam(':paid_on', $paidOn);
+        $id = $invoice->id->getInt();
+        $stmt->bindParam(':id', $id);
+        $stmt->execute();
     }
 
     public function findByAccountIdAndNumber(Id $accountId, InvoiceNumber $invoiceNumber): InvoiceAggregate
@@ -138,8 +155,8 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     private function saveInvoice(Invoice $invoice): Id
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO invoice (number, emitter_id, receiver_id, date) ' .
-            'VALUES (:number, :emitter_id, :receiver_id, :date)'
+            'INSERT INTO invoice (number, emitter_id, receiver_id, date, paid_on) ' .
+            'VALUES (:number, :emitter_id, :receiver_id, :date, :paid_on)'
         );
 
         $number = $invoice->invoiceNumber->number;
@@ -150,6 +167,8 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $stmt->bindParam(':receiver_id', $receiverId);
         $date = $invoice->dateTime->format('Y-m-d');
         $stmt->bindParam(':date', $date);
+        $paidOn = $invoice->paidOn()?->format('Y-m-d');
+        $stmt->bindParam(':paid_on', $paidOn);
 
         try {
             $stmt->execute();
@@ -200,6 +219,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             new Id($result['emitter_id']),
             new Id($result['receiver_id']),
             new \DateTime($result['date']),
+            null === $result['paid_on'] ? null : new \DateTime($result['paid_on']),
         );
     }
 
@@ -297,6 +317,9 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         }
         if ($criteria->fromDate() !== null) {
             $filters[] = 'invoice.date >= :from_date ';
+        }
+        if ($criteria->paid() !== null) {
+            $filters[] = $criteria->paid() ? 'invoice.paid_on IS NOT NULL ' : 'invoice.paid_on IS NULL ';
         }
         if ($criteria->toDate() !== null) {
             $filters[] = 'invoice.date <= :to_date ';

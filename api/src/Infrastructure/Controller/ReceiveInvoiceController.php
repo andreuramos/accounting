@@ -4,11 +4,14 @@ namespace App\Infrastructure\Controller;
 
 use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceCommand;
 use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceUseCase;
+use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
+use App\Infrastructure\Validation\RequestValidator;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class ReceiveInvoiceController extends AuthorizedController
 {
@@ -32,6 +35,17 @@ class ReceiveInvoiceController extends AuthorizedController
         $requestContent = json_decode($request->getContent(), true);
         $this->guardMandatoryParameters($requestContent);
 
+        try {
+            $this->receive($requestContent);
+        } catch (InvalidArgumentException $exception) {
+            return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
+        }
+
+        return new ApiResponse([], 201);
+    }
+
+    private function receive(array $requestContent): void
+    {
         $command = new ReceiveInvoiceCommand(
             $this->authUser,
             $requestContent['provider_name'],
@@ -44,10 +58,9 @@ class ReceiveInvoiceController extends AuthorizedController
             $requestContent['date'],
             (int) $requestContent['amount'],
             (int) $requestContent['taxes'],
+            RequestValidator::nullableDate('paid_on', $requestContent['paid_on'] ?? null),
         );
         ($this->useCase)($command);
-
-        return new ApiResponse([], 201);
     }
 
     protected function guardMandatoryParameters(?array $content): void

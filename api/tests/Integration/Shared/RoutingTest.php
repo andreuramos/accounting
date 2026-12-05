@@ -11,7 +11,7 @@ class RoutingTest extends EndpointTest
         $response = $this->client->post('invoice/1');
 
         $this->assertEquals(405, $response->getStatusCode());
-        $this->assertEquals('GET', $response->getHeaderLine('Allow'));
+        $this->assertEquals('GET, PATCH', $response->getHeaderLine('Allow'));
     }
 
     public function test_allowed_methods_of_a_path_are_all_listed(): void

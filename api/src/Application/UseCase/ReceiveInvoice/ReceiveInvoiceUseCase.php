@@ -39,6 +39,7 @@ class ReceiveInvoiceUseCase
             $emitter_business->id,
             $receiver_business->id,
             new \DateTime($command->date),
+            $command->paid_on,
         );
         $invoice_line = new InvoiceLine(
             $command->description,

@@ -4,7 +4,8 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Payment status of invoices.** Size: medium.
+- **Payment status of invoices.** Size: medium. The API is done (see *Done*); the frontend is
+  left.
   Record on each invoice whether it has been paid, to know what is pending: what customers owe
   (emitted invoices) and what is owed to suppliers (received ones). A follow-up fact, not invoice
   content: it can change after the invoice is emitted and is not printed on the PDF.
@@ -315,7 +316,10 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- fix: the invoice list (`GET /invoice`) returns only the invoices of the caller's account,
+- feat: payment status in the API (`paid_on` on `invoice`; `PATCH /invoice/{number}` marks an
+  emitted invoice paid or unpaid; `paid=true|false` filter on the list; optional `paid_on` when
+  receiving an invoice; a payment before the invoice date is rejected)
+- `567a2bdc` fix: the invoice list (`GET /invoice`) returns only the invoices of the caller's account,
   emitted or received; it ignored the account and listed every account's invoices
 - `b64cb142` fix: `api/index.php` only loads the bootstrap, which sends the response itself; it
   no longer calls `send()` on its return value, and no longer echoes an exception's message with

@@ -12,6 +12,7 @@ class InvoiceCriteria
     private ?string $receiverTaxNumberFilter = null;
     private ?DateTime $fromDateFilter = null;
     private ?DateTime $toDateFilter = null;
+    private ?bool $paidFilter = null;
 
     public function filterByAccountId(Id $accountId): InvoiceCriteria
     {
@@ -43,6 +44,12 @@ class InvoiceCriteria
         return $this;
     }
 
+    public function filterByPaid(bool $paid): InvoiceCriteria
+    {
+        $this->paidFilter = $paid;
+        return $this;
+    }
+
     public function accountId(): ?Id
     {
         return $this->accountIdFilter;
@@ -66,5 +73,10 @@ class InvoiceCriteria
     public function toDate(): ?DateTime
     {
         return $this->toDateFilter;
+    }
+
+    public function paid(): ?bool
+    {
+        return $this->paidFilter;
     }
 }

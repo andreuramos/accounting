@@ -143,6 +143,38 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $useCase($this->command);
     }
     
+    public function test_records_it_paid_when_given_a_paid_date(): void
+    {
+        $command = new ReceiveInvoiceCommand(
+            $this->user,
+            "Brewery",
+            "Brewery SK",
+            "B076546546",
+            "Camp Llarg 20",
+            "07130",
+            "20230000232",
+            "",
+            "2024-01-06",
+            3000_00,
+            600_00,
+            new \DateTime('2024-01-10'),
+        );
+        $this->invoiceAggregateRepository->findByEmitterTaxNumberAndInvoiceNumber(Argument::cetera())
+            ->willReturn(null);
+        $this->businessRepository->getByUserIdOrFail($this->user->id())
+            ->willReturn($this->buildBusiness("43186322G"));
+        $this->businessRepository->getByTaxNumber("B076546546")
+            ->willReturn($this->buildBusiness("B076546546"));
+        $this->invoiceAggregateRepository
+            ->save(Argument::that(
+                fn (InvoiceAggregate $invoice) => $invoice->paidOn() == new \DateTime('2024-01-10')
+            ))
+            ->shouldBeCalled()
+            ->willReturn(new Id(23));
+
+        $this->buildUseCase()($command);
+    }
+
     public function test_creates_expense(): void
     {
         $receiver = $this->buildBusiness("43186322G");

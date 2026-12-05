@@ -18,6 +18,7 @@ class ReceiveInvoiceCommand
         public readonly string $date,
         public readonly int $amount,
         public readonly int $taxes,
+        public readonly ?\DateTime $paid_on = null,
     ) {
     }
 }

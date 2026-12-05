@@ -23,6 +23,7 @@ use App\Infrastructure\Controller\SetUserTaxDataController;
 use App\Infrastructure\Controller\SharedDomainController;
 use App\Infrastructure\Controller\StatusCheckController;
 use App\Infrastructure\Controller\UpdateAccountController;
+use App\Infrastructure\Controller\UpdateInvoiceController;
 use App\Infrastructure\Controller\UploadAccountLogoController;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -84,6 +85,10 @@ $routes = [
         'path' => '/invoice/{number}',
         'controller' => GetInvoiceController::class,
         'method' => 'GET',
+    ], [
+        'path' => '/invoice/{number}',
+        'controller' => UpdateInvoiceController::class,
+        'method' => 'PATCH',
     ], [
         'path' => '/invoice/{number}/pdf',
         'controller' => GetInvoicePdfController::class,

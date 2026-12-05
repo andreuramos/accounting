@@ -110,6 +110,23 @@ class GetInvoicesUseCaseTest extends TestCase
         $useCase($command);
     }
     
+    /** @dataProvider paidFilters */
+    public function test_calls_repo_with_paid_filter(bool $paid): void
+    {
+        $command = new GetInvoicesCommand(accountId: new Id(1), paid: $paid);
+        $expectedCriteria = (new InvoiceCriteria())->filterByAccountId(new Id(1))->filterByPaid($paid);
+
+        $this->invoiceAggregateRepository->getByCriteria($expectedCriteria)
+            ->shouldBeCalled();
+
+        $this->buildUseCase()($command);
+    }
+
+    public function paidFilters(): array
+    {
+        return ['paid' => [true], 'unpaid' => [false]];
+    }
+
     public function test_returns_exposable_invocies(): void
     {
         $command = new GetInvoicesCommand(new Id(1));

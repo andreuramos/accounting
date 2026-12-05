@@ -170,4 +170,18 @@ class InvoiceAggregateTest extends TestCase
         $this->assertEquals(new Money(291 + 14), $aggregate->equivalenceSurchargeAmount());
         $this->assertEquals(new Money(6600 + 1276 + 305), $aggregate->totalAmount());
     }
+
+    public function test_marks_its_invoice_paid_and_unpaid(): void
+    {
+        $line = new InvoiceLine("Capsa 6 Moixa Feresta", 1, new Money(1600), new Percentage(21));
+        $aggregate = new InvoiceAggregate($this->invoice, [$line], $this->emitterBusiness, $this->receiverBusiness);
+        $tomorrow = new \DateTime('+1 day');
+
+        $aggregate->markPaidOn($tomorrow);
+        $this->assertSame($tomorrow, $aggregate->paidOn());
+        $this->assertSame($tomorrow, $aggregate->invoice()->paidOn());
+
+        $aggregate->markUnpaid();
+        $this->assertNull($aggregate->paidOn());
+    }
 }

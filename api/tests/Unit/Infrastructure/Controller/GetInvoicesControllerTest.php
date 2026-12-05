@@ -141,6 +141,39 @@ class GetInvoicesControllerTest extends AuthorizedControllerTest
         $controller($request);
     }
 
+    /** @dataProvider paidFilters */
+    public function test_builds_command_with_paid(string $value, bool $paid): void
+    {
+        $request = new Request();
+        $request->headers->set('Authorization', 'Bearer ' . self::TOKEN);
+        $request->query->set('paid', $value);
+
+        $expectedCommand = new GetInvoicesCommand(accountId: $this->user->accountId(), paid: $paid);
+        $this->usecase->__invoke($expectedCommand)
+            ->shouldBeCalled()
+            ->willReturn(new ExposableInvoices([]));
+
+        $this->getController()($request);
+    }
+
+    public function paidFilters(): array
+    {
+        return ['paid' => ['true', true], 'unpaid' => ['false', false]];
+    }
+
+    public function test_rejects_a_paid_filter_that_is_not_true_or_false(): void
+    {
+        $request = new Request();
+        $request->headers->set('Authorization', 'Bearer ' . self::TOKEN);
+        $request->query->set('paid', 'yes');
+        $this->usecase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $response = $this->getController()($request);
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertSame(['error' => 'paid: must be true or false'], json_decode($response->getContent(), true));
+    }
+
     public function test_succeeds_with_no_results(): void
     {
         $request = new Request();
@@ -181,6 +214,7 @@ class GetInvoicesControllerTest extends AuthorizedControllerTest
         $this->assertEquals("50.00 €", $result_invoice['base_amount']);
         $this->assertEquals("10.50 €", $result_invoice['vat_amount']);
         $this->assertEquals("60.50 €", $result_invoice['total_amount']);
+        $this->assertNull($result_invoice['paid_on']);
     }
 
     private function getController(): GetInvoicesController

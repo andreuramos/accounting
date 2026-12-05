@@ -12,6 +12,7 @@ class GetInvoicesCommand
         public readonly ?\DateTime $toDate = null,
         public readonly ?string $emitterTaxNumber = null,
         public readonly ?string $receiverTaxNumber = null,
+        public readonly ?bool $paid = null,
     ) {
     }
 }
