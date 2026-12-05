@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Anchor,
+  Badge,
   Button,
   Center,
   CloseButton,
@@ -33,6 +34,9 @@ const YEARS_SHOWN = 6;
 
 const invoicePath = (invoiceNumber: string) => `/invoices/${encodeURIComponent(invoiceNumber)}`;
 
+type PaymentFilter = 'all' | 'unpaid' | 'paid';
+const PAID_FILTER: Record<PaymentFilter, boolean | undefined> = { all: undefined, unpaid: false, paid: true };
+
 export function InvoicesPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -40,7 +44,8 @@ export function InvoicesPage() {
   const [period, setPeriod] = useState<Period>({ year: now.getFullYear(), quarter: currentQuarter(now) });
   const user = useUser();
   const taxNumber = user.data?.tax_data?.tax_number;
-  const invoices = useEmittedInvoices(taxNumber, periodRange(period));
+  const [payment, setPayment] = useState<PaymentFilter>('all');
+  const invoices = useEmittedInvoices(taxNumber, { ...periodRange(period), paid: PAID_FILTER[payment] });
   const [customerQuery, setCustomerQuery] = useState('');
 
   const rows = useMemo(
@@ -66,6 +71,13 @@ export function InvoicesPage() {
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
   const years = Array.from({ length: YEARS_SHOWN }, (_, i) => String(now.getFullYear() - i));
   const hasNoTaxData = user.isSuccess && !user.data.tax_data;
+  const [emptyMessage, emptyHint] = isFiltered
+    ? [t('invoices.noMatches', { query: customerQuery.trim() }), t('invoices.noMatchesHint')]
+    : {
+        all: [t('invoices.empty'), t('invoices.emptyHint')],
+        unpaid: [t('invoices.noUnpaid'), t('invoices.noUnpaidHint')],
+        paid: [t('invoices.noPaid'), t('invoices.noPaidHint')],
+      }[payment];
 
   return (
     <>
@@ -113,6 +125,16 @@ export function InvoicesPage() {
           onChange={(event) => setCustomerQuery(event.currentTarget.value)}
           w={{ base: '100%', sm: 280 }}
         />
+        <SegmentedControl
+          aria-label={t('invoices.paymentFilter')}
+          value={payment}
+          onChange={(value) => setPayment(value as PaymentFilter)}
+          data={[
+            { value: 'all', label: t('invoices.allPayments') },
+            { value: 'unpaid', label: t('invoices.unpaid') },
+            { value: 'paid', label: t('invoices.paid') },
+          ]}
+        />
       </Group>
 
       {user.isError && <QueryError error={user.error} onRetry={() => user.refetch()} />}
@@ -130,6 +152,7 @@ export function InvoicesPage() {
                 <Table.Th ta="right">{t('invoices.vat')}</Table.Th>
                 {hasSurcharge && <Table.Th ta="right">{t('invoices.surcharge')}</Table.Th>}
                 <Table.Th ta="right">{t('invoices.total')}</Table.Th>
+                <Table.Th>{t('invoices.status')}</Table.Th>
                 <Table.Th w={48} />
               </Table.Tr>
             </Table.Thead>
@@ -137,7 +160,7 @@ export function InvoicesPage() {
               {(user.isPending || invoices.isLoading) &&
                 [0, 1, 2].map((i) => (
                   <Table.Tr key={i}>
-                    <Table.Td colSpan={7}>
+                    <Table.Td colSpan={hasSurcharge ? 9 : 8}>
                       <Skeleton h={20} />
                     </Table.Td>
                   </Table.Tr>
@@ -174,6 +197,22 @@ export function InvoicesPage() {
                     {formatCents(invoice.total_amount_cents)}
                   </Table.Td>
                   <Table.Td>
+                    {invoice.paid_on ? (
+                      <Stack gap={0} align="flex-start">
+                        <Badge color="green" variant="light">
+                          {t('invoices.paid')}
+                        </Badge>
+                        <Text size="xs" c="dimmed">
+                          {dateFormat.format(new Date(`${invoice.paid_on}T00:00:00`))}
+                        </Text>
+                      </Stack>
+                    ) : (
+                      <Badge color="orange" variant="light">
+                        {t('invoices.unpaid')}
+                      </Badge>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
                     <Tooltip label={t('invoices.download')}>
                       <ActionIcon
                         variant="subtle"
@@ -199,7 +238,7 @@ export function InvoicesPage() {
                   <Table.Td ta="right">{formatCents(totals.vat)}</Table.Td>
                   {hasSurcharge && <Table.Td ta="right">{formatCents(totals.surcharge)}</Table.Td>}
                   <Table.Td ta="right">{formatCents(totals.total)}</Table.Td>
-                  <Table.Td />
+                  <Table.Td colSpan={2} />
                 </Table.Tr>
               </Table.Tfoot>
             )}
@@ -210,11 +249,9 @@ export function InvoicesPage() {
           <Center py={48}>
             <Stack align="center" gap={4}>
               <IconFileOff size={32} color="var(--mantine-color-gray-5)" />
-              <Text fw={500}>
-                {isFiltered ? t('invoices.noMatches', { query: customerQuery.trim() }) : t('invoices.empty')}
-              </Text>
+              <Text fw={500}>{emptyMessage}</Text>
               <Text size="sm" c="dimmed">
-                {isFiltered ? t('invoices.noMatchesHint') : t('invoices.emptyHint')}
+                {emptyHint}
               </Text>
             </Stack>
           </Center>

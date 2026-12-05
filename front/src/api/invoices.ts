@@ -3,6 +3,8 @@ import { request, requestJson } from './client';
 export interface Invoice {
   invoice_number: string;
   invoice_date: string;
+  /** YYYY-MM-DD, null while unpaid */
+  paid_on: string | null;
   emitter_tax_name: string;
   emitter_tax_number: string;
   receiver_name: string;
@@ -38,6 +40,7 @@ export interface InvoiceFilters {
   emittedBy?: string;
   from?: string;
   to?: string;
+  paid?: boolean;
 }
 
 export interface InvoiceLineInput {
@@ -63,11 +66,17 @@ export interface EmitInvoiceInput {
 /** API path of one invoice: invoice/{number} */
 const invoicePath = (invoiceNumber: string) => `invoice/${encodeURIComponent(invoiceNumber)}`;
 
-export const getInvoices = ({ emittedBy, from, to }: InvoiceFilters) =>
-  requestJson<Invoice[]>('invoice', { query: { emitted_by: emittedBy, from, to } });
+export const getInvoices = ({ emittedBy, from, to, paid }: InvoiceFilters) =>
+  requestJson<Invoice[]>('invoice', {
+    query: { emitted_by: emittedBy, from, to, paid: paid === undefined ? undefined : String(paid) },
+  });
 
 export const getInvoice = (invoiceNumber: string) =>
   requestJson<InvoiceDetail>(invoicePath(invoiceNumber));
+
+/** paidOn: YYYY-MM-DD, or null to mark it unpaid */
+export const updateInvoicePayment = (invoiceNumber: string, paidOn: string | null) =>
+  requestJson<InvoiceDetail>(invoicePath(invoiceNumber), { method: 'PATCH', body: { paid_on: paidOn } });
 
 export const emitInvoice = (invoice: EmitInvoiceInput) =>
   requestJson<{ invoice_number: string }>('invoice', { method: 'POST', body: invoice });

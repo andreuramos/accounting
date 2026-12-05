@@ -50,7 +50,16 @@
     "pdfNotReady": "The PDF of invoice {{number}} is still being generated. Try again in a few seconds.",
     "pdfFailed": "Could not download the PDF: {{message}}",
     "missingTaxData": "Add your business details before emitting your first invoice: they are printed on every invoice.",
-    "addTaxData": "Add business details"
+    "addTaxData": "Add business details",
+    "paymentFilter": "Payment",
+    "allPayments": "All",
+    "unpaid": "Unpaid",
+    "paid": "Paid",
+    "status": "Status",
+    "noUnpaid": "No unpaid invoices in this period",
+    "noUnpaidHint": "Every invoice of this period has been paid.",
+    "noPaid": "No paid invoices in this period",
+    "noPaidHint": "Invoices show up here once you mark them as paid."
   },
   "newInvoice": {
     "title": "New invoice",
@@ -139,6 +148,15 @@
     "vat": "VAT",
     "total": "Total",
     "download": "Download PDF",
-    "notFound": "Invoice {{number}} does not exist, or it is not one of yours."
+    "notFound": "Invoice {{number}} does not exist, or it is not one of yours.",
+    "payment": "Payment",
+    "paidOn": "Paid on {{date}}",
+    "unpaid": "Not paid yet",
+    "markPaid": "Mark as paid",
+    "markUnpaid": "Mark as unpaid",
+    "paymentDate": "Payment date",
+    "markedPaid": "Invoice {{number}} marked as paid",
+    "markedUnpaid": "Invoice {{number}} marked as unpaid",
+    "paymentFailed": "Could not update the payment: {{message}}"
   }
 }

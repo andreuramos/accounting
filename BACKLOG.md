@@ -4,30 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Payment status of invoices.** Size: medium. The API is done (see *Done*); the frontend is
-  left.
-  Record on each invoice whether it has been paid, to know what is pending: what customers owe
-  (emitted invoices) and what is owed to suppliers (received ones). A follow-up fact, not invoice
-  content: it can change after the invoice is emitted and is not printed on the PDF.
-  Decisions:
-  - A date, not yes/no: `paid_on`, empty while unpaid. It answers "since when" and allows
-    cash-flow views later. No payment method, no partial payments, no due dates for now (due
-    dates come with payment terms per customer, once customers are per account).
-  - A paid date before the invoice date is rejected: a payment in advance is invoiced with its
-    own date. Revisit if it ever gets in the way.
-  - Emitted and received invoices. Delivery is left out: it belongs to orders, not invoices (see
-    the orders item).
-  What it touches:
-  - DB: a nullable `paid_on` date column on `invoice`, which holds both emitted and received ones.
-  - Domain/API: a use case to mark an invoice paid on a date, or to clear it:
-    `PATCH /invoice/{number}` with `{"paid_on": "2026-12-01"}` or `{"paid_on": null}`. The list
-    and detail responses return it. The list gets a filter (`paid=false` is the usual question).
-  - Received invoices: `POST /invoice/receive` takes an optional `paid_on`, since they are often
-    recorded once paid. Changing it later needs a way to address a received invoice, which
-    `/invoice/{number}` cannot (supplier numbers can collide): it comes with the received invoice
-    detail page item.
-  - Frontend: a paid / unpaid badge in the invoice list, a "Mark as paid" action on the invoice
-    page (date defaults to today) and a way to undo it, and a paid / unpaid filter in the list.
 - **Customer language for invoices and other documents.** Size: large, best split in three.
   Some customers want their invoices, and any future message from the app, in their own language.
   The account sets a default language in its settings; each customer can override it, when created
@@ -241,7 +217,8 @@ Most important first within each section. Each item: what and why, then open que
   (default: current quarter), so finding an old price means switching years.
 - **Received invoices: their own detail page.** `/invoice/{number}` only finds emitted invoices.
   Received invoice numbers are chosen by each supplier and can collide, so they need another
-  identifier (supplier + number, or an id).
+  identifier (supplier + number, or an id). With it, a received invoice can be marked paid or
+  unpaid after it is recorded: today `paid_on` can only be given when receiving it.
 
 - **Income tax withholding (retención de IRPF) on invoices.** Size: medium to large. A
   withholding rate per invoice (common ones: 15%, 7% for the first years of activity, 19% for
@@ -316,11 +293,14 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: payment status in the API (`paid_on` on `invoice`; `PATCH /invoice/{number}` marks an
-  emitted invoice paid or unpaid; `paid=true|false` filter on the list; optional `paid_on` when
-  receiving an invoice; a payment before the invoice date is rejected)
-- `567a2bdc` fix: the invoice list (`GET /invoice`) returns only the invoices of the caller's account,
-  emitted or received; it ignored the account and listed every account's invoices
+- feat: payment status in the frontend (paid / unpaid badge and an all / unpaid / paid filter
+  in the invoice list; payment section on the invoice page to mark it paid on a date, today by
+  default, or unpaid)
+- `55901eee` feat: payment status in the API (`paid_on` on `invoice`; `PATCH /invoice/{number}`
+  marks an emitted invoice paid or unpaid; `paid=true|false` filter on the list; optional
+  `paid_on` when receiving an invoice; a payment before the invoice date is rejected)
+- `567a2bdc` fix: the invoice list (`GET /invoice`) returns only the invoices of the caller's
+  account, emitted or received; it ignored the account and listed every account's invoices
 - `b64cb142` fix: `api/index.php` only loads the bootstrap, which sends the response itself; it
   no longer calls `send()` on its return value, and no longer echoes an exception's message with
   a 200

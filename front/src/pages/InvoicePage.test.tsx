@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { InvoiceDetail } from '../api/invoices';
+import { toIsoDate } from '../lib/periods';
 import { invoice, json, mockApi, renderApp, taxData } from '../test/utils';
 
 const detail: InvoiceDetail = {
@@ -104,6 +105,82 @@ describe('InvoicePage', () => {
     renderApp('/invoices/2026-99999');
 
     expect(await screen.findByText(/Invoice 2026-99999 does not exist/)).toBeInTheDocument();
+  });
+
+  describe('payment', () => {
+    const withUser = { 'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }) };
+
+    it('marks an unpaid invoice paid today by default', async () => {
+      const today = toIsoDate(new Date());
+      const calls = mockApi({
+        ...withUser,
+        'GET invoice/2026-00087': () => json(detail),
+        'PATCH invoice/2026-00087': ({ body }) => json({ ...detail, ...(body as object) }),
+      });
+      renderApp('/invoices/2026-00087');
+      const user = userEvent.setup({ delay: null });
+
+      expect(await screen.findByText('Not paid yet')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Mark as paid' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }));
+
+      expect(await screen.findByText(/^Paid on /)).toBeInTheDocument();
+      expect(screen.getByText('Invoice 2026-00087 marked as paid')).toBeInTheDocument();
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ paid_on: today });
+    });
+
+    it('proposes the invoice date when the invoice is dated in the future', async () => {
+      const future = { ...detail, invoice_date: '2099-01-15' };
+      const calls = mockApi({
+        ...withUser,
+        'GET invoice/2026-00087': () => json(future),
+        'PATCH invoice/2026-00087': ({ body }) => json({ ...future, ...(body as object) }),
+      });
+      renderApp('/invoices/2026-00087');
+      const user = userEvent.setup({ delay: null });
+
+      await user.click(await screen.findByRole('button', { name: 'Mark as paid' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Mark as paid' }));
+
+      expect(await screen.findByText('Paid on January 15, 2099')).toBeInTheDocument();
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ paid_on: '2099-01-15' });
+    });
+
+    it('marks a paid invoice unpaid', async () => {
+      const calls = mockApi({
+        ...withUser,
+        'GET invoice/2026-00087': () => json({ ...detail, paid_on: '2026-12-01' }),
+        'PATCH invoice/2026-00087': () => json({ ...detail, paid_on: null }),
+      });
+      renderApp('/invoices/2026-00087');
+      const user = userEvent.setup({ delay: null });
+
+      expect(await screen.findByText('Paid on December 1, 2026')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Mark as unpaid' }));
+
+      expect(await screen.findByText('Not paid yet')).toBeInTheDocument();
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ paid_on: null });
+    });
+
+    it('shows why the payment could not be saved', async () => {
+      mockApi({
+        ...withUser,
+        'GET invoice/2026-00087': () => json(detail),
+        'PATCH invoice/2026-00087': () => json({ error: 'paid_on: cannot be before the invoice date' }, 400),
+      });
+      renderApp('/invoices/2026-00087');
+      const user = userEvent.setup({ delay: null });
+
+      await user.click(await screen.findByRole('button', { name: 'Mark as paid' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }));
+
+      expect(
+        await within(dialog).findByText('Could not update the payment: paid_on: cannot be before the invoice date'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Not paid yet')).toBeInTheDocument();
+    });
   });
 
   it('is opened from the invoice list', async () => {

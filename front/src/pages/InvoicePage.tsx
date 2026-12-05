@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useInvoice } from '../api/queries';
+import { InvoicePayment } from '../components/InvoicePayment';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
 import { downloadInvoicePdf } from '../lib/downloadInvoicePdf';
@@ -75,6 +76,7 @@ export function InvoicePage() {
 
       {invoice.data && (
         <Stack gap="lg" maw={960}>
+          <InvoicePayment invoice={invoice.data} />
           <Paper withBorder radius="md" p="lg">
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <Party

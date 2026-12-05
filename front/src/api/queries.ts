@@ -8,7 +8,8 @@ export const queryKeys = {
   user: ['user'] as const,
   account: ['account'] as const,
   logo: ['account', 'logo'] as const,
-  invoices: (filters: InvoiceFilters) => ['invoices', filters] as const,
+  invoices: (filters: InvoiceFilters) => ['invoices', 'list', filters] as const,
+  invoiceLists: ['invoices', 'list'] as const,
   allInvoices: ['invoices'] as const,
   invoice: (invoiceNumber: string) => ['invoices', 'detail', invoiceNumber] as const,
 };
@@ -20,11 +21,11 @@ export const useAccount = () => useQuery({ queryKey: queryKeys.account, queryFn:
 export const useLogo = () => useQuery({ queryKey: queryKeys.logo, queryFn: getLogo });
 
 /** Invoices emitted by the user's business. Disabled until the business is known. */
-export function useEmittedInvoices(taxNumber: string | undefined, period?: { from: string; to: string }) {
-  const filters: InvoiceFilters = { emittedBy: taxNumber, ...period };
+export function useEmittedInvoices(taxNumber: string | undefined, filters: Omit<InvoiceFilters, 'emittedBy'> = {}) {
+  const allFilters: InvoiceFilters = { emittedBy: taxNumber, ...filters };
   return useQuery({
-    queryKey: queryKeys.invoices(filters),
-    queryFn: () => getInvoices(filters),
+    queryKey: queryKeys.invoices(allFilters),
+    queryFn: () => getInvoices(allFilters),
     enabled: Boolean(taxNumber),
   });
 }

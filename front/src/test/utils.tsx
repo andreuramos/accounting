@@ -70,6 +70,7 @@ export function renderWithProviders(ui: ReactElement) {
 export const invoice = (overrides: Partial<Invoice> = {}): Invoice => ({
   invoice_number: '2026-00087',
   invoice_date: '2026-11-28',
+  paid_on: null,
   emitter_tax_name: taxData.tax_name,
   emitter_tax_number: taxData.tax_number,
   receiver_name: 'Atomic Garden',

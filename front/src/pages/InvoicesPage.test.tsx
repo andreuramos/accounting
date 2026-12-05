@@ -55,6 +55,41 @@ describe('InvoicesPage', () => {
     expect(within(rows[3]).getByText('€183.76')).toBeInTheDocument();
   });
 
+  it('shows which invoices are paid', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice': () =>
+        json([invoice(), invoice({ invoice_number: '2026-00088', invoice_date: '2026-11-29', paid_on: '2026-12-01' })]),
+    });
+    renderApp('/invoices');
+
+    await screen.findByText('2026-00088');
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]).getByText('Paid')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Dec 1, 2026')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('Unpaid')).toBeInTheDocument();
+  });
+
+  it('lists only the unpaid or the paid invoices', async () => {
+    const calls = mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice': ({ url }) => json(url.searchParams.get('paid') === 'false' ? [] : [invoice()]),
+    });
+    renderApp('/invoices');
+    const user = userEvent.setup({ delay: null });
+
+    await screen.findByText('2026-00087');
+    expect(calls.find((c) => c.path === 'invoice')!.search.has('paid')).toBe(false);
+
+    await user.click(screen.getByRole('radio', { name: 'Unpaid' }));
+    expect(await screen.findByText('No unpaid invoices in this period')).toBeInTheDocument();
+    expect(calls.at(-1)!.search.get('paid')).toBe('false');
+
+    await user.click(screen.getByRole('radio', { name: 'Paid' }));
+    expect(await screen.findByText('2026-00087')).toBeInTheDocument();
+    expect(calls.at(-1)!.search.get('paid')).toBe('true');
+  });
+
   it('asks for business details before the first invoice', async () => {
     const calls = mockApi({ 'GET user': () => json({ email: 'me@moixa.com', tax_data: null }) });
     renderApp('/invoices');
