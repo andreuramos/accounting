@@ -4,27 +4,29 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Delivery and payment status of invoices.** Size: medium.
-  Record on each invoice whether the order has been delivered and whether it has been paid, to know
-  what is pending. These are follow-up facts, not invoice content: they can change after the
-  invoice is emitted and are not printed on the PDF.
-  Proposal: store dates instead of yes/no (`delivered_on`, `paid_on`, empty while pending). A date
-  answers "since when" and allows cash-flow views later; "delivered?" is just "has a date".
+- **Payment status of invoices.** Size: medium.
+  Record on each invoice whether it has been paid, to know what is pending: what customers owe
+  (emitted invoices) and what is owed to suppliers (received ones). A follow-up fact, not invoice
+  content: it can change after the invoice is emitted and is not printed on the PDF.
+  Decisions:
+  - A date, not yes/no: `paid_on`, empty while unpaid. It answers "since when" and allows
+    cash-flow views later. No payment method, no partial payments, no due dates for now (due
+    dates come with payment terms per customer, once customers are per account).
+  - A paid date before the invoice date is rejected: a payment in advance is invoiced with its
+    own date. Revisit if it ever gets in the way.
+  - Emitted and received invoices. Delivery is left out: it belongs to orders, not invoices (see
+    the orders item).
   What it touches:
-  - DB: two nullable date columns on `invoice` (it has only number, parties and date today).
-  - Domain/API: a use case to mark an invoice delivered or paid, or to clear it. It would be
-    `PATCH /invoice/{number}` with `{"delivered_on": "2026-12-01", "paid_on": null}`, which follows
-    the path conventions. The list and detail responses return both fields.
-  - Frontend: status badges in the invoice list (delivered, paid, pending), "Mark as delivered" and
-    "Mark as paid" actions on the invoice page (date defaults to today), and a status filter in the
-    list ("unpaid" is the usual question).
-  Open questions:
-  - Is a date enough, or do you also need how it was paid (transfer, cash, card) or partial
-    payments?
-  - Does "delivered" apply to every invoice, or only to orders with goods (services have nothing to
-    deliver)? If only some, delivery could be "not applicable".
-  - Due dates: do invoices have payment terms (e.g. 30 days), so overdue ones can be flagged?
-  - Payment status for received invoices (what you owe suppliers) too, or only emitted ones?
+  - DB: a nullable `paid_on` date column on `invoice`, which holds both emitted and received ones.
+  - Domain/API: a use case to mark an invoice paid on a date, or to clear it:
+    `PATCH /invoice/{number}` with `{"paid_on": "2026-12-01"}` or `{"paid_on": null}`. The list
+    and detail responses return it. The list gets a filter (`paid=false` is the usual question).
+  - Received invoices: `POST /invoice/receive` takes an optional `paid_on`, since they are often
+    recorded once paid. Changing it later needs a way to address a received invoice, which
+    `/invoice/{number}` cannot (supplier numbers can collide): it comes with the received invoice
+    detail page item.
+  - Frontend: a paid / unpaid badge in the invoice list, a "Mark as paid" action on the invoice
+    page (date defaults to today) and a way to undo it, and a paid / unpaid filter in the list.
 - **Customer language for invoices and other documents.** Size: large, best split in three.
   Some customers want their invoices, and any future message from the app, in their own language.
   The account sets a default language in its settings; each customer can override it, when created
@@ -152,6 +154,17 @@ Most important first within each section. Each item: what and why, then open que
   Open question: is that setup still wanted? If not, delete both files instead of fixing the
   config.
 
+- **Orders and their delivery.** Size: large. Split off the payment status item: delivery belongs
+  to what the customer ordered, not to the invoice. Record customer orders (customer, products,
+  quantities, date), follow them until delivered (`delivered_on`), and emit the invoice from a
+  delivered order instead of typing its lines again.
+  Open questions:
+  - One invoice per order, or several orders in one invoice (e.g. a monthly invoice per customer)?
+  - Partial deliveries?
+  - Services have nothing to deliver: are orders only for goods?
+  - A delivery note (albarán) PDF, signed by the customer on delivery?
+  - Stock: should orders and deliveries track it, or is that a separate concern?
+
 - **Customer invoicing channel: how each customer gets their invoices.** Size: large, in three
   parts.
   Each customer has a preferred channel (email, WhatsApp, Telegram, Instagram, other) and the
@@ -179,7 +192,7 @@ Most important first within each section. Each item: what and why, then open que
      sent by the app, a share sheet or "open chat" for the rest. Message text in the customer's
      language (customer language item).
   3. **Sent record:** when and how each invoice was sent ("sent by email on 2026-12-01"), shown
-     with the delivery and payment status.
+     with the payment status.
   Open questions:
   - Should the app send emails itself (needs the sending setup above), or is opening the mail app
     with everything filled in (`mailto:`) enough to start?
@@ -302,8 +315,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- fix: `api/index.php` only loads the bootstrap, which sends the response itself; it no longer
-  calls `send()` on its return value, and no longer echoes an exception's message with a 200
+- `b64cb142` fix: `api/index.php` only loads the bootstrap, which sends the response itself; it
+  no longer calls `send()` on its return value, and no longer echoes an exception's message with
+  a 200
 - `c753be2c` fix: PHP warnings and notices become an `ErrorException` (`PhpErrorHandler`),
   answered as a 500 by `ErrorResponseFactory` instead of printed before the JSON;
   `display_errors` off for the API; in the worker they fail the event, which is retried and
