@@ -43,6 +43,11 @@ class InvoiceCriteria
         return $this;
     }
 
+    public function accountId(): ?Id
+    {
+        return $this->accountIdFilter;
+    }
+
     public function emitterTaxNumber(): ?string
     {
         return $this->emitterTaxNumberFilter;

@@ -282,26 +282,13 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         return $invoices;
     }
 
-    private function setQueryFilters(InvoiceCriteria $criteria, string $query): string
-    {
-        $filters = [];
-        if ($criteria->emitterTaxNumber() !== null) {
-            $filters[] = 'emitter.tax_id = :emitter_tax_id ';
-        }
-        if ($criteria->receiverTaxNumber() !== null) {
-            $filters[] = 'receiver.tax_id = :receiver_tax_id ';
-        }
-
-        if (count($filters)) {
-            $query .= ' WHERE ' . implode(' AND ', $filters);
-        }
-
-        return $query;
-    }
-
     private function prepareStatement(InvoiceCriteria $criteria, string $query): PDOStatement
     {
         $filters = [];
+        if ($criteria->accountId() !== null) {
+            $filters[] = 'EXISTS (SELECT 1 FROM user WHERE user.account_id = :account_id ' .
+                'AND user.business_id IN (invoice.emitter_id, invoice.receiver_id)) ';
+        }
         if ($criteria->emitterTaxNumber() !== null) {
             $filters[] = 'emitter.tax_id = :emitter_tax_id ';
         }
@@ -321,6 +308,10 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
 
         $stmt = $this->pdo->prepare($query);
 
+        if ($criteria->accountId() !== null) {
+            $account_id = $criteria->accountId()->getInt();
+            $stmt->bindParam(':account_id', $account_id);
+        }
         if ($criteria->emitterTaxNumber() !== null) {
             $emitter_taxnumber = $criteria->emitterTaxNumber();
             $stmt->bindParam(':emitter_tax_id', $emitter_taxnumber);

@@ -6,6 +6,17 @@ use Test\Integration\EndpointTest;
 
 class GetInvoicesEndpointTest extends EndpointTest
 {
+    private const OWN_TAX_NUMBER = 'LIST0OWNEMITTER';
+    private const OTHER_TAX_NUMBER = 'LIST0OTHEREMITR';
+    private const CUSTOMER_TAX_NUMBER = 'LIST00CUSTOMER';
+    private const SUPPLIER_TAX_NUMBER = 'LIST00SUPPLIER';
+    private const TAX_NUMBERS = [
+        self::OWN_TAX_NUMBER,
+        self::OTHER_TAX_NUMBER,
+        self::CUSTOMER_TAX_NUMBER,
+        self::SUPPLIER_TAX_NUMBER,
+    ];
+
     public function test_unauthorized_fails(): void
     {
         $response = $this->client->get('invoice');
@@ -26,9 +37,119 @@ class GetInvoicesEndpointTest extends EndpointTest
 
         $this->assertEquals(200, $response->getStatusCode());
     }
-    
+
     public function test_authorized_with_filters_returns_200(): void
     {
         $this->markTestSkipped("Unimplemented");
+    }
+
+    public function test_lists_only_the_invoices_of_the_own_account(): void
+    {
+        $this->loginWithBusiness($this->otherEmail(), self::OTHER_TAX_NUMBER);
+        $this->emitInvoice();
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+        $emitted = $this->emitInvoice();
+        $this->receiveInvoice('LIST-SUPPLIER-1');
+
+        $invoices = $this->listInvoices([]);
+
+        $this->assertEqualsCanonicalizing(
+            [[self::OWN_TAX_NUMBER, $emitted], [self::SUPPLIER_TAX_NUMBER, 'LIST-SUPPLIER-1']],
+            array_map(fn (array $invoice) => [$invoice['emitter_tax_number'], $invoice['invoice_number']], $invoices),
+        );
+    }
+
+    public function test_does_not_list_another_account_invoices_by_their_emitter(): void
+    {
+        $this->loginWithBusiness($this->otherEmail(), self::OTHER_TAX_NUMBER);
+        $this->emitInvoice();
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+
+        $this->assertSame([], $this->listInvoices(['emitted_by' => self::OTHER_TAX_NUMBER]));
+    }
+
+    public function tearDown(): void
+    {
+        $businesses = 'SELECT id FROM business WHERE tax_id IN ("' . implode('", "', self::TAX_NUMBERS) . '")';
+        $invoices = "SELECT id FROM invoice WHERE emitter_id IN ($businesses) OR receiver_id IN ($businesses)";
+        $this->pdo->query("DELETE FROM invoice_line WHERE invoice_id IN ($invoices)");
+        $this->pdo->query("DELETE FROM income WHERE invoice_id IN ($invoices)");
+        $this->pdo->query("DELETE FROM expense WHERE invoice_id IN ($invoices)");
+        $this->pdo->query("DELETE FROM invoice WHERE emitter_id IN ($businesses) OR receiver_id IN ($businesses)");
+        $this->deleteUser($this->email);
+        $this->deleteUser($this->otherEmail());
+        $this->pdo->query("DELETE FROM business WHERE id IN (SELECT id FROM ($businesses) AS listed)");
+        parent::tearDown();
+    }
+
+    private function otherEmail(): string
+    {
+        return 'other-' . $this->email;
+    }
+
+    private function loginWithBusiness(string $email, string $taxNumber): void
+    {
+        $this->registerUser($email, "");
+        $this->login($email, "");
+        $response = $this->client->post('user/tax_data', [
+            'body' => json_encode([
+                'tax_name' => "list emitter $taxNumber",
+                'tax_number' => $taxNumber,
+                'tax_address_street' => 'fake st 123',
+                'tax_address_zip_code' => '07013',
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+        $this->assertLessThan(300, $response->getStatusCode(), (string) $response->getBody());
+    }
+
+    private function emitInvoice(): string
+    {
+        $response = $this->client->post('invoice', [
+            'body' => json_encode([
+                'customer_name' => "List customer",
+                'customer_tax_name' => "List customer SL",
+                'customer_tax_number' => self::CUSTOMER_TAX_NUMBER,
+                'customer_tax_address' => "C Major 1",
+                'customer_tax_zip_code' => "07001",
+                'date' => '2026-11-30',
+                'lines' => [['amount' => 1250, 'concept' => 'Capsa', 'quantity' => 2, 'vat_percent' => 21]],
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+
+        return json_decode((string) $response->getBody(), true)['invoice_number'];
+    }
+
+    private function receiveInvoice(string $number): void
+    {
+        $response = $this->client->post('invoice/receive', [
+            'body' => json_encode([
+                'provider_name' => "List supplier",
+                'provider_tax_name' => "List supplier SL",
+                'provider_tax_number' => self::SUPPLIER_TAX_NUMBER,
+                'provider_tax_address' => 'Camp Llarg 20',
+                'provider_tax_zip_code' => '07130',
+                'invoice_number' => $number,
+                'description' => "Malt",
+                'date' => '2026-11-29',
+                'amount' => 10000,
+                'taxes' => 2100,
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+        $this->assertEquals(201, $response->getStatusCode(), (string) $response->getBody());
+    }
+
+    private function listInvoices(array $query): array
+    {
+        $response = $this->client->get('invoice', [
+            'query' => $query,
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+
+        return json_decode((string) $response->getBody(), true);
     }
 }

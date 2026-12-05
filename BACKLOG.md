@@ -315,6 +315,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- fix: the invoice list (`GET /invoice`) returns only the invoices of the caller's account,
+  emitted or received; it ignored the account and listed every account's invoices
 - `b64cb142` fix: `api/index.php` only loads the bootstrap, which sends the response itself; it
   no longer calls `send()` on its return value, and no longer echoes an exception's message with
   a 200
