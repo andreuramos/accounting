@@ -79,6 +79,32 @@ Most important first within each section. Each item: what and why, then open que
   - Should a received invoice file be read automatically (amounts, supplier, date filled in from
     the PDF or photo)? Large on its own; an idea for later.
 
+- **Incomes without an invoice to a customer.** Size: medium.
+  Record sales that have no invoice with customer data: sales to end customers, or sales at
+  events (markets, fairs), where nobody asks for an invoice. Today every income comes from an
+  emitted invoice in the app; `POST /income` can create one without an invoice, but it has no VAT
+  and no frontend.
+  Legal check first: in Spain almost every sale needs an invoice, but sales to end customers
+  usually only need a simplified invoice (factura simplificada: no customer data, its own
+  numbering series), generally allowed up to €400 VAT included, or €3,000 in retail and some
+  other activities. A few cases need no invoice at all (e.g. retailers under the equivalence
+  surcharge regime). Confirm with the tax advisor which applies, because it decides the model:
+  - **Simplified invoices:** a second invoice series (e.g. `T2026-00001`), no customer, VAT
+    included, printable as a ticket. Same `invoice` table and lines, a series or type column, and
+    the customer optional for that type.
+  - **Income records:** a date, a concept, the amount VAT included and its VAT rate, no number.
+    Lives in the `movement` table of the expenses item (direction income, no invoice).
+  Either way, these sales carry VAT: it has to be stored (rate and amount, or base and VAT), since
+  it goes into form 303 next to the invoiced sales. The income stays the base, as with invoices.
+  What it touches: DB (VAT on incomes, or the invoice series), API (create, list, detail),
+  frontend (a quick form for one sale or an event's total, and the incomes list), and the tax
+  forms later.
+  Open questions:
+  - One record per sale, or one per event or day with its total (the usual way at a market)?
+    Several VAT rates in one total (e.g. beer at 21% and food at 10%) need a split per rate.
+  - Payment method (cash, card) for these? Cash sales are the usual case at events.
+  - Shown in the invoice list next to the invoices, or in a separate incomes list?
+
 - **Consistent invoice writes: transaction, outbox, idempotent consumers.** Size: medium to large.
   Emitting or receiving an invoice writes several things: business, invoice, lines, income or
   expense, and the `InvoiceEmitted` event to Redis. Idea: create the income or expense
@@ -293,9 +319,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: payment status in the frontend (paid / unpaid badge and an all / unpaid / paid filter
-  in the invoice list; payment section on the invoice page to mark it paid on a date, today by
-  default, or unpaid)
+- `fb2432c4` feat: payment status in the frontend (paid / unpaid badge and an all / unpaid /
+  paid filter in the invoice list; payment section on the invoice page to mark it paid on a
+  date, today by default, or unpaid)
 - `55901eee` feat: payment status in the API (`paid_on` on `invoice`; `PATCH /invoice/{number}`
   marks an emitted invoice paid or unpaid; `paid=true|false` filter on the list; optional
   `paid_on` when receiving an invoice; a payment before the invoice date is rejected)
