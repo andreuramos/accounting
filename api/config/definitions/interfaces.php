@@ -5,6 +5,7 @@ use App\Application\Auth\AuthTokenGeneratorInterface;
 use App\Application\Service\EventPublisherInterface;
 use App\Application\UseCase\RefreshToken\RefreshTokenGeneratorInterface;
 use App\Domain\Repository\AccountRepositoryInterface;
+use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\ExpenseRepositoryInterface;
 use App\Domain\Repository\IncomeRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
@@ -19,6 +20,7 @@ use App\Infrastructure\Auth\JWTDecoder;
 use App\Infrastructure\Auth\JWTGenerator;
 use App\Infrastructure\Auth\JWTRefreshTokenGenerator;
 use App\Infrastructure\Repository\MysqlAccountRepository;
+use App\Infrastructure\Repository\MysqlBusinessRepository;
 use App\Infrastructure\Repository\MysqlExpenseRepository;
 use App\Infrastructure\Repository\MysqlIncomeRepository;
 use App\Infrastructure\Repository\MysqlInvoiceAggregateRepository;
@@ -37,7 +39,7 @@ return [
     AccountRepositoryInterface::class => DI\get(MysqlAccountRepository::class),
     AuthTokenDecoderInterface::class => DI\get(JWTDecoder::class),
     AuthTokenGeneratorInterface::class => DI\get(JWTGenerator::class),
-    TaxIdentityRepositoryInterface::class => DI\get(MysqlTaxIdentityRepository::class),
+    BusinessRepositoryInterface::class => DI\get(MysqlBusinessRepository::class),
     EventPublisherInterface::class => DI\get(RedisEventPublisher::class),
     ExpenseRepositoryInterface::class => DI\get(MysqlExpenseRepository::class),
     FileDeleterInterface::class => DI\get(LocalFileDeleter::class),
@@ -49,5 +51,6 @@ return [
     MessageBusInterface::class => DI\get(MessageBus::class),
     RefreshTokenGeneratorInterface::class => DI\get(JWTRefreshTokenGenerator::class),
     TaxDataAggregateRepositoryInterface::class => DI\get(MysqlTaxDataAggregateRepository::class),
+    TaxIdentityRepositoryInterface::class => DI\get(MysqlTaxIdentityRepository::class),
     UserRepositoryInterface::class => DI\get(MysqlUserRepository::class),
 ];

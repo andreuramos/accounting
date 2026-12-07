@@ -7,7 +7,7 @@ use App\Domain\ValueObject\Id;
 
 interface TaxIdentityRepositoryInterface
 {
-    public function getByTaxNumber(string $taxNumber): ?TaxIdentity;
+    public function findMatching(TaxIdentity $taxIdentity): ?TaxIdentity;
     public function save(TaxIdentity $taxIdentity): void;
     public function getByUserIdOrFail(Id $userId): TaxIdentity;
 }

@@ -8,14 +8,21 @@ Most important first within each section. Each item: what and why, then open que
   Some customers want their invoices, and any future message from the app, in their own language.
   The account sets a default language in its settings; each customer can override it, when created
   from the invoice form or later from a customer page.
-  Today: businesses are global rows matched by tax number and shared by every account. If two
-  accounts invoice the same customer they share one row, so a per-customer setting cannot live on
-  `business`. The PDF template (`InvoiceTemplate/invoice.php`) is in Spanish, with no translations.
+  Today: the PDF template (`InvoiceTemplate/invoice.php`) is in Spanish, with no translations.
   Proposed parts:
-  1. **Customers per account.** A `customer` table (account, business, language, and later other
-     per-customer settings such as the equivalence surcharge regime or payment terms), filled from
-     the existing invoices. A customer list and page in the frontend to see and edit them. This is
-     also the place for other customer data the backlog will need.
+  1. **Businesses per account.** Customers and suppliers as `Business` (account, name, tax data,
+     later language, equivalence surcharge regime, payment terms…), apart from the `TaxIdentity` an
+     invoice points to, which is never edited, so editing a business does not change invoices
+     already issued. Steps:
+     - [x] rename the shared `business` rows to `tax_identity`
+     - [x] `business` table per account, filled from existing invoices; emitting and receiving
+       find or create the account's business; `GET /business`
+     - [ ] `invoice.account_id`: scoping and numbering by account instead of `user.tax_identity_id`
+       (needed before the next step; ends cross-account visibility of invoices)
+     - [ ] `TaxIdentity` as a value object, without `name` (the display name comes from the
+       business)
+     - [ ] business detail and edit (`GET`/`PATCH /business/{id}`)
+     - [ ] frontend: customer list and page, edit form, invoice form picking from `GET /business`
   2. **Account settings: default language.** A setting on the account (not the user), with its
      section in the settings page. New customers get it unless the invoice form says otherwise.
   3. **Translated invoice PDF.** Template strings in translation files, one per language, picked
@@ -29,11 +36,9 @@ Most important first within each section. Each item: what and why, then open que
     (i18next is already in place, so adding languages there is cheap).
   - Should invoices already emitted keep their language if the customer's language changes later?
     (Proposal: yes, store the language on each invoice when emitting it.)
-  - Related: for an existing customer, the backend keeps the stored name and address and ignores
-    what is typed in the invoice form (`getOrCreateReceiverBusiness`; the form warns about it).
-    There is no way to update a customer's address today: the customer page would add one. Since
-    businesses are shared, editing one would change it for every account that invoices it, which
-    is one more reason for per-account customers.
+  - Related: for an existing business, the backend keeps the stored name and address and ignores
+    what is typed in the invoice form (`TaxIdentityResolver`; the form warns about it). The
+    business page will be the place to update them.
 
 - **Expense tracking, with or without a received invoice.** Size: large, best split in four.
   Record what the business spends: a list with filters, a creation form, a detail page for each
@@ -71,9 +76,8 @@ Most important first within each section. Each item: what and why, then open que
     expense without invoice record VAT at all, or only a total? Affects form 303.
   - Categories (rent, supplies, travel, materials…) for reports and the income tax return, or not
     for now?
-  - Suppliers have the same problem as customers: businesses are shared by all accounts. The
-    "customers per account" part of the customer language item could cover both, as contacts with
-    a role (customer, supplier).
+  - Suppliers are businesses of the account, like customers (businesses per account, in the
+    customer language item): a supplier page can reuse the customer one.
   - Is the expense amount always VAT-excluded, as incomes are now, with VAT in the invoice? (It is
     today, keep it.)
   - Should a received invoice file be read automatically (amounts, supplier, date filled in from

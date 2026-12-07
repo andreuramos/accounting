@@ -15,13 +15,20 @@ class MysqlTaxIdentityRepository implements TaxIdentityRepositoryInterface
     {
     }
 
-    public function getByTaxNumber(string $taxNumber): ?TaxIdentity
+    public function findMatching(TaxIdentity $taxIdentity): ?TaxIdentity
     {
+        // BINARY: the collation ignores case, and an invoice must show the data exactly as typed
         $stmt = $this->PDO->prepare(
             'SELECT * FROM tax_identity ' .
-            'WHERE tax_number = :tax_number'
+            'WHERE BINARY name = :name AND BINARY tax_name = :tax_name AND BINARY tax_number = :tax_number ' .
+            'AND BINARY tax_address = :address AND BINARY tax_zip_code = :zip_code ' .
+            'ORDER BY id LIMIT 1'
         );
-        $stmt->bindParam(':tax_number', $taxNumber);
+        $stmt->bindValue(':name', $taxIdentity->name);
+        $stmt->bindValue(':tax_name', $taxIdentity->taxName);
+        $stmt->bindValue(':tax_number', $taxIdentity->taxNumber);
+        $stmt->bindValue(':address', $taxIdentity->taxAddress->street);
+        $stmt->bindValue(':zip_code', $taxIdentity->taxAddress->zip);
         $stmt->execute();
 
         $result = $stmt->fetch();
@@ -29,15 +36,13 @@ class MysqlTaxIdentityRepository implements TaxIdentityRepositoryInterface
             return null;
         }
 
-        $taxIdentity = new TaxIdentity(
+        return new TaxIdentity(
             new Id($result['id']),
             $result['name'],
             $result['tax_name'],
             $result['tax_number'],
             new Address($result['tax_address'], $result['tax_zip_code'])
         );
-
-        return $taxIdentity;
     }
 
     public function save(TaxIdentity $taxIdentity): void

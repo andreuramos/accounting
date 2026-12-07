@@ -8,6 +8,7 @@ use App\Infrastructure\Controller\DeleteAccountLogoController;
 use App\Infrastructure\Controller\EmitInvoiceController;
 use App\Infrastructure\Controller\GetAccountController;
 use App\Infrastructure\Controller\GetAccountLogoController;
+use App\Infrastructure\Controller\GetBusinessesController;
 use App\Infrastructure\Controller\GetExpensesController;
 use App\Infrastructure\Controller\GetIncomesController;
 use App\Infrastructure\Controller\GetInvoiceController;
@@ -49,6 +50,10 @@ $routes = [
         'path' => '/account/logo',
         'controller' => DeleteAccountLogoController::class,
         'method' => 'DELETE'
+    ], [
+        'path' => '/business',
+        'controller' => GetBusinessesController::class,
+        'method' => 'GET'
     ], [
         'path' => '/domain',
         'controller' => SharedDomainController::class,

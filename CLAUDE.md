@@ -56,3 +56,4 @@ Everything runs in Docker through the Makefile (it includes `api/.env`):
   work into logical commits; each bug fix in its own commit, apart from features.
 - Before committing, show the diff and the full changed code, propose the message and wait for the
   go-ahead.
+- Don't stage changes before that review: leave them unstaged until the commit itself.

@@ -2,8 +2,10 @@
 
 namespace Test\Unit\Application\UseCase;
 
+use App\Application\Service\TaxIdentityResolver;
 use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceCommand;
 use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceUseCase;
+use App\Domain\Entities\Business;
 use App\Domain\Entities\Expense;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Entities\TaxIdentity;
@@ -27,6 +29,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
     use ProphecyTrait;
 
     private $taxIdentityRepository;
+    private $taxIdentityResolver;
     private $invoiceAggregateRepository;
     private $expenseRepository;
     private User $user;
@@ -35,6 +38,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
     public function setUp(): void
     {
         $this->taxIdentityRepository = $this->prophesize(TaxIdentityRepositoryInterface::class);
+        $this->taxIdentityResolver = $this->prophesize(TaxIdentityResolver::class);
         $this->invoiceAggregateRepository = $this->prophesize(InvoiceAggregateRepositoryInterface::class);
         $this->expenseRepository = $this->prophesize(ExpenseRepositoryInterface::class);
         $this->user = new User(new Id(1), new Email('a@b.com'), "");
@@ -74,7 +78,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             ->willReturn(null);
         $this->taxIdentityRepository->getByUserIdOrFail($this->user->id())
             ->willReturn($this->buildTaxIdentity("43186322G"));
-        $this->taxIdentityRepository->getByTaxNumber("B076546546")
+        $this->taxIdentityResolver->forBusiness(Argument::any())
             ->willReturn($this->buildTaxIdentity("B076546546"));
         $this->invoiceAggregateRepository->save(Argument::any())
             ->willThrow(new InvoiceNumberAlreadyTakenException(new InvoiceNumber("20230000232")));
@@ -98,29 +102,35 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $useCase($this->command);
     }
     
-    public function test_creates_tax_identity_if_not_exist(): void
+    public function test_the_emitter_is_the_business_in_the_command(): void
     {
         $this->invoiceAggregateRepository
             ->findByEmitterTaxNumberAndInvoiceNumber(Argument::cetera())
             ->willReturn(null);
-        $receiver = $this->buildTaxIdentity("43186322G");
-        $this->taxIdentityRepository
-            ->getByUserIdOrFail($this->user->id())
-            ->willReturn($receiver);
-        $emitter = $this->buildTaxIdentity("B076546546");
-        $this->taxIdentityRepository
-            ->getByTaxNumber("B076546546")
-            ->willReturn(null, $emitter);
-        $this->taxIdentityRepository
-            ->save(Argument::type(TaxIdentity::class))
-            ->shouldBeCalled();
-        $this->invoiceAggregateRepository->save(Argument::any())
-            ->willReturn(new Id(3232));
-        $useCase = $this->buildUseCase();
-        
-        $useCase($this->command);
+        $this->taxIdentityRepository->getByUserIdOrFail($this->user->id())
+            ->willReturn($this->buildTaxIdentity("43186322G"));
+
+        $this->taxIdentityResolver->forBusiness(Argument::that(
+            fn (Business $business) => $business->id == new Id(null)
+                && $business->accountId == new Id(2)
+                && $business->name === "Brewery"
+                && $business->taxName === "Brewery SK"
+                && $business->taxNumber === "B076546546"
+                && $business->taxAddress == new Address("Camp Llarg 20", "07130")
+        ))->shouldBeCalledOnce()->willReturn(new TaxIdentity(
+            new Id(7),
+            "Brewery",
+            "Brewery SK",
+            "B076546546",
+            new Address("Camp Llarg 20", "07130"),
+        ));
+        $this->invoiceAggregateRepository->save(Argument::that(
+            fn (InvoiceAggregate $invoice) => $invoice->invoice()->emitterTaxIdentityId == new Id(7)
+        ))->shouldBeCalled()->willReturn(new Id(3232));
+
+        $this->buildUseCase()($this->command);
     }
-    
+
     public function test_creates_invoice_and_lines(): void
     {
         $this->invoiceAggregateRepository
@@ -131,8 +141,8 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             ->getByUserIdOrFail($this->user->id())
             ->willReturn($receiver);
         $emitter = $this->buildTaxIdentity("B076546546");
-        $this->taxIdentityRepository
-            ->getByTaxNumber("B076546546")
+        $this->taxIdentityResolver
+            ->forBusiness(Argument::any())
             ->willReturn($emitter);
         $useCase = $this->buildUseCase();
         $this->invoiceAggregateRepository
@@ -163,7 +173,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             ->willReturn(null);
         $this->taxIdentityRepository->getByUserIdOrFail($this->user->id())
             ->willReturn($this->buildTaxIdentity("43186322G"));
-        $this->taxIdentityRepository->getByTaxNumber("B076546546")
+        $this->taxIdentityResolver->forBusiness(Argument::any())
             ->willReturn($this->buildTaxIdentity("B076546546"));
         $this->invoiceAggregateRepository
             ->save(Argument::that(
@@ -185,8 +195,8 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             ->getByUserIdOrFail($this->user->id())
             ->willReturn($receiver);
         $emitter = $this->buildTaxIdentity("B076546546");
-        $this->taxIdentityRepository
-            ->getByTaxNumber("B076546546")
+        $this->taxIdentityResolver
+            ->forBusiness(Argument::any())
             ->willReturn($emitter);
         $this->invoiceAggregateRepository
             ->save(Argument::any())
@@ -199,18 +209,11 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $useCase($this->command);
     }
     
-    public function test_creates_emitter_tax_identity_if_it_does_not_exist(): void
-    {
-        $this->markTestIncomplete();
-        $this->taxIdentityRepository
-            ->save(Argument::type(TaxIdentity::class))
-            ->shouldBeCalled();
-    }
-
     private function buildUseCase(): ReceiveInvoiceUseCase
     {
         return new ReceiveInvoiceUseCase(
             $this->taxIdentityRepository->reveal(),
+            $this->taxIdentityResolver->reveal(),
             $this->invoiceAggregateRepository->reveal(),
             $this->expenseRepository->reveal(),
         );

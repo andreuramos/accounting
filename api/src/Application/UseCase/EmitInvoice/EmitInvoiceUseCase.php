@@ -2,7 +2,9 @@
 
 namespace App\Application\UseCase\EmitInvoice;
 
+use App\Application\Service\TaxIdentityResolver;
 use App\Application\Service\EventPublisherInterface;
+use App\Domain\Entities\Business;
 use App\Domain\Entities\Income;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
@@ -26,6 +28,7 @@ class EmitInvoiceUseCase
     public function __construct(
         private readonly IncomeRepositoryInterface $incomeRepository,
         private readonly TaxIdentityRepositoryInterface $taxIdentityRepository,
+        private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceNumberGenerator $invoiceNumberGenerator,
         private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
         private readonly EventPublisherInterface $eventPublisher,
@@ -34,8 +37,8 @@ class EmitInvoiceUseCase
 
     public function __invoke(EmitInvoiceCommand $command): InvoiceNumber
     {
-        $receiverTaxIdentity = $this->getOrCreateReceiverTaxIdentity($command);
         $emitterTaxIdentity = $this->taxIdentityRepository->getByUserIdOrFail($command->user->id());
+        $receiverTaxIdentity = $this->taxIdentityResolver->forBusiness($this->receiverBusiness($command));
         $invoiceLines = $this->buildInvoiceLines($command);
         [$invoiceAggregate, $invoiceId] = $this->saveWithNextNumber(
             $command,
@@ -115,15 +118,11 @@ class EmitInvoiceUseCase
         return $invoiceLines;
     }
 
-    private function getOrCreateReceiverTaxIdentity(EmitInvoiceCommand $command): TaxIdentity
+    private function receiverBusiness(EmitInvoiceCommand $command): Business
     {
-        $taxIdentity = $this->taxIdentityRepository->getByTaxNumber($command->customerTaxNumber);
-        if (null !== $taxIdentity) {
-            return $taxIdentity;
-        }
-
-        $taxIdentity = new TaxIdentity(
+        return new Business(
             new Id(null),
+            $command->user->accountId(),
             $command->customerName,
             $command->customerTaxName,
             $command->customerTaxNumber,
@@ -131,10 +130,6 @@ class EmitInvoiceUseCase
                 $command->customerTaxAddress,
                 $command->customerTaxZipCode
             )
-        );
-        $this->taxIdentityRepository->save($taxIdentity);
-        return $this->taxIdentityRepository->getByTaxNumber(
-            $command->customerTaxNumber,
         );
     }
 

@@ -2,10 +2,11 @@
 
 namespace App\Application\UseCase\ReceiveInvoice;
 
+use App\Application\Service\TaxIdentityResolver;
+use App\Domain\Entities\Business;
 use App\Domain\Entities\Expense;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
-use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvoiceAlreadyExistsException;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\ExpenseRepositoryInterface;
@@ -22,6 +23,7 @@ class ReceiveInvoiceUseCase
 {
     public function __construct(
         private readonly TaxIdentityRepositoryInterface $taxIdentityRepository,
+        private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
         private readonly ExpenseRepositoryInterface $expenseRepository,
     ) {
@@ -31,7 +33,7 @@ class ReceiveInvoiceUseCase
     {
         $this->guardInvoiceDoesNotYetExist($command);
         $receiver_tax_identity = $this->taxIdentityRepository->getByUserIdOrFail($command->user->id());
-        $emitter_tax_identity = $this->getEmitterTaxIdentity($command);
+        $emitter_tax_identity = $this->taxIdentityResolver->forBusiness($this->emitterBusiness($command));
 
         $invoice = new Invoice(
             new Id(null),
@@ -86,15 +88,11 @@ class ReceiveInvoiceUseCase
         }
     }
 
-    private function getEmitterTaxIdentity(ReceiveInvoiceCommand $command): TaxIdentity
+    private function emitterBusiness(ReceiveInvoiceCommand $command): Business
     {
-        $taxIdentity = $this->taxIdentityRepository->getByTaxNumber($command->provider_tax_number);
-        if ($taxIdentity instanceof TaxIdentity) {
-            return $taxIdentity;
-        }
-
-        $taxIdentity = new TaxIdentity(
+        return new Business(
             new Id(null),
+            $command->user->accountId(),
             $command->provider_name,
             $command->provider_tax_name,
             $command->provider_tax_number,
@@ -103,9 +101,6 @@ class ReceiveInvoiceUseCase
                 $command->provider_tax_zip_code,
             ),
         );
-        $this->taxIdentityRepository->save($taxIdentity);
-
-        return $this->taxIdentityRepository->getByTaxNumber($command->provider_tax_number);
     }
 
     private function calculateTaxPercentage(ReceiveInvoiceCommand $command): Percentage
