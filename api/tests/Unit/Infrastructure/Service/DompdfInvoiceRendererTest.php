@@ -2,9 +2,9 @@
 
 namespace Test\Unit\Infrastructure\Service;
 
-use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Iban;
 use App\Domain\ValueObject\Id;
@@ -85,8 +85,8 @@ class DompdfInvoiceRendererTest extends TestCase
         return new InvoiceAggregate(
             new Invoice(new Id(9), new InvoiceNumber('2026-00001'), new Id(1), new Id(2), new \DateTime('2026-11-28')),
             [$line ?? new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21))],
-            new Business(new Id(1), "Moixa", "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
-            new Business(new Id(2), "Atomic Garden", "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
+            new TaxIdentity(new Id(1), "Moixa", "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
+            new TaxIdentity(new Id(2), "Atomic Garden", "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
         );
     }
 }

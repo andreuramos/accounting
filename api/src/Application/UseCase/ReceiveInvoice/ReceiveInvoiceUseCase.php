@@ -2,15 +2,15 @@
 
 namespace App\Application\UseCase\ReceiveInvoice;
 
-use App\Domain\Entities\Business;
 use App\Domain\Entities\Expense;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvoiceAlreadyExistsException;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
-use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\ExpenseRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
@@ -21,7 +21,7 @@ use App\Domain\ValueObject\Percentage;
 class ReceiveInvoiceUseCase
 {
     public function __construct(
-        private readonly BusinessRepositoryInterface $businessRepository,
+        private readonly TaxIdentityRepositoryInterface $taxIdentityRepository,
         private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
         private readonly ExpenseRepositoryInterface $expenseRepository,
     ) {
@@ -30,14 +30,14 @@ class ReceiveInvoiceUseCase
     public function __invoke(ReceiveInvoiceCommand $command): void
     {
         $this->guardInvoiceDoesNotYetExist($command);
-        $receiver_business = $this->businessRepository->getByUserIdOrFail($command->user->id());
-        $emitter_business = $this->getEmitterBusiness($command);
+        $receiver_tax_identity = $this->taxIdentityRepository->getByUserIdOrFail($command->user->id());
+        $emitter_tax_identity = $this->getEmitterTaxIdentity($command);
 
         $invoice = new Invoice(
             new Id(null),
             new InvoiceNumber($command->invoice_number),
-            $emitter_business->id,
-            $receiver_business->id,
+            $emitter_tax_identity->id,
+            $receiver_tax_identity->id,
             new \DateTime($command->date),
             $command->paid_on,
         );
@@ -50,8 +50,8 @@ class ReceiveInvoiceUseCase
         $invoiceAggregate = new InvoiceAggregate(
             $invoice,
             [$invoice_line],
-            $emitter_business,
-            $receiver_business,
+            $emitter_tax_identity,
+            $receiver_tax_identity,
         );
         try {
             $invoice_id = $this->invoiceAggregateRepository->save($invoiceAggregate);
@@ -86,14 +86,14 @@ class ReceiveInvoiceUseCase
         }
     }
 
-    private function getEmitterBusiness(ReceiveInvoiceCommand $command): Business
+    private function getEmitterTaxIdentity(ReceiveInvoiceCommand $command): TaxIdentity
     {
-        $business = $this->businessRepository->getByTaxNumber($command->provider_tax_number);
-        if ($business instanceof Business) {
-            return $business;
+        $taxIdentity = $this->taxIdentityRepository->getByTaxNumber($command->provider_tax_number);
+        if ($taxIdentity instanceof TaxIdentity) {
+            return $taxIdentity;
         }
 
-        $business = new Business(
+        $taxIdentity = new TaxIdentity(
             new Id(null),
             $command->provider_name,
             $command->provider_tax_name,
@@ -103,9 +103,9 @@ class ReceiveInvoiceUseCase
                 $command->provider_tax_zip_code,
             ),
         );
-        $this->businessRepository->save($business);
+        $this->taxIdentityRepository->save($taxIdentity);
 
-        return $this->businessRepository->getByTaxNumber($command->provider_tax_number);
+        return $this->taxIdentityRepository->getByTaxNumber($command->provider_tax_number);
     }
 
     private function calculateTaxPercentage(ReceiveInvoiceCommand $command): Percentage

@@ -3,8 +3,8 @@
 namespace App\Application\UseCase\GetUser;
 
 use App\Domain\Entities\User;
-use App\Domain\Exception\BusinessNotFoundException;
-use App\Domain\Repository\BusinessRepositoryInterface;
+use App\Domain\Exception\TaxIdentityNotFoundException;
+use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Domain\ValueObject\Email;
 
@@ -12,7 +12,7 @@ class GetUserUseCase
 {
     public function __construct(
         private readonly UserRepositoryInterface $userRepository,
-        private readonly BusinessRepositoryInterface $businessRepository,
+        private readonly TaxIdentityRepositoryInterface $taxIdentityRepository,
     ) {
     }
 
@@ -28,17 +28,17 @@ class GetUserUseCase
     private function getTaxData(User $user): ?array
     {
         try {
-            $business = $this->businessRepository->getByUserIdOrFail($user->id());
-        } catch (BusinessNotFoundException) {
+            $taxIdentity = $this->taxIdentityRepository->getByUserIdOrFail($user->id());
+        } catch (TaxIdentityNotFoundException) {
             return null;
         }
 
         return [
-            'name' => $business->name,
-            'tax_name' => $business->taxName,
-            'tax_number' => $business->taxNumber,
-            'tax_address_street' => $business->taxAddress->street,
-            'tax_address_zip_code' => $business->taxAddress->zip,
+            'name' => $taxIdentity->name,
+            'tax_name' => $taxIdentity->taxName,
+            'tax_number' => $taxIdentity->taxNumber,
+            'tax_address_street' => $taxIdentity->taxAddress->street,
+            'tax_address_zip_code' => $taxIdentity->taxAddress->zip,
         ];
     }
 }

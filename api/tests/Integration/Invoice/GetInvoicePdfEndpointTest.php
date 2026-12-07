@@ -73,7 +73,7 @@ class GetInvoicePdfEndpointTest extends EndpointTest
             $this->pdo->query('DELETE FROM invoice WHERE number = "' . $this->invoiceNumber . '"');
         }
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM business WHERE tax_id IN ("' . self::CUSTOMER_TAX_NUMBER . '", "' . self::EMITTER_TAX_NUMBER . '")');
+        $this->pdo->query('DELETE FROM tax_identity WHERE tax_number IN ("' . self::CUSTOMER_TAX_NUMBER . '", "' . self::EMITTER_TAX_NUMBER . '")');
         parent::tearDown();
     }
 

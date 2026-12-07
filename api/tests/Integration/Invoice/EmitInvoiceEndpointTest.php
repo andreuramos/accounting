@@ -132,7 +132,7 @@ class EmitInvoiceEndpointTest extends EndpointTest
         $this->invoiceNumber = json_decode((string) $response->getBody(), true)['invoice_number'];
         $stmt = $this->pdo->prepare(
             'SELECT income.amount FROM income JOIN invoice ON invoice.id = income.invoice_id
-            JOIN user ON user.business_id = invoice.emitter_id
+            JOIN user ON user.tax_identity_id = invoice.emitter_id
             WHERE invoice.number = :number AND user.email = :email'
         );
         $stmt->execute([':number' => $this->invoiceNumber, ':email' => $this->email]);
@@ -174,8 +174,8 @@ class EmitInvoiceEndpointTest extends EndpointTest
     {
         parent::tearDown();
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM business WHERE tax_id = "435678122F";');
-        $this->pdo->query('DELETE FROM business WHERE tax_id = "EMIT0012300TEST";');
+        $this->pdo->query('DELETE FROM tax_identity WHERE tax_number = "435678122F";');
+        $this->pdo->query('DELETE FROM tax_identity WHERE tax_number = "EMIT0012300TEST";');
         if ($this->invoiceNumber) {
             $this->pdo->query('DELETE FROM invoice_line WHERE invoice_id IN (SELECT id from invoice WHERE number="'. $this->invoiceNumber.'")');
             $this->pdo->query('DELETE FROM income WHERE invoice_id IN (SELECT id FROM invoice WHERE number="' . $this->invoiceNumber . '")');
@@ -198,14 +198,14 @@ class EmitInvoiceEndpointTest extends EndpointTest
 
     private function assertInvoiceExistsInDatabase(string $invoiceNumber): void
     {
-        $business_stmt = $this->pdo->prepare('SELECT business_id FROM user WHERE email = :email ORDER BY id DESC LIMIT 1;');
-        $business_stmt->bindParam(':email', $this->email);
-        $business_stmt->execute();
-        $user = $business_stmt->fetch();
+        $tax_identity_stmt = $this->pdo->prepare('SELECT tax_identity_id FROM user WHERE email = :email ORDER BY id DESC LIMIT 1;');
+        $tax_identity_stmt->bindParam(':email', $this->email);
+        $tax_identity_stmt->execute();
+        $user = $tax_identity_stmt->fetch();
         
-        $invoice_stmt = $this->pdo->prepare('SELECT id FROM invoice WHERE number = :invoice_number AND emitter_id = :business_id;');
+        $invoice_stmt = $this->pdo->prepare('SELECT id FROM invoice WHERE number = :invoice_number AND emitter_id = :tax_identity_id;');
         $invoice_stmt->bindParam(':invoice_number', $invoiceNumber);
-        $invoice_stmt->bindParam(':business_id', $user['business_id']);
+        $invoice_stmt->bindParam(':tax_identity_id', $user['tax_identity_id']);
         $invoice_stmt->execute();
         $invoice_id = $invoice_stmt->fetch();
         $this->assertNotFalse($invoice_id);

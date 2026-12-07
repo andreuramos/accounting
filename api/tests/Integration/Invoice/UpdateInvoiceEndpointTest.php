@@ -96,8 +96,8 @@ class UpdateInvoiceEndpointTest extends EndpointTest
 
         $this->assertEquals(404, $response->getStatusCode());
         $stmt = $this->pdo->prepare(
-            'SELECT invoice.paid_on FROM invoice JOIN business ON business.id = invoice.emitter_id ' .
-            'WHERE business.tax_id = ? AND invoice.number = ?'
+            'SELECT invoice.paid_on FROM invoice JOIN tax_identity ON tax_identity.id = invoice.emitter_id ' .
+            'WHERE tax_identity.tax_number = ? AND invoice.number = ?'
         );
         $stmt->execute([self::OTHER_TAX_NUMBER, $number]);
         $this->assertNull($stmt->fetchColumn());
@@ -105,14 +105,14 @@ class UpdateInvoiceEndpointTest extends EndpointTest
 
     public function tearDown(): void
     {
-        $businesses = 'SELECT id FROM business WHERE tax_id IN ("' . implode('", "', self::TAX_NUMBERS) . '")';
-        $invoices = "SELECT id FROM invoice WHERE emitter_id IN ($businesses) OR receiver_id IN ($businesses)";
+        $taxIdentities = 'SELECT id FROM tax_identity WHERE tax_number IN ("' . implode('", "', self::TAX_NUMBERS) . '")';
+        $invoices = "SELECT id FROM invoice WHERE emitter_id IN ($taxIdentities) OR receiver_id IN ($taxIdentities)";
         $this->pdo->query("DELETE FROM invoice_line WHERE invoice_id IN ($invoices)");
         $this->pdo->query("DELETE FROM income WHERE invoice_id IN ($invoices)");
-        $this->pdo->query("DELETE FROM invoice WHERE emitter_id IN ($businesses) OR receiver_id IN ($businesses)");
+        $this->pdo->query("DELETE FROM invoice WHERE emitter_id IN ($taxIdentities) OR receiver_id IN ($taxIdentities)");
         $this->deleteUser($this->email);
         $this->deleteUser($this->otherEmail());
-        $this->pdo->query("DELETE FROM business WHERE id IN (SELECT id FROM ($businesses) AS listed)");
+        $this->pdo->query("DELETE FROM tax_identity WHERE id IN (SELECT id FROM ($taxIdentities) AS listed)");
         parent::tearDown();
     }
 

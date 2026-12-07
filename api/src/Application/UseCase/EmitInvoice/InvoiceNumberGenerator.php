@@ -3,7 +3,7 @@
 namespace App\Application\UseCase\EmitInvoice;
 
 use App\Application\Service\Timestamper;
-use App\Domain\Entities\Business;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\ValueObject\InvoiceNumber;
 
@@ -15,22 +15,22 @@ class InvoiceNumberGenerator
     ) {
     }
 
-    public function __invoke(Business $business): InvoiceNumber
+    public function __invoke(TaxIdentity $taxIdentity): InvoiceNumber
     {
         $timestamp = ($this->timestamper)();
         $yearSuffix = $timestamp->format('Y');
 
-        $correlativeNumber = $this->getNextInvoiceNumber($business, $yearSuffix);
+        $correlativeNumber = $this->getNextInvoiceNumber($taxIdentity, $yearSuffix);
         $eightDigits = sprintf("%05d", $correlativeNumber);
 
         return new InvoiceNumber($yearSuffix . '-' . $eightDigits);
     }
 
     private function getNextInvoiceNumber(
-        Business $business,
+        TaxIdentity $taxIdentity,
         string $yearSuffix,
     ): int {
-        $lastInvoice = $this->invoiceAggregateRepository->findLastEmittedByBusiness($business);
+        $lastInvoice = $this->invoiceAggregateRepository->findLastEmittedByTaxIdentity($taxIdentity);
 
         if (null === $lastInvoice || !str_starts_with($lastInvoice->invoiceNumber->number, $yearSuffix . '-')) {
             return 1;

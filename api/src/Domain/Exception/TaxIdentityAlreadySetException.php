@@ -2,7 +2,7 @@
 
 namespace App\Domain\Exception;
 
-class BusinessAlreadySetException extends \Exception
+class TaxIdentityAlreadySetException extends \Exception
 {
     public function __construct()
     {

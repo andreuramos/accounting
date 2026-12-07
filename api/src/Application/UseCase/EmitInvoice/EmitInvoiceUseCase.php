@@ -3,15 +3,15 @@
 namespace App\Application\UseCase\EmitInvoice;
 
 use App\Application\Service\EventPublisherInterface;
-use App\Domain\Entities\Business;
 use App\Domain\Entities\Income;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Events\InvoiceEmittedEvent;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
-use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\IncomeRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
@@ -25,7 +25,7 @@ class EmitInvoiceUseCase
 
     public function __construct(
         private readonly IncomeRepositoryInterface $incomeRepository,
-        private readonly BusinessRepositoryInterface $businessRepository,
+        private readonly TaxIdentityRepositoryInterface $taxIdentityRepository,
         private readonly InvoiceNumberGenerator $invoiceNumberGenerator,
         private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
         private readonly EventPublisherInterface $eventPublisher,
@@ -34,14 +34,14 @@ class EmitInvoiceUseCase
 
     public function __invoke(EmitInvoiceCommand $command): InvoiceNumber
     {
-        $receiverBusiness = $this->getOrCreateReceiverBusiness($command);
-        $emitterBusiness = $this->businessRepository->getByUserIdOrFail($command->user->id());
+        $receiverTaxIdentity = $this->getOrCreateReceiverTaxIdentity($command);
+        $emitterTaxIdentity = $this->taxIdentityRepository->getByUserIdOrFail($command->user->id());
         $invoiceLines = $this->buildInvoiceLines($command);
         [$invoiceAggregate, $invoiceId] = $this->saveWithNextNumber(
             $command,
             $invoiceLines,
-            $emitterBusiness,
-            $receiverBusiness,
+            $emitterTaxIdentity,
+            $receiverTaxIdentity,
         );
         $invoiceNumber = $invoiceAggregate->invoiceNumber();
 
@@ -65,21 +65,21 @@ class EmitInvoiceUseCase
     private function saveWithNextNumber(
         EmitInvoiceCommand $command,
         array $invoiceLines,
-        Business $emitterBusiness,
-        Business $receiverBusiness,
+        TaxIdentity $emitterTaxIdentity,
+        TaxIdentity $receiverTaxIdentity,
         int $attemptsLeft = self::NUMBERING_ATTEMPTS,
     ): array {
         $invoiceAggregate = new InvoiceAggregate(
             new Invoice(
                 new Id(null),
-                ($this->invoiceNumberGenerator)($emitterBusiness),
-                $emitterBusiness->id,
-                $receiverBusiness->id,
+                ($this->invoiceNumberGenerator)($emitterTaxIdentity),
+                $emitterTaxIdentity->id,
+                $receiverTaxIdentity->id,
                 $command->date,
             ),
             $invoiceLines,
-            $emitterBusiness,
-            $receiverBusiness,
+            $emitterTaxIdentity,
+            $receiverTaxIdentity,
         );
 
         try {
@@ -92,8 +92,8 @@ class EmitInvoiceUseCase
             return $this->saveWithNextNumber(
                 $command,
                 $invoiceLines,
-                $emitterBusiness,
-                $receiverBusiness,
+                $emitterTaxIdentity,
+                $receiverTaxIdentity,
                 $attemptsLeft - 1,
             );
         }
@@ -115,14 +115,14 @@ class EmitInvoiceUseCase
         return $invoiceLines;
     }
 
-    private function getOrCreateReceiverBusiness(EmitInvoiceCommand $command): Business
+    private function getOrCreateReceiverTaxIdentity(EmitInvoiceCommand $command): TaxIdentity
     {
-        $business = $this->businessRepository->getByTaxNumber($command->customerTaxNumber);
-        if (null !== $business) {
-            return $business;
+        $taxIdentity = $this->taxIdentityRepository->getByTaxNumber($command->customerTaxNumber);
+        if (null !== $taxIdentity) {
+            return $taxIdentity;
         }
 
-        $business = new Business(
+        $taxIdentity = new TaxIdentity(
             new Id(null),
             $command->customerName,
             $command->customerTaxName,
@@ -132,8 +132,8 @@ class EmitInvoiceUseCase
                 $command->customerTaxZipCode
             )
         );
-        $this->businessRepository->save($business);
-        return $this->businessRepository->getByTaxNumber(
+        $this->taxIdentityRepository->save($taxIdentity);
+        return $this->taxIdentityRepository->getByTaxNumber(
             $command->customerTaxNumber,
         );
     }

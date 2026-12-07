@@ -2,9 +2,9 @@
 
 namespace Test\Unit\Domain\Entities;
 
-use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -28,14 +28,14 @@ class InvoiceAggregateTest extends TestCase
             new Id(44),
             new \DateTime()
         );
-        $this->emitterBusiness = new Business(
+        $this->emitterTaxIdentity = new TaxIdentity(
             new Id(23),
             "EMITTER",
             "EMITTER SL",
             "43186322G",
             new Address("ONE STREET 123", "07013"),
         );
-        $this->receiverBusiness = new Business(
+        $this->receiverTaxIdentity = new TaxIdentity(
             new Id(44),
             "RECEIVER",
             "RECEIVER SL",
@@ -47,13 +47,13 @@ class InvoiceAggregateTest extends TestCase
     public function test_no_lines_fails(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new InvoiceAggregate($this->invoice, [], $this->emitterBusiness, $this->receiverBusiness);
+        new InvoiceAggregate($this->invoice, [], $this->emitterTaxIdentity, $this->receiverTaxIdentity);
     }
 
     public function test_wrong_class_lines_fails(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new InvoiceAggregate($this->invoice, [new \stdClass()], $this->emitterBusiness, $this->receiverBusiness);
+        new InvoiceAggregate($this->invoice, [new \stdClass()], $this->emitterTaxIdentity, $this->receiverTaxIdentity);
     }
 
     public function test_proxies_invoice_entity_id(): void
@@ -67,8 +67,8 @@ class InvoiceAggregateTest extends TestCase
         $aggregate = new InvoiceAggregate(
             $this->invoice,
             [$invoiceLine],
-            $this->emitterBusiness,
-            $this->receiverBusiness
+            $this->emitterTaxIdentity,
+            $this->receiverTaxIdentity
         );
 
         self::assertEquals(self::INVOICE_ID, $aggregate->id()->getInt());
@@ -85,8 +85,8 @@ class InvoiceAggregateTest extends TestCase
         $aggregate = new InvoiceAggregate(
             $this->invoice,
             [$invoiceLine],
-            $this->emitterBusiness,
-            $this->receiverBusiness
+            $this->emitterTaxIdentity,
+            $this->receiverTaxIdentity
         );
 
         self::assertEquals(self::INVOICE_NUMBER, $aggregate->invoiceNumber());
@@ -104,8 +104,8 @@ class InvoiceAggregateTest extends TestCase
         $aggregate = new InvoiceAggregate(
             $this->invoice,
             [$invoiceLine],
-            $this->emitterBusiness,
-            $this->receiverBusiness,
+            $this->emitterTaxIdentity,
+            $this->receiverTaxIdentity,
         );
 
         self::assertEquals(4400, $aggregate->baseAmount()->amountCents);
@@ -129,8 +129,8 @@ class InvoiceAggregateTest extends TestCase
         $aggregate = new InvoiceAggregate(
             $this->invoice,
             [$invoiceLine, $otherLine],
-            $this->emitterBusiness,
-            $this->receiverBusiness,
+            $this->emitterTaxIdentity,
+            $this->receiverTaxIdentity,
         );
         
         $this->assertEquals(new Money(1050), $aggregate->vatAmount());
@@ -148,8 +148,8 @@ class InvoiceAggregateTest extends TestCase
         $aggregate = new InvoiceAggregate(
             $this->invoice,
             [$invoiceLine],
-            $this->emitterBusiness,
-            $this->receiverBusiness,
+            $this->emitterTaxIdentity,
+            $this->receiverTaxIdentity,
         );
         
         $this->assertEquals(new Money(6776), $aggregate->totalAmount());
@@ -163,8 +163,8 @@ class InvoiceAggregateTest extends TestCase
         $aggregate = new InvoiceAggregate(
             $this->invoice,
             [$retailLine, $foodLine],
-            $this->emitterBusiness,
-            $this->receiverBusiness,
+            $this->emitterTaxIdentity,
+            $this->receiverTaxIdentity,
         );
 
         $this->assertEquals(new Money(291 + 14), $aggregate->equivalenceSurchargeAmount());
@@ -174,7 +174,7 @@ class InvoiceAggregateTest extends TestCase
     public function test_marks_its_invoice_paid_and_unpaid(): void
     {
         $line = new InvoiceLine("Capsa 6 Moixa Feresta", 1, new Money(1600), new Percentage(21));
-        $aggregate = new InvoiceAggregate($this->invoice, [$line], $this->emitterBusiness, $this->receiverBusiness);
+        $aggregate = new InvoiceAggregate($this->invoice, [$line], $this->emitterTaxIdentity, $this->receiverTaxIdentity);
         $tomorrow = new \DateTime('+1 day');
 
         $aggregate->markPaidOn($tomorrow);

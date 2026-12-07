@@ -30,9 +30,9 @@ class ExposableInvoice
             "vat_amount_cents" => $invoice->vatAmount()->amountCents,
             "equivalence_surcharge_amount_cents" => $invoice->equivalenceSurchargeAmount()->amountCents,
             "total_amount_cents" => $invoice->totalAmount()->amountCents,
-            "receiver_name" => $invoice->receiverBusiness()->name,
-            "receiver_tax_address_street" => $invoice->receiverBusiness()->taxAddress->street,
-            "receiver_tax_address_zip_code" => $invoice->receiverBusiness()->taxAddress->zip,
+            "receiver_name" => $invoice->receiverTaxIdentity()->name,
+            "receiver_tax_address_street" => $invoice->receiverTaxIdentity()->taxAddress->street,
+            "receiver_tax_address_zip_code" => $invoice->receiverTaxIdentity()->taxAddress->zip,
         ];
     }
 

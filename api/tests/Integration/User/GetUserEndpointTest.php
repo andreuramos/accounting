@@ -59,6 +59,6 @@ class GetUserEndpointTest extends EndpointTest
     {
         parent::tearDown();
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM business WHERE tax_id = "GETUSER0001TEST";');
+        $this->pdo->query('DELETE FROM tax_identity WHERE tax_number = "GETUSER0001TEST";');
     }
 }

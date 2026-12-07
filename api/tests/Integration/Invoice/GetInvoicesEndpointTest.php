@@ -95,15 +95,15 @@ class GetInvoicesEndpointTest extends EndpointTest
 
     public function tearDown(): void
     {
-        $businesses = 'SELECT id FROM business WHERE tax_id IN ("' . implode('", "', self::TAX_NUMBERS) . '")';
-        $invoices = "SELECT id FROM invoice WHERE emitter_id IN ($businesses) OR receiver_id IN ($businesses)";
+        $taxIdentities = 'SELECT id FROM tax_identity WHERE tax_number IN ("' . implode('", "', self::TAX_NUMBERS) . '")';
+        $invoices = "SELECT id FROM invoice WHERE emitter_id IN ($taxIdentities) OR receiver_id IN ($taxIdentities)";
         $this->pdo->query("DELETE FROM invoice_line WHERE invoice_id IN ($invoices)");
         $this->pdo->query("DELETE FROM income WHERE invoice_id IN ($invoices)");
         $this->pdo->query("DELETE FROM expense WHERE invoice_id IN ($invoices)");
-        $this->pdo->query("DELETE FROM invoice WHERE emitter_id IN ($businesses) OR receiver_id IN ($businesses)");
+        $this->pdo->query("DELETE FROM invoice WHERE emitter_id IN ($taxIdentities) OR receiver_id IN ($taxIdentities)");
         $this->deleteUser($this->email);
         $this->deleteUser($this->otherEmail());
-        $this->pdo->query("DELETE FROM business WHERE id IN (SELECT id FROM ($businesses) AS listed)");
+        $this->pdo->query("DELETE FROM tax_identity WHERE id IN (SELECT id FROM ($taxIdentities) AS listed)");
         parent::tearDown();
     }
 

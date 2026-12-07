@@ -2,9 +2,9 @@
 
 namespace Test\Integration\Repository;
 
-use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -67,8 +67,8 @@ class MysqlInvoiceAggregateRepositoryTest extends TestCase
 
     private function invoice(int $emitterId, string $number): InvoiceAggregate
     {
-        $emitter = new Business(new Id($emitterId), 'Emitter', 'Emitter SL', 'B00000001', new Address('Street', '07001'));
-        $receiver = new Business(new Id(900100), 'Receiver', 'Receiver SL', 'B00000002', new Address('Street', '07001'));
+        $emitter = new TaxIdentity(new Id($emitterId), 'Emitter', 'Emitter SL', 'B00000001', new Address('Street', '07001'));
+        $receiver = new TaxIdentity(new Id(900100), 'Receiver', 'Receiver SL', 'B00000002', new Address('Street', '07001'));
 
         return new InvoiceAggregate(
             new Invoice(new Id(null), new InvoiceNumber($number), $emitter->id, $receiver->id, new \DateTime('2026-01-15')),

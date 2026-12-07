@@ -4,7 +4,7 @@ namespace App\Infrastructure\Controller;
 
 use App\Application\UseCase\SetUserTaxData\SetUserTaxDataCommand;
 use App\Application\UseCase\SetUserTaxData\SetUserTaxDataUseCase;
-use App\Domain\Exception\BusinessAlreadySetException;
+use App\Domain\Exception\TaxIdentityAlreadySetException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
@@ -43,7 +43,7 @@ class SetUserTaxDataController extends AuthorizedController
         );
         try {
             ($this->setTaxDataUseCase)($command);
-        } catch (BusinessAlreadySetException $exception) {
+        } catch (TaxIdentityAlreadySetException $exception) {
             return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_CONFLICT);
         }
 

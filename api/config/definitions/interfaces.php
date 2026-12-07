@@ -5,11 +5,11 @@ use App\Application\Auth\AuthTokenGeneratorInterface;
 use App\Application\Service\EventPublisherInterface;
 use App\Application\UseCase\RefreshToken\RefreshTokenGeneratorInterface;
 use App\Domain\Repository\AccountRepositoryInterface;
-use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\ExpenseRepositoryInterface;
 use App\Domain\Repository\IncomeRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TaxDataAggregateRepositoryInterface;
+use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Domain\Service\FileDeleterInterface;
 use App\Domain\Service\FileReaderInterface;
@@ -19,11 +19,11 @@ use App\Infrastructure\Auth\JWTDecoder;
 use App\Infrastructure\Auth\JWTGenerator;
 use App\Infrastructure\Auth\JWTRefreshTokenGenerator;
 use App\Infrastructure\Repository\MysqlAccountRepository;
-use App\Infrastructure\Repository\MysqlBusinessRepository;
 use App\Infrastructure\Repository\MysqlExpenseRepository;
 use App\Infrastructure\Repository\MysqlIncomeRepository;
 use App\Infrastructure\Repository\MysqlInvoiceAggregateRepository;
 use App\Infrastructure\Repository\MysqlTaxDataAggregateRepository;
+use App\Infrastructure\Repository\MysqlTaxIdentityRepository;
 use App\Infrastructure\Repository\MysqlUserRepository;
 use App\Infrastructure\Service\DompdfInvoiceRenderer;
 use App\Infrastructure\Service\LocalFileDeleter;
@@ -37,7 +37,7 @@ return [
     AccountRepositoryInterface::class => DI\get(MysqlAccountRepository::class),
     AuthTokenDecoderInterface::class => DI\get(JWTDecoder::class),
     AuthTokenGeneratorInterface::class => DI\get(JWTGenerator::class),
-    BusinessRepositoryInterface::class => DI\get(MysqlBusinessRepository::class),
+    TaxIdentityRepositoryInterface::class => DI\get(MysqlTaxIdentityRepository::class),
     EventPublisherInterface::class => DI\get(RedisEventPublisher::class),
     ExpenseRepositoryInterface::class => DI\get(MysqlExpenseRepository::class),
     FileDeleterInterface::class => DI\get(LocalFileDeleter::class),

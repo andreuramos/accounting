@@ -1,6 +1,6 @@
 <?php
 
-namespace Test\Integration\Business;
+namespace Test\Integration\TaxIdentity;
 
 use Test\Integration\EndpointTest;
 
@@ -49,7 +49,7 @@ class SetUserTaxDataEndpointTest extends EndpointTest
 
         $this->assertEquals(200, $first->getStatusCode());
         $this->assertEquals(409, $second->getStatusCode());
-        $stmt = $this->pdo->query('SELECT COUNT(*) FROM business WHERE tax_id = "B07656566"');
+        $stmt = $this->pdo->query('SELECT COUNT(*) FROM tax_identity WHERE tax_number = "B07656566"');
         $this->assertEquals(1, $stmt->fetchColumn());
     }
 
@@ -57,6 +57,6 @@ class SetUserTaxDataEndpointTest extends EndpointTest
     {
         parent::tearDown();
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM business WHERE name = "SET TAX DATA TEST"');
+        $this->pdo->query('DELETE FROM tax_identity WHERE name = "SET TAX DATA TEST"');
     }
 }

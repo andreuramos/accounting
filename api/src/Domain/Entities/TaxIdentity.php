@@ -5,7 +5,7 @@ namespace App\Domain\Entities;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 
-class Business
+class TaxIdentity
 {
     public function __construct(
         public readonly Id $id,

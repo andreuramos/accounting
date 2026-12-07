@@ -5,9 +5,9 @@ namespace Test\Unit\Infrastructure\Controller;
 use App\Application\DTO\ExposableInvoices;
 use App\Application\UseCase\GetInvoices\GetInvoicesCommand;
 use App\Application\UseCase\GetInvoices\GetInvoicesUseCase;
-use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvalidCredentialsException;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -245,14 +245,14 @@ class GetInvoicesControllerTest extends AuthorizedControllerTest
                     new Percentage(self::VAT_PERCENT)
                 )
             ],
-            new Business(
+            new TaxIdentity(
                 new Id(244),
                 "EMITTER INFORMAL NAME",
                 self::EMITTER_TAXNAME,
                 self::EMITTER_TAXNUMBER,
                 new Address("Emitter Street 1", "07001"),
             ),
-            new Business(
+            new TaxIdentity(
                 new Id(255),
                 "RECEIVER INFORMAL NAME",
                 self::RECEIVER_TAXNAME,

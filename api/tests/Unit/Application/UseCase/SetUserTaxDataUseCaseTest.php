@@ -4,11 +4,11 @@ namespace Test\Unit\Application\UseCase;
 
 use App\Application\UseCase\SetUserTaxData\SetUserTaxDataCommand;
 use App\Application\UseCase\SetUserTaxData\SetUserTaxDataUseCase;
-use App\Domain\Entities\Business;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Entities\User;
-use App\Domain\Exception\BusinessAlreadySetException;
-use App\Domain\Exception\BusinessNotFoundException;
-use App\Domain\Repository\BusinessRepositoryInterface;
+use App\Domain\Exception\TaxIdentityAlreadySetException;
+use App\Domain\Exception\TaxIdentityNotFoundException;
+use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Email;
@@ -21,13 +21,13 @@ class SetUserTaxDataUseCaseTest extends TestCase
 {
     use ProphecyTrait;
 
-    private $businessRepository;
+    private $taxIdentityRepository;
     private $userRepository;
 
     public function setUp(): void
     {
         parent::setUp();
-        $this->businessRepository = $this->prophesize(BusinessRepositoryInterface::class);
+        $this->taxIdentityRepository = $this->prophesize(TaxIdentityRepositoryInterface::class);
         $this->userRepository = $this->prophesize(UserRepositoryInterface::class);
     }
 
@@ -44,17 +44,17 @@ class SetUserTaxDataUseCaseTest extends TestCase
         $useCase($command);
     }
 
-    public function test_creates_business_and_links_it_to_user()
+    public function test_creates_tax_identity_and_links_it_to_user()
     {
         $user = new User(new Id(1), new Email("my@email.com"), "");
         $command = new SetUserTaxDataCommand(
             $user, "Moixa Brewing", "B076546846", "Fake street 123", "07013"
         );
-        $this->businessRepository->getByUserIdOrFail($user->id())
-            ->willThrow(BusinessNotFoundException::class);
-        $this->businessRepository->save(Argument::type(Business::class))
+        $this->taxIdentityRepository->getByUserIdOrFail($user->id())
+            ->willThrow(TaxIdentityNotFoundException::class);
+        $this->taxIdentityRepository->save(Argument::type(TaxIdentity::class))
             ->shouldBeCalled();
-        $this->userRepository->linkBusinessToUser(Argument::type(Id::class), Argument::any())
+        $this->userRepository->linkTaxIdentityToUser(Argument::type(Id::class), Argument::any())
             ->shouldBeCalled();
         $useCase = $this->getUseCase();
 
@@ -67,14 +67,14 @@ class SetUserTaxDataUseCaseTest extends TestCase
         $command = new SetUserTaxDataCommand(
             $user, "Moixa Brewing", "B076546846", "Fake street 123", "07013"
         );
-        $this->businessRepository->getByUserIdOrFail($user->id())
-            ->willReturn(new Business(
+        $this->taxIdentityRepository->getByUserIdOrFail($user->id())
+            ->willReturn(new TaxIdentity(
                 new Id(3), "Moixa", "Moixa Brewing", "B076546846", new Address("Old street 1", "07001")
             ));
-        $this->businessRepository->save(Argument::any())->shouldNotBeCalled();
-        $this->userRepository->linkBusinessToUser(Argument::cetera())->shouldNotBeCalled();
+        $this->taxIdentityRepository->save(Argument::any())->shouldNotBeCalled();
+        $this->userRepository->linkTaxIdentityToUser(Argument::cetera())->shouldNotBeCalled();
 
-        $this->expectException(BusinessAlreadySetException::class);
+        $this->expectException(TaxIdentityAlreadySetException::class);
 
         $this->getUseCase()($command);
     }
@@ -82,7 +82,7 @@ class SetUserTaxDataUseCaseTest extends TestCase
     private function getUseCase(): SetUserTaxDataUseCase
     {
         return new SetUserTaxDataUseCase(
-            $this->businessRepository->reveal(),
+            $this->taxIdentityRepository->reveal(),
             $this->userRepository->reveal(),
         );
     }

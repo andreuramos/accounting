@@ -14,8 +14,8 @@ class Invoice
     public function __construct(
         public readonly Id $id,
         public readonly InvoiceNumber $invoiceNumber,
-        public readonly Id $emitterBusinessId,
-        public readonly Id $receiverBusinessId,
+        public readonly Id $emitterTaxIdentityId,
+        public readonly Id $receiverTaxIdentityId,
         public readonly DateTime $dateTime,
         ?DateTime $paidOn = null,
     ) {

@@ -3,9 +3,9 @@
 namespace App\Infrastructure\Repository;
 
 use App\Domain\Criteria\InvoiceCriteria;
-use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvoiceNotFoundException;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
@@ -59,18 +59,18 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             'SELECT invoice.*,
                emitter.name as emitter_name, 
                emitter.tax_name as emitter_tax_name,
-               emitter.tax_id as emitter_tax_id,
+               emitter.tax_number as emitter_tax_id,
                emitter.tax_address as emitter_tax_address,
                emitter.tax_zip_code as emitter_tax_zip_code,
                receiver.name as receiver_name,
                receiver.tax_name as receiver_tax_name,
-               receiver.tax_id as receiver_tax_id,
+               receiver.tax_number as receiver_tax_id,
                receiver.tax_address as receiver_tax_address,
                receiver.tax_zip_code as receiver_tax_zip_code
             FROM invoice 
-            LEFT JOIN business AS emitter ON emitter.id = invoice.emitter_id 
-            LEFT JOIN business AS receiver ON receiver.id = invoice.receiver_id
-            LEFT JOIN user ON emitter.id = user.business_id
+            LEFT JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id 
+            LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id
+            LEFT JOIN user ON emitter.id = user.tax_identity_id
             WHERE invoice.number = :number AND user.account_id = :account_id;'
         );
 
@@ -88,7 +88,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
 
         $invoice = $this->buildInvoice($result[0]);
         $invoiceLines = $this->getInvoiceLines($invoice);
-        [$emitter, $receiver] = $this->buildBusinesses($result[0]);
+        [$emitter, $receiver] = $this->buildTaxIdentities($result[0]);
 
         return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver);
     }
@@ -101,18 +101,18 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             'SELECT invoice.*, 
        emitter.name as emitter_name, 
        emitter.tax_name as emitter_tax_name,
-       emitter.tax_id as emitter_tax_id,
+       emitter.tax_number as emitter_tax_id,
        emitter.tax_address as emitter_tax_address,
        emitter.tax_zip_code as emitter_tax_zip_code,
        receiver.name as receiver_name,
        receiver.tax_name as receiver_tax_name,
-       receiver.tax_id as receiver_tax_id,
+       receiver.tax_number as receiver_tax_id,
        receiver.tax_address as receiver_tax_address,
        receiver.tax_zip_code as receiver_tax_zip_code
                 FROM invoice ' .
-            'LEFT JOIN business AS emitter ON emitter.id = invoice.emitter_id ' .
-            'LEFT JOIN business AS receiver ON receiver.id = invoice.receiver_id ' .
-            'WHERE invoice.number = :number AND emitter.tax_id = :emitter_tax_id;'
+            'LEFT JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
+            'LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ' .
+            'WHERE invoice.number = :number AND emitter.tax_number = :emitter_tax_id;'
         );
         $number = $invoiceNumber->number;
         $stmt->bindParam(':number', $number);
@@ -127,19 +127,19 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
 
         $invoice = $this->buildInvoice($result[0]);
         $invoiceLines = $this->getInvoiceLines($invoice);
-        [$emitter, $receiver] = $this->buildBusinesses($result[0]);
+        [$emitter, $receiver] = $this->buildTaxIdentities($result[0]);
 
         return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver);
     }
 
-    public function findLastEmittedByBusiness(Business $business): ?Invoice
+    public function findLastEmittedByTaxIdentity(TaxIdentity $taxIdentity): ?Invoice
     {
         $stmt = $this->pdo->prepare(
             'SELECT * FROM invoice ' .
             'WHERE emitter_id = :emitter_id ' .
             'ORDER BY number DESC'
         );
-        $emitterId = $business->id->getInt();
+        $emitterId = $taxIdentity->id->getInt();
         $stmt->bindParam(':emitter_id', $emitterId);
 
         $stmt->execute();
@@ -161,9 +161,9 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
 
         $number = $invoice->invoiceNumber->number;
         $stmt->bindParam(':number', $number);
-        $emitterId = $invoice->emitterBusinessId->getInt();
+        $emitterId = $invoice->emitterTaxIdentityId->getInt();
         $stmt->bindParam(':emitter_id', $emitterId);
-        $receiverId = $invoice->receiverBusinessId->getInt();
+        $receiverId = $invoice->receiverTaxIdentityId->getInt();
         $stmt->bindParam(':receiver_id', $receiverId);
         $date = $invoice->dateTime->format('Y-m-d');
         $stmt->bindParam(':date', $date);
@@ -245,16 +245,16 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         return $lines;
     }
 
-    private function buildBusinesses(mixed $result): array
+    private function buildTaxIdentities(mixed $result): array
     {
-        $emitter = new Business(
+        $emitter = new TaxIdentity(
             new Id($result['emitter_id']),
             $result['emitter_name'],
             $result['emitter_tax_name'],
             $result['emitter_tax_id'],
             new Address($result['emitter_tax_address'], $result['emitter_tax_zip_code']),
         );
-        $receiver = new Business(
+        $receiver = new TaxIdentity(
             new Id($result['receiver_id']),
             $result['receiver_name'],
             $result['receiver_tax_name'],
@@ -269,17 +269,17 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $query = 'SELECT invoice.*, 
             emitter.name as emitter_name, 
             emitter.tax_name as emitter_tax_name,
-            emitter.tax_id as emitter_tax_id,
+            emitter.tax_number as emitter_tax_id,
             emitter.tax_address as emitter_tax_address,
             emitter.tax_zip_code as emitter_tax_zip_code,
             receiver.name as receiver_name,
             receiver.tax_name as receiver_tax_name,
-            receiver.tax_id as receiver_tax_id,
+            receiver.tax_number as receiver_tax_id,
             receiver.tax_address as receiver_tax_address,
             receiver.tax_zip_code as receiver_tax_zip_code           
             FROM invoice ' .
-            'LEFT JOIN business AS emitter ON emitter.id = invoice.emitter_id ' .
-            'LEFT JOIN business AS receiver ON receiver.id = invoice.receiver_id ';
+            'LEFT JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
+            'LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ';
 
         $stmt = $this->prepareStatement($criteria, $query);
 
@@ -288,7 +288,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $invoices = [];
         foreach ($results as $result) {
             $invoice = $this->buildInvoice($result);
-            [$emitter, $receiver] = $this->buildBusinesses($result);
+            [$emitter, $receiver] = $this->buildTaxIdentities($result);
             $lines = $this->getInvoiceLines($invoice);
 
             $invoices[] = new InvoiceAggregate(
@@ -307,13 +307,13 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $filters = [];
         if ($criteria->accountId() !== null) {
             $filters[] = 'EXISTS (SELECT 1 FROM user WHERE user.account_id = :account_id ' .
-                'AND user.business_id IN (invoice.emitter_id, invoice.receiver_id)) ';
+                'AND user.tax_identity_id IN (invoice.emitter_id, invoice.receiver_id)) ';
         }
         if ($criteria->emitterTaxNumber() !== null) {
-            $filters[] = 'emitter.tax_id = :emitter_tax_id ';
+            $filters[] = 'emitter.tax_number = :emitter_tax_id ';
         }
         if ($criteria->receiverTaxNumber() !== null) {
-            $filters[] = 'receiver.tax_id = :receiver_tax_id ';
+            $filters[] = 'receiver.tax_number = :receiver_tax_id ';
         }
         if ($criteria->fromDate() !== null) {
             $filters[] = 'invoice.date >= :from_date ';

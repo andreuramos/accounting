@@ -18,8 +18,8 @@ class InvoiceAggregate
     public function __construct(
         private readonly Invoice $invoice,
         private readonly array $invoiceLines,
-        private readonly Business $emitterBusiness,
-        private readonly Business $receiverBusiness,
+        private readonly TaxIdentity $emitterTaxIdentity,
+        private readonly TaxIdentity $receiverTaxIdentity,
     ) {
         $this->guardInvoiceLines($this->invoiceLines);
         [$this->baseAmount, $this->vatAmount, $this->equivalenceSurchargeAmount] =
@@ -82,37 +82,37 @@ class InvoiceAggregate
 
     public function emitterTaxName(): string
     {
-        return $this->emitterBusiness->taxName;
+        return $this->emitterTaxIdentity->taxName;
     }
 
     public function emitterTaxNumber(): string
     {
-        return $this->emitterBusiness->taxNumber;
+        return $this->emitterTaxIdentity->taxNumber;
     }
 
     public function emitterTaxAddress(): string
     {
-        return (string)$this->emitterBusiness->taxAddress;
+        return (string)$this->emitterTaxIdentity->taxAddress;
     }
 
     public function receiverTaxName(): string
     {
-        return $this->receiverBusiness->taxName;
+        return $this->receiverTaxIdentity->taxName;
     }
 
     public function receiverTaxNumber(): string
     {
-        return $this->receiverBusiness->taxNumber;
+        return $this->receiverTaxIdentity->taxNumber;
     }
 
     public function receiverTaxAddress(): string
     {
-        return (string)$this->receiverBusiness->taxAddress;
+        return (string)$this->receiverTaxIdentity->taxAddress;
     }
 
-    public function receiverBusiness(): Business
+    public function receiverTaxIdentity(): TaxIdentity
     {
-        return $this->receiverBusiness;
+        return $this->receiverTaxIdentity;
     }
 
     public function invoice(): Invoice

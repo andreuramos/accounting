@@ -82,22 +82,22 @@ class MysqlUserRepository implements UserRepositoryInterface
         return $user;
     }
 
-    public function linkBusinessToUser(Id $userId, string $taxNumber): void
+    public function linkTaxIdentityToUser(Id $userId, string $taxNumber): void
     {
-        $businessStmt = $this->PDO->prepare(
-            'SELECT id FROM business WHERE tax_id = :taxNumber'
+        $taxIdentityStmt = $this->PDO->prepare(
+            'SELECT id FROM tax_identity WHERE tax_number = :taxNumber'
         );
-        $businessStmt->bindParam('taxNumber', $taxNumber);
-        $businessStmt->execute();
-        $business = $businessStmt->fetch();
+        $taxIdentityStmt->bindParam('taxNumber', $taxNumber);
+        $taxIdentityStmt->execute();
+        $taxIdentity = $taxIdentityStmt->fetch();
 
         $stmt = $this->PDO->prepare(
-            'UPDATE user SET business_id = :businessId ' .
+            'UPDATE user SET tax_identity_id = :taxIdentityId ' .
             'WHERE id = :userID'
         );
         $userIdInt = $userId->getInt();
         $stmt->bindParam('userID', $userIdInt);
-        $stmt->bindParam('businessId', $business['id']);
+        $stmt->bindParam('taxIdentityId', $taxIdentity['id']);
         $stmt->execute();
     }
 

@@ -2,10 +2,10 @@
 
 namespace App\Application\UseCase\SetUserTaxData;
 
-use App\Domain\Exception\BusinessAlreadySetException;
-use App\Domain\Exception\BusinessNotFoundException;
-use App\Domain\Entities\Business;
-use App\Domain\Repository\BusinessRepositoryInterface;
+use App\Domain\Entities\TaxIdentity;
+use App\Domain\Exception\TaxIdentityAlreadySetException;
+use App\Domain\Exception\TaxIdentityNotFoundException;
+use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -13,7 +13,7 @@ use App\Domain\ValueObject\Id;
 class SetUserTaxDataUseCase
 {
     public function __construct(
-        private readonly BusinessRepositoryInterface $businessRepository,
+        private readonly TaxIdentityRepositoryInterface $taxIdentityRepository,
         private readonly UserRepositoryInterface $userRepository,
     ) {
     }
@@ -23,39 +23,39 @@ class SetUserTaxDataUseCase
         if (!$command->taxName) {
             throw new \InvalidArgumentException();
         }
-        $this->guardUserHasNoBusiness($command);
+        $this->guardUserHasNoTaxIdentity($command);
         $address = new Address(
             $command->taxAddressStreet,
             $command->taxAddressZipCode,
         );
 
-        $business = new Business(
+        $taxIdentity = new TaxIdentity(
             new Id(null),
             $command->taxName,
             $command->taxName,
             $command->taxNumber,
             $address
         );
-        $this->businessRepository->save($business);
+        $this->taxIdentityRepository->save($taxIdentity);
 
-        $this->userRepository->linkBusinessToUser(
+        $this->userRepository->linkTaxIdentityToUser(
             $command->user->id(),
             $command->taxNumber,
         );
     }
 
     /**
-     * Tax data is set once: saving it again would add a second business that the
+     * Tax data is set once: saving it again would add a second tax identity that the
      * user is never linked to.
      */
-    private function guardUserHasNoBusiness(SetUserTaxDataCommand $command): void
+    private function guardUserHasNoTaxIdentity(SetUserTaxDataCommand $command): void
     {
         try {
-            $this->businessRepository->getByUserIdOrFail($command->user->id());
-        } catch (BusinessNotFoundException) {
+            $this->taxIdentityRepository->getByUserIdOrFail($command->user->id());
+        } catch (TaxIdentityNotFoundException) {
             return;
         }
 
-        throw new BusinessAlreadySetException();
+        throw new TaxIdentityAlreadySetException();
     }
 }
