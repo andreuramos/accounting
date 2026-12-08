@@ -79,6 +79,40 @@ class GetBusinessesEndpointTest extends EndpointTest
         $this->assertSame(["Bar Moix"], array_column($this->listBusinesses(), 'name'));
     }
 
+    public function test_each_account_invoices_with_tax_identities_of_its_own_businesses(): void
+    {
+        $this->loginWithBusiness($this->otherEmail(), self::OTHER_TAX_NUMBER);
+        $this->emitInvoice("Bar Moix", "C Major 1");
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+
+        $this->emitInvoice("Bar Moix", "C Major 1");
+
+        $stmt = $this->pdo->query(
+            'SELECT business.account_id FROM invoice ' .
+            'JOIN tax_identity ON tax_identity.id = invoice.receiver_id ' .
+            'JOIN business ON business.id = tax_identity.business_id ' .
+            'WHERE tax_identity.tax_number = "' . self::CUSTOMER_TAX_NUMBER . '"'
+        );
+        $accounts = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertCount(2, $accounts);
+        $this->assertCount(2, array_unique($accounts));
+    }
+
+    public function test_the_own_tax_data_are_the_ones_set_even_if_another_account_has_that_tax_number(): void
+    {
+        $this->loginWithBusiness($this->otherEmail(), self::OTHER_TAX_NUMBER);
+        $this->receiveInvoice('BUSI-2');
+        $this->loginWithBusiness($this->email, self::SUPPLIER_TAX_NUMBER);
+
+        $number = $this->emitInvoice("Bar Moix", "C Major 1");
+
+        $this->assertSame(
+            "businesses emitter " . self::SUPPLIER_TAX_NUMBER,
+            $this->getInvoice($number)['emitter_tax_name'],
+        );
+        $this->assertSame(["Bar Moix"], array_column($this->listBusinesses(), 'name'));
+    }
+
     public function tearDown(): void
     {
         $taxIdentities = 'SELECT id FROM tax_identity WHERE tax_number IN ("' . implode('", "', self::TAX_NUMBERS) . '")';

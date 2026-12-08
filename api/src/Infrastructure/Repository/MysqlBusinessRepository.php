@@ -3,6 +3,7 @@
 namespace App\Infrastructure\Repository;
 
 use App\Domain\Entities\Business;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -10,6 +11,14 @@ use PDO;
 
 class MysqlBusinessRepository implements BusinessRepositoryInterface
 {
+    private const SELECT_WITH_CURRENT_TAX_IDENTITY =
+        'SELECT business.id, business.account_id, business.name, ' .
+        'tax_identity.id AS tax_identity_id, tax_identity.name AS tax_identity_name, ' .
+        'tax_identity.tax_name, tax_identity.tax_number, tax_identity.tax_address, tax_identity.tax_zip_code ' .
+        'FROM business ' .
+        'JOIN tax_identity ON tax_identity.id = ' .
+        '(SELECT MAX(latest.id) FROM tax_identity AS latest WHERE latest.business_id = business.id) ';
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -17,7 +26,9 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
     public function findByTaxNumber(Id $accountId, string $taxNumber): ?Business
     {
         $stmt = $this->pdo->prepare(
-            'SELECT * FROM business WHERE account_id = :account_id AND tax_number = :tax_number'
+            self::SELECT_WITH_CURRENT_TAX_IDENTITY .
+            'WHERE business.account_id = :account_id AND tax_identity.tax_number = :tax_number ' .
+            'ORDER BY business.id LIMIT 1'
         );
         $stmt->bindValue(':account_id', $accountId->getInt());
         $stmt->bindValue(':tax_number', $taxNumber);
@@ -27,9 +38,29 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
         return false === $row ? null : $this->toBusiness($row);
     }
 
-    public function findByAccount(Id $accountId): array
+    public function findOwn(Id $accountId): ?Business
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM business WHERE account_id = :account_id ORDER BY name, id');
+        $stmt = $this->pdo->prepare(
+            self::SELECT_WITH_CURRENT_TAX_IDENTITY .
+            'JOIN account ON account.business_id = business.id ' .
+            'WHERE account.id = :account_id'
+        );
+        $stmt->bindValue(':account_id', $accountId->getInt());
+        $stmt->execute();
+        $row = $stmt->fetch();
+
+        return false === $row ? null : $this->toBusiness($row);
+    }
+
+    public function findCustomersAndSuppliers(Id $accountId): array
+    {
+        $stmt = $this->pdo->prepare(
+            self::SELECT_WITH_CURRENT_TAX_IDENTITY .
+            'JOIN account ON account.id = business.account_id ' .
+            'WHERE business.account_id = :account_id ' .
+            'AND (account.business_id IS NULL OR business.id <> account.business_id) ' .
+            'ORDER BY business.name, business.id'
+        );
         $stmt->bindValue(':account_id', $accountId->getInt());
         $stmt->execute();
 
@@ -38,16 +69,26 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
 
     public function save(Business $business): void
     {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO business (account_id, name, tax_name, tax_number, tax_address, tax_zip_code) ' .
-            'VALUES (:account_id, :name, :tax_name, :tax_number, :tax_address, :tax_zip_code)'
-        );
+        $stmt = $this->pdo->prepare('INSERT INTO business (account_id, name) VALUES (:account_id, :name)');
         $stmt->bindValue(':account_id', $business->accountId->getInt());
         $stmt->bindValue(':name', $business->name);
-        $stmt->bindValue(':tax_name', $business->taxName);
-        $stmt->bindValue(':tax_number', $business->taxNumber);
-        $stmt->bindValue(':tax_address', $business->taxAddress->street);
-        $stmt->bindValue(':tax_zip_code', $business->taxAddress->zip);
+        $stmt->execute();
+
+        $this->saveTaxIdentity(new Id($this->pdo->lastInsertId()), $business->taxIdentity);
+    }
+
+    private function saveTaxIdentity(Id $businessId, TaxIdentity $taxIdentity): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO tax_identity (business_id, name, tax_name, tax_number, tax_address, tax_zip_code) ' .
+            'VALUES (:business_id, :name, :tax_name, :tax_number, :tax_address, :tax_zip_code)'
+        );
+        $stmt->bindValue(':business_id', $businessId->getInt());
+        $stmt->bindValue(':name', $taxIdentity->name);
+        $stmt->bindValue(':tax_name', $taxIdentity->taxName);
+        $stmt->bindValue(':tax_number', $taxIdentity->taxNumber);
+        $stmt->bindValue(':tax_address', $taxIdentity->taxAddress->street);
+        $stmt->bindValue(':tax_zip_code', $taxIdentity->taxAddress->zip);
         $stmt->execute();
     }
 
@@ -57,9 +98,13 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
             new Id($row['id']),
             new Id($row['account_id']),
             $row['name'],
-            $row['tax_name'],
-            $row['tax_number'],
-            new Address($row['tax_address'], $row['tax_zip_code']),
+            new TaxIdentity(
+                new Id($row['tax_identity_id']),
+                $row['tax_identity_name'],
+                $row['tax_name'],
+                $row['tax_number'],
+                new Address($row['tax_address'], $row['tax_zip_code']),
+            ),
         );
     }
 }

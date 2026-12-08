@@ -5,8 +5,8 @@ namespace Test\Unit\Application\Service;
 use App\Application\Service\TaxIdentityResolver;
 use App\Domain\Entities\Business;
 use App\Domain\Entities\TaxIdentity;
+use App\Domain\Exception\TaxIdentityNotFoundException;
 use App\Domain\Repository\BusinessRepositoryInterface;
-use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use PHPUnit\Framework\TestCase;
@@ -18,77 +18,64 @@ class TaxIdentityResolverTest extends TestCase
     use ProphecyTrait;
 
     private $businessRepository;
-    private $taxIdentityRepository;
 
     protected function setUp(): void
     {
         $this->businessRepository = $this->prophesize(BusinessRepositoryInterface::class);
-        $this->taxIdentityRepository = $this->prophesize(TaxIdentityRepositoryInterface::class);
     }
 
-    public function test_a_new_business_is_saved_in_the_account(): void
+    public function test_a_new_business_is_saved_in_the_account_and_the_invoice_gets_its_tax_identity(): void
     {
-        $business = $this->business("Bar Moix", "C Major 1");
-        $this->businessRepository->findByTaxNumber(new Id(2), "B07123456")->willReturn(null);
-        $this->taxIdentityRepository->findMatching($business->taxIdentity())->willReturn($this->stored($business));
+        $typed = $this->business(null, "Bar Moix", "C Major 1");
+        $stored = $this->business(7, "Bar Moix", "C Major 1");
+        $this->businessRepository->findByTaxNumber(new Id(2), "B07123456")->willReturn(null, $stored);
 
-        $this->businessRepository->save($business)->shouldBeCalledOnce();
+        $this->businessRepository->save($typed)->shouldBeCalledOnce();
 
-        $this->resolver()->forBusiness($business);
+        $this->assertEquals($stored->taxIdentity, $this->resolver()->forBusiness($typed));
     }
 
     public function test_an_existing_business_keeps_its_data_and_the_invoice_gets_them(): void
     {
-        $existing = $this->business("Stored name", "Stored st 1");
-        $this->businessRepository->findByTaxNumber(new Id(2), "B07123456")->willReturn($existing);
+        $stored = $this->business(7, "Stored name", "Stored st 1");
+        $this->businessRepository->findByTaxNumber(new Id(2), "B07123456")->willReturn($stored);
+
         $this->businessRepository->save(Argument::any())->shouldNotBeCalled();
-        $this->taxIdentityRepository->findMatching($existing->taxIdentity())->willReturn($this->stored($existing));
 
-        $taxIdentity = $this->resolver()->forBusiness($this->business("Typed again", "Elsewhere 2"));
+        $taxIdentity = $this->resolver()->forBusiness($this->business(null, "Typed again", "Elsewhere 2"));
 
-        $this->assertEquals($this->stored($existing), $taxIdentity);
+        $this->assertEquals($stored->taxIdentity, $taxIdentity);
     }
 
-    public function test_reuses_the_tax_identity_matching_the_business(): void
+    public function test_the_account_tax_identity_is_the_one_of_its_own_business(): void
     {
-        $business = $this->business("Bar Moix", "C Major 1");
-        $this->businessRepository->findByTaxNumber(Argument::cetera())->willReturn($business);
-        $this->taxIdentityRepository->findMatching($business->taxIdentity())->willReturn($this->stored($business));
+        $own = $this->business(7, "Moixa", "C Major 1");
+        $this->businessRepository->findOwn(new Id(2))->willReturn($own);
 
-        $this->taxIdentityRepository->save(Argument::any())->shouldNotBeCalled();
-
-        $this->assertEquals($this->stored($business), $this->resolver()->forBusiness($business));
+        $this->assertEquals($own->taxIdentity, $this->resolver()->forAccount(new Id(2)));
     }
 
-    public function test_creates_a_tax_identity_when_none_matches_the_business(): void
+    public function test_an_account_without_its_own_business_has_no_tax_identity(): void
     {
-        $business = $this->business("Bar Moix", "C Major 1");
-        $this->businessRepository->findByTaxNumber(Argument::cetera())->willReturn($business);
-        $this->taxIdentityRepository->findMatching($business->taxIdentity())->willReturn(null, $this->stored($business));
+        $this->businessRepository->findOwn(new Id(2))->willReturn(null);
 
-        $this->taxIdentityRepository->save($business->taxIdentity())->shouldBeCalledOnce();
+        $this->expectException(TaxIdentityNotFoundException::class);
 
-        $this->assertEquals($this->stored($business), $this->resolver()->forBusiness($business));
+        $this->resolver()->forAccount(new Id(2));
     }
 
     private function resolver(): TaxIdentityResolver
     {
-        return new TaxIdentityResolver($this->businessRepository->reveal(), $this->taxIdentityRepository->reveal());
+        return new TaxIdentityResolver($this->businessRepository->reveal());
     }
 
-    private function business(string $name, string $street): Business
+    private function business(?int $id, string $name, string $street): Business
     {
-        return new Business(new Id(null), new Id(2), $name, "Moix SL", "B07123456", new Address($street, "07001"));
-    }
-
-    private function stored(Business $business): TaxIdentity
-    {
-        return new TaxIdentity(
-            new Id(7),
-            $business->name,
-            $business->taxName,
-            $business->taxNumber,
-            $business->taxAddress,
+        return new Business(
+            new Id($id),
+            new Id(2),
+            $name,
+            new TaxIdentity(new Id($id), $name, "Moix SL", "B07123456", new Address($street, "07001")),
         );
     }
 }

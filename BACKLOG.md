@@ -10,17 +10,23 @@ Most important first within each section. Each item: what and why, then open que
   from the invoice form or later from a customer page.
   Today: the PDF template (`InvoiceTemplate/invoice.php`) is in Spanish, with no translations.
   Proposed parts:
-  1. **Businesses per account.** Customers and suppliers as `Business` (account, name, tax data,
-     later language, equivalence surcharge regime, payment terms…), apart from the `TaxIdentity` an
-     invoice points to, which is never edited, so editing a business does not change invoices
-     already issued. Steps:
+  1. **Businesses per account.** Customers and suppliers as `Business` (account, name, later
+     language, equivalence surcharge regime, payment terms…). Its tax data are `TaxIdentity` rows
+     that belong to it and are never edited: changing them adds a row, the latest is the current
+     one, and invoices point to the one they were issued with, so editing a business does not
+     change invoices already issued. Steps:
      - [x] rename the shared `business` rows to `tax_identity`
      - [x] `business` table per account, filled from existing invoices; emitting and receiving
        find or create the account's business; `GET /business`
-     - [ ] `invoice.account_id`: scoping and numbering by account instead of `user.tax_identity_id`
-       (needed before the next step; ends cross-account visibility of invoices)
-     - [ ] `TaxIdentity` as a value object, without `name` (the display name comes from the
-       business)
+     - [x] each tax identity belongs to a business (copied per account where they were shared),
+       and the account's own business (`account.business_id`) holds its tax data; the user keeps
+       `tax_identity_id` only to find invoices until the next step
+     - [ ] scoping, numbering and direction of invoices through the business of their tax
+       identities (emitted when the emitter is the account's own business), instead of
+       `user.tax_identity_id`; ends cross-account visibility of invoices. Numbering per own
+       business across its tax identities, checked in the application: the unique index on
+       `(emitter_id, number)` no longer covers it once the own tax data change
+     - [ ] `TaxIdentity` without `name` (the display name comes from the business)
      - [ ] business detail and edit (`GET`/`PATCH /business/{id}`)
      - [ ] frontend: customer list and page, edit form, invoice form picking from `GET /business`
   2. **Account settings: default language.** A setting on the account (not the user), with its

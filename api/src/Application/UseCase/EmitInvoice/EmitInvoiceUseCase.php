@@ -13,7 +13,6 @@ use App\Domain\Events\InvoiceEmittedEvent;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\IncomeRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
-use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
@@ -27,7 +26,6 @@ class EmitInvoiceUseCase
 
     public function __construct(
         private readonly IncomeRepositoryInterface $incomeRepository,
-        private readonly TaxIdentityRepositoryInterface $taxIdentityRepository,
         private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceNumberGenerator $invoiceNumberGenerator,
         private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
@@ -37,7 +35,7 @@ class EmitInvoiceUseCase
 
     public function __invoke(EmitInvoiceCommand $command): InvoiceNumber
     {
-        $emitterTaxIdentity = $this->taxIdentityRepository->getByUserIdOrFail($command->user->id());
+        $emitterTaxIdentity = $this->taxIdentityResolver->forAccount($command->user->accountId());
         $receiverTaxIdentity = $this->taxIdentityResolver->forBusiness($this->receiverBusiness($command));
         $invoiceLines = $this->buildInvoiceLines($command);
         [$invoiceAggregate, $invoiceId] = $this->saveWithNextNumber(
@@ -124,12 +122,13 @@ class EmitInvoiceUseCase
             new Id(null),
             $command->user->accountId(),
             $command->customerName,
-            $command->customerTaxName,
-            $command->customerTaxNumber,
-            new Address(
-                $command->customerTaxAddress,
-                $command->customerTaxZipCode
-            )
+            new TaxIdentity(
+                new Id(null),
+                $command->customerName,
+                $command->customerTaxName,
+                $command->customerTaxNumber,
+                new Address($command->customerTaxAddress, $command->customerTaxZipCode),
+            ),
         );
     }
 

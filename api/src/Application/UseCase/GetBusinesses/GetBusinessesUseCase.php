@@ -16,7 +16,7 @@ class GetBusinessesUseCase
     {
         return array_map(
             ExposableBusiness::from(...),
-            $this->businessRepository->findByAccount($command->accountId),
+            $this->businessRepository->findCustomersAndSuppliers($command->accountId),
         );
     }
 }

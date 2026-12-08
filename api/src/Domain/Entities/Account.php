@@ -11,11 +11,17 @@ class Account
         public readonly Id $id,
         public readonly Id $mainUserId,
         public readonly ?Iban $iban = null,
+        public readonly ?Id $businessId = null,
     ) {
     }
 
     public function withIban(?Iban $iban): self
     {
-        return new self($this->id, $this->mainUserId, $iban);
+        return new self($this->id, $this->mainUserId, $iban, $this->businessId);
+    }
+
+    public function withBusiness(Id $businessId): self
+    {
+        return new self($this->id, $this->mainUserId, $this->iban, $businessId);
     }
 }

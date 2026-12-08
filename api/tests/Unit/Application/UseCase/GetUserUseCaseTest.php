@@ -3,10 +3,10 @@
 namespace Test\Unit\Application\UseCase;
 
 use App\Application\UseCase\GetUser\GetUserUseCase;
+use App\Domain\Entities\Business;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Entities\User;
-use App\Domain\Exception\TaxIdentityNotFoundException;
-use App\Domain\Repository\TaxIdentityRepositoryInterface;
+use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Email;
@@ -19,7 +19,7 @@ class GetUserUseCaseTest extends TestCase
     use ProphecyTrait;
 
     private $userRepository;
-    private $taxIdentityRepository;
+    private $businessRepository;
     private Email $email;
     private User $user;
 
@@ -27,16 +27,16 @@ class GetUserUseCaseTest extends TestCase
     {
         parent::setUp();
         $this->userRepository = $this->prophesize(UserRepositoryInterface::class);
-        $this->taxIdentityRepository = $this->prophesize(TaxIdentityRepositoryInterface::class);
+        $this->businessRepository = $this->prophesize(BusinessRepositoryInterface::class);
         $this->email = new Email("my@email.com");
         $this->user = new User(new Id(1), $this->email, "");
+        $this->user->setAccountId(new Id(2));
         $this->userRepository->getByEmailOrFail($this->email)->willReturn($this->user);
     }
 
     public function test_returns_array_with_email_and_no_password()
     {
-        $this->taxIdentityRepository->getByUserIdOrFail($this->user->id())
-            ->willThrow(TaxIdentityNotFoundException::class);
+        $this->businessRepository->findOwn(new Id(2))->willReturn(null);
 
         $result = $this->buildUseCase()($this->email);
 
@@ -44,10 +44,9 @@ class GetUserUseCaseTest extends TestCase
         $this->assertArrayNotHasKey('passwordHash', $result);
     }
 
-    public function test_tax_data_is_null_when_user_has_no_business()
+    public function test_tax_data_is_null_when_the_account_has_no_business_of_its_own()
     {
-        $this->taxIdentityRepository->getByUserIdOrFail($this->user->id())
-            ->willThrow(TaxIdentityNotFoundException::class);
+        $this->businessRepository->findOwn(new Id(2))->willReturn(null);
 
         $result = $this->buildUseCase()($this->email);
 
@@ -55,15 +54,14 @@ class GetUserUseCaseTest extends TestCase
         $this->assertNull($result['tax_data']);
     }
 
-    public function test_returns_tax_data_of_user_business()
+    public function test_returns_tax_data_of_the_account_own_business()
     {
-        $this->taxIdentityRepository->getByUserIdOrFail($this->user->id())
-            ->willReturn(new TaxIdentity(
+        $this->businessRepository->findOwn(new Id(2))
+            ->willReturn(new Business(
                 new Id(5),
+                new Id(2),
                 "Moixa",
-                "Moixa Brewing SL",
-                "B12345678",
-                new Address("C Major 1", "07001"),
+                new TaxIdentity(new Id(9), "Moixa", "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
             ));
 
         $result = $this->buildUseCase()($this->email);
@@ -81,7 +79,7 @@ class GetUserUseCaseTest extends TestCase
     {
         return new GetUserUseCase(
             $this->userRepository->reveal(),
-            $this->taxIdentityRepository->reveal(),
+            $this->businessRepository->reveal(),
         );
     }
 }

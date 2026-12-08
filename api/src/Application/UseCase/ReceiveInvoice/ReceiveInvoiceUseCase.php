@@ -7,11 +7,11 @@ use App\Domain\Entities\Business;
 use App\Domain\Entities\Expense;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvoiceAlreadyExistsException;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\ExpenseRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
-use App\Domain\Repository\TaxIdentityRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
@@ -22,7 +22,6 @@ use App\Domain\ValueObject\Percentage;
 class ReceiveInvoiceUseCase
 {
     public function __construct(
-        private readonly TaxIdentityRepositoryInterface $taxIdentityRepository,
         private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
         private readonly ExpenseRepositoryInterface $expenseRepository,
@@ -32,7 +31,7 @@ class ReceiveInvoiceUseCase
     public function __invoke(ReceiveInvoiceCommand $command): void
     {
         $this->guardInvoiceDoesNotYetExist($command);
-        $receiver_tax_identity = $this->taxIdentityRepository->getByUserIdOrFail($command->user->id());
+        $receiver_tax_identity = $this->taxIdentityResolver->forAccount($command->user->accountId());
         $emitter_tax_identity = $this->taxIdentityResolver->forBusiness($this->emitterBusiness($command));
 
         $invoice = new Invoice(
@@ -94,11 +93,12 @@ class ReceiveInvoiceUseCase
             new Id(null),
             $command->user->accountId(),
             $command->provider_name,
-            $command->provider_tax_name,
-            $command->provider_tax_number,
-            new Address(
-                $command->provider_tax_address,
-                $command->provider_tax_zip_code,
+            new TaxIdentity(
+                new Id(null),
+                $command->provider_name,
+                $command->provider_tax_name,
+                $command->provider_tax_number,
+                new Address($command->provider_tax_address, $command->provider_tax_zip_code),
             ),
         );
     }

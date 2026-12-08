@@ -11,5 +11,5 @@ interface UserRepositoryInterface
     public function getByEmail(Email $email): ?User;
     public function getByEmailOrFail(Email $email): User;
     public function save(User $user): void;
-    public function linkTaxIdentityToUser(Id $userId, string $taxNumber): void;
+    public function linkTaxIdentityToUser(Id $userId, Id $taxIdentityId): void;
 }

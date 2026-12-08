@@ -11,10 +11,10 @@ class ExposableBusiness
         return [
             'id' => $business->id->getInt(),
             'name' => $business->name,
-            'tax_name' => $business->taxName,
-            'tax_number' => $business->taxNumber,
-            'tax_address' => $business->taxAddress->street,
-            'tax_zip_code' => $business->taxAddress->zip,
+            'tax_name' => $business->taxIdentity->taxName,
+            'tax_number' => $business->taxIdentity->taxNumber,
+            'tax_address' => $business->taxIdentity->taxAddress->street,
+            'tax_zip_code' => $business->taxIdentity->taxAddress->zip,
         ];
     }
 }

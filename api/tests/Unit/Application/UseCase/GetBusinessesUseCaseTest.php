@@ -5,6 +5,7 @@ namespace Test\Unit\Application\UseCase;
 use App\Application\UseCase\GetBusinesses\GetBusinessesCommand;
 use App\Application\UseCase\GetBusinesses\GetBusinessesUseCase;
 use App\Domain\Entities\Business;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -18,8 +19,13 @@ class GetBusinessesUseCaseTest extends TestCase
     public function test_returns_the_businesses_of_the_account(): void
     {
         $businessRepository = $this->prophesize(BusinessRepositoryInterface::class);
-        $businessRepository->findByAccount(new Id(3))->willReturn([
-            new Business(new Id(5), new Id(3), "Bar Moix", "Moix SL", "B07123456", new Address("C Major 1", "07001")),
+        $businessRepository->findCustomersAndSuppliers(new Id(3))->willReturn([
+            new Business(
+                new Id(5),
+                new Id(3),
+                "Bar Moix",
+                new TaxIdentity(new Id(9), "Bar Moix", "Moix SL", "B07123456", new Address("C Major 1", "07001")),
+            ),
         ]);
 
         $businesses = (new GetBusinessesUseCase($businessRepository->reveal()))(new GetBusinessesCommand(new Id(3)));
