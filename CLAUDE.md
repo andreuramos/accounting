@@ -54,6 +54,8 @@ Everything runs in Docker through the Makefile (it includes `api/.env`):
   Comment only non-obvious reasons (a workaround, a surprising constraint), never what the code does.
 - Commits: conventional commit messages (`feat:`, `fix:`, `refactor:`, `test:`, `build:`). Split
   work into logical commits; each bug fix in its own commit, apart from features.
+- Run `make test` after every change, and never propose a commit while any test fails: fix it
+  first, or say plainly what fails and why before asking.
 - Before committing, show the diff and the full changed code, propose the message and wait for the
   go-ahead.
 - Don't stage changes before that review: leave them unstaged until the commit itself.
