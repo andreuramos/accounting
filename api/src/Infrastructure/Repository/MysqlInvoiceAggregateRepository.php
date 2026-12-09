@@ -70,8 +70,8 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             FROM invoice 
             LEFT JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id 
             LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id
-            LEFT JOIN user ON emitter.id = user.tax_identity_id
-            WHERE invoice.number = :number AND user.account_id = :account_id;'
+            JOIN account ON account.business_id = emitter.business_id
+            WHERE invoice.number = :number AND account.id = :account_id;'
         );
 
         $number = $invoiceNumber->number;
@@ -136,15 +136,16 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver);
     }
 
-    public function findLastEmittedByTaxIdentity(TaxIdentity $taxIdentity): ?Invoice
+    public function findLastEmittedByAccount(Id $accountId): ?Invoice
     {
         $stmt = $this->pdo->prepare(
-            'SELECT * FROM invoice ' .
-            'WHERE emitter_id = :emitter_id ' .
-            'ORDER BY number DESC'
+            'SELECT invoice.* FROM invoice ' .
+            'JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
+            'JOIN account ON account.business_id = emitter.business_id ' .
+            'WHERE account.id = :account_id ' .
+            'ORDER BY invoice.number DESC LIMIT 1'
         );
-        $emitterId = $taxIdentity->id->getInt();
-        $stmt->bindParam(':emitter_id', $emitterId);
+        $stmt->bindValue(':account_id', $accountId->getInt());
 
         $stmt->execute();
         $result = $stmt->fetch();
@@ -310,8 +311,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     {
         $filters = [];
         if ($criteria->accountId() !== null) {
-            $filters[] = 'EXISTS (SELECT 1 FROM user WHERE user.account_id = :account_id ' .
-                'AND user.tax_identity_id IN (invoice.emitter_id, invoice.receiver_id)) ';
+            $filters[] = 'emitter.business_id IN (SELECT id FROM business WHERE account_id = :account_id) ';
         }
         if ($criteria->emitterTaxNumber() !== null) {
             $filters[] = 'emitter.tax_number = :emitter_tax_id ';

@@ -68,6 +68,15 @@ class GetInvoicesEndpointTest extends EndpointTest
         $this->assertSame([], $this->listInvoices(['emitted_by' => self::OTHER_TAX_NUMBER]));
     }
 
+    public function test_does_not_list_another_account_invoices_addressed_to_the_own_tax_number(): void
+    {
+        $this->loginWithBusiness($this->otherEmail(), self::OTHER_TAX_NUMBER);
+        $this->emitInvoice(self::OWN_TAX_NUMBER);
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+
+        $this->assertSame([], $this->listInvoices([]));
+    }
+
     public function test_filters_by_payment(): void
     {
         $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
@@ -128,13 +137,13 @@ class GetInvoicesEndpointTest extends EndpointTest
         $this->assertLessThan(300, $response->getStatusCode(), (string) $response->getBody());
     }
 
-    private function emitInvoice(): string
+    private function emitInvoice(string $customerTaxNumber = self::CUSTOMER_TAX_NUMBER): string
     {
         $response = $this->client->post('invoice', [
             'body' => json_encode([
                 'customer_name' => "List customer",
                 'customer_tax_name' => "List customer SL",
-                'customer_tax_number' => self::CUSTOMER_TAX_NUMBER,
+                'customer_tax_number' => $customerTaxNumber,
                 'customer_tax_address' => "C Major 1",
                 'customer_tax_zip_code' => "07001",
                 'date' => '2026-11-30',

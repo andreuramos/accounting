@@ -11,7 +11,6 @@ use App\Domain\Entities\User;
 use App\Domain\Exception\TaxIdentityAlreadySetException;
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\BusinessRepositoryInterface;
-use App\Domain\Repository\UserRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Email;
 use App\Domain\ValueObject\Id;
@@ -25,7 +24,6 @@ class SetUserTaxDataUseCaseTest extends TestCase
 
     private $businessRepository;
     private $accountRepository;
-    private $userRepository;
     private User $user;
 
     public function setUp(): void
@@ -33,7 +31,6 @@ class SetUserTaxDataUseCaseTest extends TestCase
         parent::setUp();
         $this->businessRepository = $this->prophesize(BusinessRepositoryInterface::class);
         $this->accountRepository = $this->prophesize(AccountRepositoryInterface::class);
-        $this->userRepository = $this->prophesize(UserRepositoryInterface::class);
         $this->user = new User(new Id(1), new Email("my@email.com"), "");
         $this->user->setAccountId(new Id(2));
     }
@@ -50,8 +47,6 @@ class SetUserTaxDataUseCaseTest extends TestCase
         $this->businessRepository->findOwn(new Id(2))->willReturn(null);
         $this->businessRepository->findByTaxNumber(new Id(2), "B076546846")->willReturn($this->stored());
         $this->accountRepository->getByIdOrFail(new Id(2))->willReturn(new Account(new Id(2), new Id(1)));
-        $this->userRepository->linkTaxIdentityToUser(Argument::cetera())->will(function () {
-        });
 
         $this->businessRepository->save(new Business(
             new Id(null),
@@ -70,26 +65,10 @@ class SetUserTaxDataUseCaseTest extends TestCase
         $this->getUseCase()($this->command());
     }
 
-    public function test_links_the_user_to_the_tax_identity_of_the_business()
-    {
-        $this->businessRepository->findOwn(new Id(2))->willReturn(null);
-        $this->businessRepository->save(Argument::any())->will(function () {
-        });
-        $this->businessRepository->findByTaxNumber(new Id(2), "B076546846")->willReturn($this->stored());
-        $this->accountRepository->getByIdOrFail(new Id(2))->willReturn(new Account(new Id(2), new Id(1)));
-        $this->accountRepository->save(Argument::any())->will(function () {
-        });
-
-        $this->userRepository->linkTaxIdentityToUser(new Id(1), new Id(3))->shouldBeCalledOnce();
-
-        $this->getUseCase()($this->command());
-    }
-
     public function test_fails_when_the_account_already_has_tax_data()
     {
         $this->businessRepository->findOwn(new Id(2))->willReturn($this->stored());
         $this->businessRepository->save(Argument::any())->shouldNotBeCalled();
-        $this->userRepository->linkTaxIdentityToUser(Argument::cetera())->shouldNotBeCalled();
 
         $this->expectException(TaxIdentityAlreadySetException::class);
 
@@ -122,7 +101,6 @@ class SetUserTaxDataUseCaseTest extends TestCase
         return new SetUserTaxDataUseCase(
             $this->businessRepository->reveal(),
             $this->accountRepository->reveal(),
-            $this->userRepository->reveal(),
         );
     }
 }

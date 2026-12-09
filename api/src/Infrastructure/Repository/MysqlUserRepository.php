@@ -82,14 +82,6 @@ class MysqlUserRepository implements UserRepositoryInterface
         return $user;
     }
 
-    public function linkTaxIdentityToUser(Id $userId, Id $taxIdentityId): void
-    {
-        $stmt = $this->PDO->prepare('UPDATE user SET tax_identity_id = :tax_identity_id WHERE id = :user_id');
-        $stmt->bindValue(':user_id', $userId->getInt());
-        $stmt->bindValue(':tax_identity_id', $taxIdentityId->getInt());
-        $stmt->execute();
-    }
-
     private function getAccountId(User $user): int|null
     {
         return $user->accountId()?->getInt();

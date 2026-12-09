@@ -73,7 +73,7 @@ class EmitInvoiceUseCase
         $invoiceAggregate = new InvoiceAggregate(
             new Invoice(
                 new Id(null),
-                ($this->invoiceNumberGenerator)($emitterTaxIdentity),
+                ($this->invoiceNumberGenerator)($command->user->accountId()),
                 $emitterTaxIdentity->id,
                 $receiverTaxIdentity->id,
                 $command->date,

@@ -7,7 +7,6 @@ use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\TaxIdentityAlreadySetException;
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\BusinessRepositoryInterface;
-use App\Domain\Repository\UserRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 
@@ -16,7 +15,6 @@ class SetUserTaxDataUseCase
     public function __construct(
         private readonly BusinessRepositoryInterface $businessRepository,
         private readonly AccountRepositoryInterface $accountRepository,
-        private readonly UserRepositoryInterface $userRepository,
     ) {
     }
 
@@ -45,8 +43,5 @@ class SetUserTaxDataUseCase
         $own = $this->businessRepository->findByTaxNumber($accountId, $command->taxNumber);
         $account = $this->accountRepository->getByIdOrFail($accountId);
         $this->accountRepository->save($account->withBusiness($own->id));
-
-        // invoices are still found through the tax identity of the user, until they point to businesses
-        $this->userRepository->linkTaxIdentityToUser($command->user->id(), $own->taxIdentity->id);
     }
 }

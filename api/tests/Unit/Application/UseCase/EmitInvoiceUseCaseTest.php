@@ -176,7 +176,7 @@ class EmitInvoiceUseCaseTest extends TestCase
             ->willReturn($receiverTaxIdentity);
         $this->taxIdentityResolver->forAccount(new Id(2))
             ->willReturn($userTaxIdentity);
-        $this->invoiceNumberGenerator->__invoke($userTaxIdentity)
+        $this->invoiceNumberGenerator->__invoke(new Id(2))
             ->willReturn($invoiceNumber);
 
         $this->invoiceAggregateRepository
@@ -330,7 +330,7 @@ class EmitInvoiceUseCaseTest extends TestCase
             ->willReturn($receiverTaxIdentity);
         $this->taxIdentityResolver->forAccount(new Id(2))
             ->willReturn($userTaxIdentity);
-        $this->invoiceNumberGenerator->__invoke($userTaxIdentity)
+        $this->invoiceNumberGenerator->__invoke(new Id(2))
             ->willReturn($invoiceNumber);
         $this->invoiceAggregateRepository->save(Argument::any())
             ->willReturn(new Id(7));

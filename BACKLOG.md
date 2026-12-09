@@ -21,7 +21,7 @@ Most important first within each section. Each item: what and why, then open que
      - [x] each tax identity belongs to a business (copied per account where they were shared),
        and the account's own business (`account.business_id`) holds its tax data; the user keeps
        `tax_identity_id` only to find invoices until the next step
-     - [ ] scoping, numbering and direction of invoices through the business of their tax
+     - [x] scoping, numbering and direction of invoices through the business of their tax
        identities (emitted when the emitter is the account's own business), instead of
        `user.tax_identity_id`; ends cross-account visibility of invoices. Numbering per own
        business across its tax identities, checked in the application: the unique index on

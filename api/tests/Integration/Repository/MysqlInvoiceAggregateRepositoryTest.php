@@ -20,6 +20,7 @@ class MysqlInvoiceAggregateRepositoryTest extends TestCase
 {
     private const EMITTER_ID = 900001;
     private const OTHER_EMITTER_ID = 900002;
+    private const OWN_TAX_NUMBER = 'REPO00OWNTEST';
 
     private \PDO $pdo;
     private MysqlInvoiceAggregateRepository $repository;
@@ -34,6 +35,7 @@ class MysqlInvoiceAggregateRepositoryTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->deleteOwnBusinessFixture();
         $this->pdo->exec(
             'DELETE invoice_line FROM invoice_line JOIN invoice ON invoice.id = invoice_line.invoice_id '
             . 'WHERE invoice.emitter_id IN (' . self::EMITTER_ID . ', ' . self::OTHER_EMITTER_ID . ')'
@@ -65,10 +67,59 @@ class MysqlInvoiceAggregateRepositoryTest extends TestCase
         $this->assertSame(1, $this->countInvoices(self::OTHER_EMITTER_ID));
     }
 
-    private function invoice(int $emitterId, string $number): InvoiceAggregate
+    public function test_the_last_emitted_invoice_of_an_account_counts_every_tax_identity_of_its_own_business(): void
+    {
+        [$accountId, $formerTaxIdentityId, $currentTaxIdentityId] = $this->ownBusinessWithTwoTaxIdentities();
+        $this->repository->save($this->invoice($formerTaxIdentityId, '2026-00002'));
+        $this->repository->save($this->invoice($currentTaxIdentityId, '2026-00001'));
+        $this->repository->save($this->invoice(self::EMITTER_ID, '2026-00009', $currentTaxIdentityId));
+
+        $last = $this->repository->findLastEmittedByAccount(new Id($accountId));
+
+        $this->assertEquals(new InvoiceNumber('2026-00002'), $last->invoiceNumber);
+    }
+
+    /** @return array{int, int, int} account id, then its own business's former and current tax identity ids */
+    private function ownBusinessWithTwoTaxIdentities(): array
+    {
+        $this->pdo->exec('INSERT INTO account (main_user_id) VALUES (NULL)');
+        $accountId = (int) $this->pdo->lastInsertId();
+        $this->pdo->exec("INSERT INTO business (account_id, name) VALUES ($accountId, 'Own')");
+        $businessId = (int) $this->pdo->lastInsertId();
+        $this->pdo->exec("UPDATE account SET business_id = $businessId WHERE id = $accountId");
+        $taxIdentityIds = [];
+        foreach (['Old street 1', 'New street 2'] as $street) {
+            $this->pdo->exec(
+                'INSERT INTO tax_identity (business_id, name, tax_name, tax_number, tax_address, tax_zip_code) ' .
+                "VALUES ($businessId, 'Own', 'Own SL', '" . self::OWN_TAX_NUMBER . "', '$street', '07001')"
+            );
+            $taxIdentityIds[] = (int) $this->pdo->lastInsertId();
+        }
+
+        return [$accountId, ...$taxIdentityIds];
+    }
+
+    private function deleteOwnBusinessFixture(): void
+    {
+        $ownTaxIdentities = 'SELECT id FROM tax_identity WHERE tax_number = "' . self::OWN_TAX_NUMBER . '"';
+        $this->pdo->exec(
+            'DELETE invoice_line FROM invoice_line JOIN invoice ON invoice.id = invoice_line.invoice_id ' .
+            "WHERE invoice.emitter_id IN ($ownTaxIdentities) OR invoice.receiver_id IN ($ownTaxIdentities)"
+        );
+        $this->pdo->exec(
+            "DELETE FROM invoice WHERE emitter_id IN ($ownTaxIdentities) OR receiver_id IN ($ownTaxIdentities)"
+        );
+        $this->pdo->exec(
+            'DELETE account FROM account JOIN business ON business.id = account.business_id ' .
+            "JOIN tax_identity ON tax_identity.business_id = business.id " .
+            'WHERE tax_identity.tax_number = "' . self::OWN_TAX_NUMBER . '"'
+        );
+    }
+
+    private function invoice(int $emitterId, string $number, int $receiverId = 900100): InvoiceAggregate
     {
         $emitter = new TaxIdentity(new Id($emitterId), 'Emitter', 'Emitter SL', 'B00000001', new Address('Street', '07001'));
-        $receiver = new TaxIdentity(new Id(900100), 'Receiver', 'Receiver SL', 'B00000002', new Address('Street', '07001'));
+        $receiver = new TaxIdentity(new Id($receiverId), 'Receiver', 'Receiver SL', 'B00000002', new Address('Street', '07001'));
 
         return new InvoiceAggregate(
             new Invoice(new Id(null), new InvoiceNumber($number), $emitter->id, $receiver->id, new \DateTime('2026-01-15')),

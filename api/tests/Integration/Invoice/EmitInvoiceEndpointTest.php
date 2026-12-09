@@ -132,7 +132,9 @@ class EmitInvoiceEndpointTest extends EndpointTest
         $this->invoiceNumber = json_decode((string) $response->getBody(), true)['invoice_number'];
         $stmt = $this->pdo->prepare(
             'SELECT income.amount FROM income JOIN invoice ON invoice.id = income.invoice_id
-            JOIN user ON user.tax_identity_id = invoice.emitter_id
+            JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id
+            JOIN account ON account.business_id = emitter.business_id
+            JOIN user ON user.account_id = account.id
             WHERE invoice.number = :number AND user.email = :email'
         );
         $stmt->execute([':number' => $this->invoiceNumber, ':email' => $this->email]);
@@ -198,14 +200,15 @@ class EmitInvoiceEndpointTest extends EndpointTest
 
     private function assertInvoiceExistsInDatabase(string $invoiceNumber): void
     {
-        $tax_identity_stmt = $this->pdo->prepare('SELECT tax_identity_id FROM user WHERE email = :email ORDER BY id DESC LIMIT 1;');
-        $tax_identity_stmt->bindParam(':email', $this->email);
-        $tax_identity_stmt->execute();
-        $user = $tax_identity_stmt->fetch();
-        
-        $invoice_stmt = $this->pdo->prepare('SELECT id FROM invoice WHERE number = :invoice_number AND emitter_id = :tax_identity_id;');
+        $invoice_stmt = $this->pdo->prepare(
+            'SELECT invoice.id FROM invoice
+            JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id
+            JOIN account ON account.business_id = emitter.business_id
+            JOIN user ON user.account_id = account.id
+            WHERE invoice.number = :invoice_number AND user.email = :email'
+        );
         $invoice_stmt->bindParam(':invoice_number', $invoiceNumber);
-        $invoice_stmt->bindParam(':tax_identity_id', $user['tax_identity_id']);
+        $invoice_stmt->bindParam(':email', $this->email);
         $invoice_stmt->execute();
         $invoice_id = $invoice_stmt->fetch();
         $this->assertNotFalse($invoice_id);
