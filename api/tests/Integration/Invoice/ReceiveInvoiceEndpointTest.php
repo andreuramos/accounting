@@ -87,6 +87,34 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         $this->deleteInvoice('20230000233');
     }
 
+    public function test_another_account_can_record_the_same_supplier_invoice(): void
+    {
+        $request = array_merge(self::BASE_REQUEST, ['invoice_number' => '20230000234']);
+        $receive = fn () => $this->client->post('invoice/receive', [
+            'body' => json_encode($request),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+        $this->registerUser($this->otherEmail(), "");
+        $this->login($this->otherEmail(), "");
+        $this->setBusinessData();
+        $receive();
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $response = $receive();
+
+        self::assertEquals(201, $response->getStatusCode(), (string) $response->getBody());
+        $this->deleteInvoice('20230000234');
+        $this->deleteUser($this->otherEmail());
+        $this->deleteUser($this->email);
+    }
+
+    private function otherEmail(): string
+    {
+        return 'other-' . $this->email;
+    }
+
     private function setBusinessData(): void
     {
         $this->client->post('user/tax_data', [

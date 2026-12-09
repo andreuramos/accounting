@@ -75,6 +75,7 @@ class ReceiveInvoiceUseCase
     {
         $invoiceNumber = new InvoiceNumber($command->invoice_number);
         $invoice = $this->invoiceAggregateRepository->findByEmitterTaxNumberAndInvoiceNumber(
+            $command->user->accountId(),
             $command->provider_tax_number,
             $invoiceNumber,
         );

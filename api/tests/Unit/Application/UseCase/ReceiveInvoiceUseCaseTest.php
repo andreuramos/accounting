@@ -58,7 +58,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
     public function test_fails_if_invoice_already_exists(): void
     {
         $this->invoiceAggregateRepository
-            ->findByEmitterTaxNumberAndInvoiceNumber("B076546546", new InvoiceNumber("20230000232"))
+            ->findByEmitterTaxNumberAndInvoiceNumber(new Id(2), "B076546546", new InvoiceNumber("20230000232"))
             ->shouldBeCalled()
             ->willReturn($this->createMock(InvoiceAggregate::class));
         $useCase = $this->buildUseCase();
@@ -135,7 +135,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
     public function test_creates_invoice_and_lines(): void
     {
         $this->invoiceAggregateRepository
-            ->findByEmitterTaxNumberAndInvoiceNumber("B076546546", new InvoiceNumber("20230000232"))
+            ->findByEmitterTaxNumberAndInvoiceNumber(new Id(2), "B076546546", new InvoiceNumber("20230000232"))
             ->willReturn(null);
         $receiver = $this->buildTaxIdentity("43186322G");
         $this->taxIdentityResolver

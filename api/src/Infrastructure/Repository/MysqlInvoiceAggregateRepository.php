@@ -94,6 +94,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     }
 
     public function findByEmitterTaxNumberAndInvoiceNumber(
+        Id $accountId,
         string $emitterTaxId,
         InvoiceNumber $invoiceNumber
     ): ?InvoiceAggregate {
@@ -112,11 +113,14 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
                 FROM invoice ' .
             'LEFT JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
             'LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ' .
-            'WHERE invoice.number = :number AND emitter.tax_number = :emitter_tax_id;'
+            'JOIN business AS emitter_business ON emitter_business.id = emitter.business_id ' .
+            'WHERE invoice.number = :number AND emitter.tax_number = :emitter_tax_id ' .
+            'AND emitter_business.account_id = :account_id;'
         );
         $number = $invoiceNumber->number;
         $stmt->bindParam(':number', $number);
         $stmt->bindParam(':emitter_tax_id', $emitterTaxId);
+        $stmt->bindValue(':account_id', $accountId->getInt());
 
         $stmt->execute();
 
