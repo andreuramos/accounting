@@ -1,12 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { invoice, json, mockApi, renderApp, taxData } from '../test/utils';
+import { business, invoice, json, mockApi, renderApp, taxData } from '../test/utils';
 
 function setUpApi() {
   return mockApi({
     'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
     'GET invoice': () => json([invoice()]),
+    'GET business': () => json([business()]),
     'POST invoice': () => json({ invoice_number: '2026-00088' }),
   });
 }
@@ -54,7 +55,7 @@ describe('NewInvoicePage', () => {
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByRole('textbox', { name: 'Previous customer' }));
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
     await user.click(await screen.findByRole('option', { name: /Jaume Pons/ }));
     await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Exempt course');
     await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '100');
@@ -75,7 +76,7 @@ describe('NewInvoicePage', () => {
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByRole('textbox', { name: 'Previous customer' }));
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
     await user.click(await screen.findByRole('option', { name: /Jaume Pons/ }));
     expect(screen.queryByRole('textbox', { name: 'Surch. %' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: /Equivalence surcharge/ }));
@@ -121,7 +122,7 @@ describe('NewInvoicePage', () => {
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByRole('textbox', { name: 'Previous customer' }));
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
     await user.click(await screen.findByRole('option', { name: /Jaume Pons/ }));
     await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Capsa');
     await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '10');
@@ -149,41 +150,38 @@ describe('NewInvoicePage', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
 
-  it('fills in a previous customer', async () => {
+  it('fills in a saved business', async () => {
     setUpApi();
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByRole('textbox', { name: 'Previous customer' }));
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
     await user.click(await screen.findByRole('option', { name: /Jaume Pons/ }));
 
     await waitFor(() => expect(screen.getByLabelText(/^Tax ID/)).toHaveValue('43186666T'));
     expect(screen.getByLabelText(/^Name/)).toHaveValue('Atomic Garden');
     expect(screen.getByLabelText(/^Address/)).toHaveValue('C Major 23');
-    expect(screen.getByText(/belongs to an existing customer/)).toBeInTheDocument();
+    expect(screen.getByText(/belongs to a saved customer or supplier/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Edit their details/ })).toHaveAttribute('href', '/businesses/5');
   });
 
   it.each([
     ['business name', 'atomic gar'],
     ['tax name', 'jaume'],
     ['tax ID', '4318'],
-  ])('finds a previous customer by %s', async (_field, query) => {
+  ])('finds a saved business by %s', async (_field, query) => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET invoice': () =>
+      'GET business': () =>
         json([
-          invoice(),
-          invoice({
-            counterparty_name: 'Cafè Riutort',
-            receiver_tax_name: 'Riutort SL',
-            receiver_tax_number: 'B07111111',
-          }),
+          business(),
+          business({ id: 6, name: 'Cafè Riutort', tax_name: 'Riutort SL', tax_number: 'B07111111' }),
         ]),
     });
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });
 
-    await user.type(await screen.findByRole('textbox', { name: 'Previous customer' }), query);
+    await user.type(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }), query);
 
     expect(await screen.findByRole('option', { name: /Jaume Pons/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Riutort/ })).not.toBeInTheDocument();
@@ -192,12 +190,12 @@ describe('NewInvoicePage', () => {
   it('ignores accents when searching by business name', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET invoice': () => json([invoice({ counterparty_name: 'Cafè Riutort' })]),
+      'GET business': () => json([business({ name: 'Cafè Riutort' })]),
     });
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });
 
-    await user.type(await screen.findByRole('textbox', { name: 'Previous customer' }), 'cafe');
+    await user.type(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }), 'cafe');
 
     expect(await screen.findByRole('option', { name: /Jaume Pons/ })).toBeInTheDocument();
   });
@@ -205,13 +203,13 @@ describe('NewInvoicePage', () => {
   it('shows the API error when emitting fails', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET invoice': () => json([invoice()]),
+      'GET business': () => json([business()]),
       'POST invoice': () => new Response('Missing mandatory parameter: date', { status: 400 }),
     });
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });
 
-    await user.click(await screen.findByRole('textbox', { name: 'Previous customer' }));
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
     await user.click(await screen.findByRole('option', { name: /Jaume Pons/ }));
     await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Capsa');
     await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '10');

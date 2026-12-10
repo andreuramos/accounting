@@ -29,7 +29,11 @@ Most important first within each section. Each item: what and why, then open que
      - [x] `TaxIdentity` without `name`: invoices are listed by `counterparty_name`, the current name
        of the customer or supplier business
      - [x] business detail and edit (`GET`/`PATCH /business/{id}`), the own business included
-     - [ ] frontend: customer list and page, edit form, invoice form picking from `GET /business`
+     - [x] frontend: customer and supplier list and page, edit form, invoice form picking from
+       `GET /business`
+     - [ ] own tax data edited from the settings page: needs the id of the own business, and the
+       invoice list to stop filtering by the current own tax number (`emitted_by`), which would
+       hide the invoices issued with the previous one
   2. **Account settings: default language.** A setting on the account (not the user), with its
      section in the settings page. New customers get it unless the invoice form says otherwise.
   3. **Translated invoice PDF.** Template strings in translation files, one per language, picked
@@ -44,8 +48,8 @@ Most important first within each section. Each item: what and why, then open que
   - Should invoices already emitted keep their language if the customer's language changes later?
     (Proposal: yes, store the language on each invoice when emitting it.)
   - Related: for an existing business, the backend keeps the stored name and address and ignores
-    what is typed in the invoice form (`TaxIdentityResolver`; the form warns about it). The
-    business page will be the place to update them.
+    what is typed in the invoice form (`TaxIdentityResolver`; the form warns about it and links to
+    the business page, the place to update them).
 
 - **Expense tracking, with or without a received invoice.** Size: large, best split in four.
   Record what the business spends: a list with filters, a creation form, a detail page for each

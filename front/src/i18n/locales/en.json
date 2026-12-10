@@ -4,6 +4,7 @@
   },
   "nav": {
     "invoices": "Invoices",
+    "businesses": "Customers and suppliers",
     "settings": "Business details",
     "logout": "Log out"
   },
@@ -65,9 +66,10 @@
     "title": "New invoice",
     "back": "Back to invoices",
     "customer": "Customer",
-    "previousCustomer": "Previous customer",
-    "previousCustomerPlaceholder": "Pick a customer to fill in their details",
-    "existingCustomer": "This tax ID belongs to an existing customer: their saved details will be used on the invoice.",
+    "savedBusiness": "Saved customer or supplier",
+    "savedBusinessPlaceholder": "Pick one to fill in their details",
+    "existingBusiness": "This tax ID belongs to a saved customer or supplier: their saved details will be used on the invoice.",
+    "editBusiness": "Edit their details (opens in a new tab)",
     "customerName": "Name",
     "customerTaxName": "Legal name",
     "customerTaxNumber": "Tax ID",
@@ -97,6 +99,33 @@
     "submit": "Emit invoice",
     "emitted": "Invoice {{number}} emitted. Its PDF will be ready in a few seconds.",
     "failed": "Could not emit the invoice: {{message}}"
+  },
+  "businesses": {
+    "title": "Customers and suppliers",
+    "subtitle": "The businesses you invoice, and the ones that invoice you",
+    "filter": "Filter by name or tax ID",
+    "clearFilter": "Clear filter",
+    "name": "Name",
+    "taxName": "Legal name",
+    "taxNumber": "Tax ID",
+    "address": "Address",
+    "empty": "No customers or suppliers yet",
+    "emptyHint": "They are saved here with the first invoice you emit to them or receive from them.",
+    "noMatches": "No customers or suppliers match \"{{query}}\""
+  },
+  "business": {
+    "back": "Back to customers and suppliers",
+    "name": "Name",
+    "nameHint": "For you to find them: it is not printed on invoices.",
+    "taxName": "Legal name",
+    "taxNumber": "Tax ID",
+    "address": "Address",
+    "zipCode": "ZIP code",
+    "issuedInvoicesHint": "Changes apply to new invoices. The ones already issued keep the legal name, tax ID and address they were issued with.",
+    "saved": "Details saved",
+    "failed": "Could not save: {{message}}",
+    "taxNumberTaken": "Another of your businesses already has this tax ID.",
+    "notFound": "This customer or supplier does not exist, or it is not one of yours."
   },
   "settings": {
     "title": "Business details",

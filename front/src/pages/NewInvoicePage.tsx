@@ -26,8 +26,8 @@ import { IconArrowLeft, IconInfoCircle, IconPlus, IconTrash } from '@tabler/icon
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { emitInvoice, type EmitInvoiceInput, type Invoice } from '../api/invoices';
-import { queryKeys, useEmittedInvoices, useUser } from '../api/queries';
+import { emitInvoice, type EmitInvoiceInput } from '../api/invoices';
+import { queryKeys, useBusinesses, useUser } from '../api/queries';
 import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
 import { PageHeader } from '../components/PageHeader';
 import { allowedSurchargeRates, surchargeRateForNewVat, usualSurchargeRate } from '../lib/equivalenceSurcharge';
@@ -72,25 +72,14 @@ const toNumber = (value: number | string) => (value === '' ? NaN : Number(value)
 const lineSurchargePercent = (values: FormValues, line: LineValues) =>
   values.equivalenceSurcharge ? Number(line.surchargePercent) : 0;
 
-/** Customer option: searchable by business name, tax name and tax ID. */
-type CustomerOption = ComboboxItem & { name: string; taxName: string };
+/** Business option: searchable by business name, tax name and tax ID. */
+type BusinessOption = ComboboxItem & { name: string; taxName: string; taxNumber: string };
 
-const filterCustomers: OptionsFilter = ({ options, search }) => {
-  return (options as CustomerOption[]).filter((option) =>
-    matchesQuery(search, [option.name, option.taxName, option.value]),
+const filterBusinesses: OptionsFilter = ({ options, search }) => {
+  return (options as BusinessOption[]).filter((option) =>
+    matchesQuery(search, [option.name, option.taxName, option.taxNumber]),
   );
 };
-
-/** Customers of previous invoices, latest details first, one per tax ID. */
-function previousCustomers(invoices: Invoice[]) {
-  const byTaxNumber = new Map<string, Invoice>();
-  [...invoices]
-    .sort((a, b) => b.invoice_date.localeCompare(a.invoice_date))
-    .forEach((invoice) => {
-      if (!byTaxNumber.has(invoice.receiver_tax_number)) byTaxNumber.set(invoice.receiver_tax_number, invoice);
-    });
-  return [...byTaxNumber.values()].sort((a, b) => a.receiver_tax_name.localeCompare(b.receiver_tax_name));
-}
 
 export function toEmitInvoiceInput(values: FormValues): EmitInvoiceInput {
   return {
@@ -115,9 +104,11 @@ export function NewInvoicePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useUser();
-  const taxNumber = user.data?.tax_data?.tax_number;
-  const allInvoices = useEmittedInvoices(taxNumber);
-  const customers = useMemo(() => previousCustomers(allInvoices.data ?? []), [allInvoices.data]);
+  const savedBusinesses = useBusinesses();
+  const businesses = useMemo(
+    () => [...(savedBusinesses.data ?? [])].sort((a, b) => a.tax_name.localeCompare(b.tax_name)),
+    [savedBusinesses.data],
+  );
 
   const required = (value: string) => (value.trim() ? null : t('common.required'));
   const form = useForm<FormValues>({
@@ -164,7 +155,11 @@ export function NewInvoicePage() {
   const mutation = useMutation({
     mutationFn: emitInvoice,
     onSuccess: async ({ invoice_number }) => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.allInvoices });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.allInvoices }),
+        // a new customer is saved with its first invoice
+        queryClient.invalidateQueries({ queryKey: queryKeys.businesses }),
+      ]);
       notifications.show({ color: 'green', message: t('newInvoice.emitted', { number: invoice_number }) });
       navigate('/invoices');
     },
@@ -188,7 +183,7 @@ export function NewInvoicePage() {
   }));
   const totals = computeTotals(draftLines);
   const typedTaxNumber = form.values.customerTaxNumber.trim().toUpperCase();
-  const isExistingCustomer = customers.some((c) => c.receiver_tax_number.toUpperCase() === typedTaxNumber);
+  const existingBusiness = businesses.find((b) => b.tax_number.toUpperCase() === typedTaxNumber);
 
   const withSurcharge = form.values.equivalenceSurcharge;
   const toggleSurcharge = (checked: boolean) =>
@@ -207,15 +202,15 @@ export function NewInvoicePage() {
     form.setFieldValue(`lines.${index}`, { ...line, vatPercent, surchargePercent });
   };
 
-  const fillCustomer = (taxNumberValue: string | null) => {
-    const customer = customers.find((c) => c.receiver_tax_number === taxNumberValue);
-    if (!customer) return;
+  const fillCustomer = (businessId: string | null) => {
+    const business = businesses.find((b) => String(b.id) === businessId);
+    if (!business) return;
     form.setValues({
-      customerName: customer.counterparty_name,
-      customerTaxName: customer.receiver_tax_name,
-      customerTaxNumber: customer.receiver_tax_number,
-      customerAddress: customer.receiver_tax_address_street,
-      customerZipCode: customer.receiver_tax_address_zip_code,
+      customerName: business.name,
+      customerTaxName: business.tax_name,
+      customerTaxNumber: business.tax_number,
+      customerAddress: business.tax_address,
+      customerZipCode: business.tax_zip_code,
     });
   };
 
@@ -237,21 +232,22 @@ export function NewInvoicePage() {
         <Paper withBorder radius="md" p="lg">
           <Group justify="space-between" align="flex-end" mb="md">
             <Title order={4}>{t('newInvoice.customer')}</Title>
-            {customers.length > 0 && (
+            {businesses.length > 0 && (
               <Select
-                label={t('newInvoice.previousCustomer')}
-                placeholder={t('newInvoice.previousCustomerPlaceholder')}
-                data={customers.map(
-                  (c): CustomerOption => ({
-                    value: c.receiver_tax_number,
-                    label: `${c.receiver_tax_name} · ${c.receiver_tax_number}`,
-                    name: c.counterparty_name,
-                    taxName: c.receiver_tax_name,
+                label={t('newInvoice.savedBusiness')}
+                placeholder={t('newInvoice.savedBusinessPlaceholder')}
+                data={businesses.map(
+                  (b): BusinessOption => ({
+                    value: String(b.id),
+                    label: `${b.tax_name} · ${b.tax_number}`,
+                    name: b.name,
+                    taxName: b.tax_name,
+                    taxNumber: b.tax_number,
                   }),
                 )}
-                filter={filterCustomers}
+                filter={filterBusinesses}
                 renderOption={({ option }) => {
-                  const { name, label } = option as CustomerOption;
+                  const { name, label } = option as BusinessOption;
                   return (
                     <div>
                       <Text size="sm">{label}</Text>
@@ -283,9 +279,12 @@ export function NewInvoicePage() {
             <TextInput label={t('newInvoice.customerAddress')} withAsterisk {...form.getInputProps('customerAddress')} />
             <TextInput label={t('newInvoice.customerZipCode')} withAsterisk {...form.getInputProps('customerZipCode')} />
           </SimpleGrid>
-          {isExistingCustomer && (
+          {existingBusiness && (
             <Alert mt="md" variant="light" icon={<IconInfoCircle size={18} />}>
-              {t('newInvoice.existingCustomer')}
+              {t('newInvoice.existingBusiness')}{' '}
+              <Anchor component={Link} to={`/businesses/${existingBusiness.id}`} target="_blank" inherit>
+                {t('newInvoice.editBusiness')}
+              </Anchor>
             </Alert>
           )}
         </Paper>

@@ -1,6 +1,6 @@
 import { AppShell, Burger, Group, Menu, NavLink, Text, ThemeIcon, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconBuildingStore, IconChevronDown, IconFileInvoice, IconLogout } from '@tabler/icons-react';
+import { IconBuildingStore, IconChevronDown, IconFileInvoice, IconLogout, IconUsers } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink as RouterLink, Outlet } from 'react-router-dom';
 import { useUser } from '../api/queries';
@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 
 const navigation = [
   { to: '/invoices', label: 'nav.invoices', icon: IconFileInvoice },
+  { to: '/businesses', label: 'nav.businesses', icon: IconUsers },
   { to: '/settings', label: 'nav.settings', icon: IconBuildingStore },
 ] as const;
 

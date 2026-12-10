@@ -2,6 +2,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
+import type { Business } from '../api/businesses';
 import type { Invoice } from '../api/invoices';
 import { setSession } from '../api/session';
 import { AppRoutes, createQueryClient, Providers } from '../App';
@@ -66,6 +67,16 @@ export function renderWithProviders(ui: ReactElement) {
     </Providers>,
   );
 }
+
+export const business = (overrides: Partial<Business> = {}): Business => ({
+  id: 5,
+  name: 'Atomic Garden',
+  tax_name: 'Jaume Pons',
+  tax_number: '43186666T',
+  tax_address: 'C Major 23',
+  tax_zip_code: '07001',
+  ...overrides,
+});
 
 export const invoice = (overrides: Partial<Invoice> = {}): Invoice => ({
   invoice_number: '2026-00087',
