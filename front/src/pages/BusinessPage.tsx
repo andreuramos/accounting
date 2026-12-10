@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router-dom';
 import { updateBusiness, type Business, type BusinessInput } from '../api/businesses';
 import { ApiError } from '../api/client';
 import { queryKeys, useBusiness } from '../api/queries';
+import { CustomerLanguageSelect } from '../components/CustomerLanguageSelect';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
 
@@ -50,6 +51,7 @@ function BusinessForm({ business }: { business: Business }) {
       tax_number: business.tax_number,
       tax_address: business.tax_address,
       tax_zip_code: business.tax_zip_code,
+      language: business.language,
     },
     validate: {
       name: required,
@@ -96,6 +98,10 @@ function BusinessForm({ business }: { business: Business }) {
               <TextInput label={t('business.taxNumber')} withAsterisk {...form.getInputProps('tax_number')} />
               <TextInput label={t('business.address')} withAsterisk {...form.getInputProps('tax_address')} />
               <TextInput label={t('business.zipCode')} withAsterisk {...form.getInputProps('tax_zip_code')} />
+              <CustomerLanguageSelect
+                value={form.values.language}
+                onChange={(language) => form.setFieldValue('language', language)}
+              />
             </SimpleGrid>
           </Stack>
         </Paper>

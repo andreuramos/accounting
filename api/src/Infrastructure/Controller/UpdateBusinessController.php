@@ -42,6 +42,8 @@ class UpdateBusinessController extends AuthorizedController
                 RequestValidator::optionalText('tax_number', $content),
                 RequestValidator::optionalText('tax_address', $content),
                 RequestValidator::optionalText('tax_zip_code', $content),
+                RequestValidator::nullableLanguage('language', $content),
+                removeLanguage: array_key_exists('language', $content) && null === $content['language'],
             ));
         } catch (InvalidArgumentException $exception) {
             return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);

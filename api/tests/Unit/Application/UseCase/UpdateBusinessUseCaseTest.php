@@ -11,6 +11,7 @@ use App\Domain\Exception\BusinessNotFoundException;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\Language;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -41,6 +42,7 @@ class UpdateBusinessUseCaseTest extends TestCase
             'tax_number' => "B07123456",
             'tax_address' => "C Major 1",
             'tax_zip_code' => "07001",
+            'language' => 'ca',
         ], $updated);
     }
 
@@ -87,6 +89,20 @@ class UpdateBusinessUseCaseTest extends TestCase
         $this->assertSame("b07123456", $this->update(taxNumber: "b07123456")['tax_number']);
     }
 
+    public function test_changes_only_the_language(): void
+    {
+        $this->businessRepository->save($this->business(language: Language::English))->shouldBeCalledOnce();
+
+        $this->assertSame('en', $this->update(language: Language::English)['language']);
+    }
+
+    public function test_removes_the_language(): void
+    {
+        $this->businessRepository->save($this->business(language: null))->shouldBeCalledOnce();
+
+        $this->assertNull($this->update(removeLanguage: true)['language']);
+    }
+
     public function test_fails_when_another_business_has_the_tax_number(): void
     {
         $this->businessRepository->findByTaxNumber(new Id(3), "B07999999")->willReturn(new Business(
@@ -112,21 +128,25 @@ class UpdateBusinessUseCaseTest extends TestCase
         $this->update(name: "Can Moix");
     }
 
-    private function update(?string ...$fields): array
+    private function update(mixed ...$fields): array
     {
         return (new UpdateBusinessUseCase($this->businessRepository->reveal()))(
             new UpdateBusinessCommand(new Id(3), new Id(5), ...$fields)
         );
     }
 
-    private function business(string $name = "Bar Moix", ?TaxIdentity $taxIdentity = null): Business
-    {
+    private function business(
+        string $name = "Bar Moix",
+        ?TaxIdentity $taxIdentity = null,
+        ?Language $language = Language::Catalan,
+    ): Business {
         return new Business(
             new Id(5),
             new Id(3),
             $name,
             $taxIdentity
                 ?? new TaxIdentity(new Id(9), "Moix SL", "B07123456", new Address("C Major 1", "07001")),
+            $language,
         );
     }
 }

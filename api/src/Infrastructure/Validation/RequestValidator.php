@@ -36,6 +36,11 @@ final class RequestValidator
         return $language;
     }
 
+    public static function nullableLanguage(string $field, array $content): ?Language
+    {
+        return isset($content[$field]) ? self::optionalLanguage($field, $content) : null;
+    }
+
     public static function optionalText(string $field, array $content): ?string
     {
         if (!array_key_exists($field, $content)) {

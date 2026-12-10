@@ -7,12 +7,13 @@ use App\Domain\Entities\TaxIdentity;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\Language;
 use PDO;
 
 class MysqlBusinessRepository implements BusinessRepositoryInterface
 {
     private const SELECT_WITH_CURRENT_TAX_IDENTITY =
-        'SELECT business.id, business.account_id, business.name, ' .
+        'SELECT business.id, business.account_id, business.name, business.language, ' .
         'tax_identity.id AS tax_identity_id, ' .
         'tax_identity.tax_name, tax_identity.tax_number, tax_identity.tax_address, tax_identity.tax_zip_code ' .
         'FROM business ' .
@@ -92,9 +93,12 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
 
     private function insert(Business $business): Id
     {
-        $stmt = $this->pdo->prepare('INSERT INTO business (account_id, name) VALUES (:account_id, :name)');
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO business (account_id, name, language) VALUES (:account_id, :name, :language)'
+        );
         $stmt->bindValue(':account_id', $business->accountId->getInt());
         $stmt->bindValue(':name', $business->name);
+        $stmt->bindValue(':language', $business->language?->value);
         $stmt->execute();
 
         return new Id($this->pdo->lastInsertId());
@@ -102,8 +106,9 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
 
     private function update(Business $business): Id
     {
-        $stmt = $this->pdo->prepare('UPDATE business SET name = :name WHERE id = :id');
+        $stmt = $this->pdo->prepare('UPDATE business SET name = :name, language = :language WHERE id = :id');
         $stmt->bindValue(':name', $business->name);
+        $stmt->bindValue(':language', $business->language?->value);
         $stmt->bindValue(':id', $business->id->getInt());
         $stmt->execute();
 
@@ -136,6 +141,7 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
                 $row['tax_number'],
                 new Address($row['tax_address'], $row['tax_zip_code']),
             ),
+            null === $row['language'] ? null : Language::from($row['language']),
         );
     }
 }

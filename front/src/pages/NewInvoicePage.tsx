@@ -26,8 +26,10 @@ import { IconArrowLeft, IconInfoCircle, IconPlus, IconTrash } from '@tabler/icon
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
+import type { Language } from '../api/account';
 import { emitInvoice, type EmitInvoiceInput } from '../api/invoices';
 import { queryKeys, useBusinesses, useUser } from '../api/queries';
+import { CustomerLanguageSelect } from '../components/CustomerLanguageSelect';
 import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
 import { PageHeader } from '../components/PageHeader';
 import { allowedSurchargeRates, surchargeRateForNewVat, usualSurchargeRate } from '../lib/equivalenceSurcharge';
@@ -52,6 +54,7 @@ interface FormValues {
   customerTaxNumber: string;
   customerAddress: string;
   customerZipCode: string;
+  customerLanguage: Language | null;
   date: Date | null;
   equivalenceSurcharge: boolean;
   lines: LineValues[];
@@ -88,6 +91,7 @@ export function toEmitInvoiceInput(values: FormValues): EmitInvoiceInput {
     customer_tax_number: values.customerTaxNumber.trim(),
     customer_tax_address: values.customerAddress.trim(),
     customer_tax_zip_code: values.customerZipCode.trim(),
+    customer_language: values.customerLanguage,
     date: toIsoDate(values.date as Date),
     lines: values.lines.map((line) => ({
       concept: line.concept.trim(),
@@ -118,6 +122,7 @@ export function NewInvoicePage() {
       customerTaxNumber: '',
       customerAddress: '',
       customerZipCode: '',
+      customerLanguage: null,
       date: new Date(),
       equivalenceSurcharge: false,
       lines: [emptyLine(false)],
@@ -278,6 +283,12 @@ export function NewInvoicePage() {
             />
             <TextInput label={t('newInvoice.customerAddress')} withAsterisk {...form.getInputProps('customerAddress')} />
             <TextInput label={t('newInvoice.customerZipCode')} withAsterisk {...form.getInputProps('customerZipCode')} />
+            {!existingBusiness && (
+              <CustomerLanguageSelect
+                value={form.values.customerLanguage}
+                onChange={(language) => form.setFieldValue('customerLanguage', language)}
+              />
+            )}
           </SimpleGrid>
           {existingBusiness && (
             <Alert mt="md" variant="light" icon={<IconInfoCircle size={18} />}>

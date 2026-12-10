@@ -30,6 +30,7 @@ class UpdateBusinessUseCase
         $current = $business->taxIdentity;
         $updated = $business
             ->withName($command->name ?? $business->name)
+            ->withLanguage($command->removeLanguage ? null : $command->language ?? $business->language)
             ->withTaxData(
                 $command->taxName ?? $current->taxName,
                 $command->taxNumber ?? $current->taxNumber,

@@ -42,6 +42,7 @@ class GetBusinessesEndpointTest extends EndpointTest
                 'tax_number' => self::CUSTOMER_TAX_NUMBER,
                 'tax_address' => "C Major 1",
                 'tax_zip_code' => "07001",
+                'language' => null,
             ],
             [
                 'name' => "Brewery",
@@ -49,6 +50,7 @@ class GetBusinessesEndpointTest extends EndpointTest
                 'tax_number' => self::SUPPLIER_TAX_NUMBER,
                 'tax_address' => "Camp Llarg 20",
                 'tax_zip_code' => "07130",
+                'language' => null,
             ],
         ], array_map(fn (array $business) => array_diff_key($business, ['id' => null]), $businesses));
     }

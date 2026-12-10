@@ -3,6 +3,7 @@
 namespace App\Application\UseCase\UpdateBusiness;
 
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\Language;
 
 class UpdateBusinessCommand
 {
@@ -15,6 +16,8 @@ class UpdateBusinessCommand
         public readonly ?string $taxNumber = null,
         public readonly ?string $taxAddress = null,
         public readonly ?string $taxZipCode = null,
+        public readonly ?Language $language = null,
+        public readonly bool $removeLanguage = false,
     ) {
     }
 }

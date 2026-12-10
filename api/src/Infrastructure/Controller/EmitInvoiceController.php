@@ -9,6 +9,7 @@ use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
+use App\Infrastructure\Validation\RequestValidator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -38,19 +39,19 @@ class EmitInvoiceController extends AuthorizedController
         $this->guardMandatoryParameters($requestContent);
         $this->guardInvoiceLines($requestContent['lines']);
 
-        $command = new EmitInvoiceCommand(
-            $this->authUser,
-            $requestContent['customer_name'],
-            $requestContent['customer_tax_name'],
-            $requestContent['customer_tax_number'],
-            $requestContent['customer_tax_address'],
-            $requestContent['customer_tax_zip_code'],
-            date_create($requestContent['date']),
-            $requestContent['lines'],
-        );
         try {
             $this->guardEquivalenceSurcharges($requestContent['lines']);
-            $invoiceNumber = ($this->emitInvoiceUseCase)($command);
+            $invoiceNumber = ($this->emitInvoiceUseCase)(new EmitInvoiceCommand(
+                $this->authUser,
+                $requestContent['customer_name'],
+                $requestContent['customer_tax_name'],
+                $requestContent['customer_tax_number'],
+                $requestContent['customer_tax_address'],
+                $requestContent['customer_tax_zip_code'],
+                date_create($requestContent['date']),
+                $requestContent['lines'],
+                RequestValidator::nullableLanguage('customer_language', $requestContent),
+            ));
         } catch (InvalidArgumentException $exception) {
             return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
         }

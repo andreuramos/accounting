@@ -1,3 +1,4 @@
+import type { Language } from './account';
 import { requestJson } from './client';
 
 /** A customer or supplier, with its current tax data. */
@@ -8,6 +9,8 @@ export interface Business {
   tax_number: string;
   tax_address: string;
   tax_zip_code: string;
+  /** null: the account's default language */
+  language: Language | null;
 }
 
 export type BusinessInput = Omit<Business, 'id'>;

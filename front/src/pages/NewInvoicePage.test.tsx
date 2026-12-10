@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { business, invoice, json, mockApi, renderApp, taxData } from '../test/utils';
+import { account, business, invoice, json, mockApi, renderApp, taxData } from '../test/utils';
 
 function setUpApi() {
   return mockApi({
     'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+    'GET account': () => json(account()),
     'GET invoice': () => json([invoice()]),
     'GET business': () => json([business()]),
     'POST invoice': () => json({ invoice_number: '2026-00088' }),
@@ -23,6 +24,8 @@ describe('NewInvoicePage', () => {
     await user.type(screen.getByLabelText(/^Tax ID/), 'B07000001');
     await user.type(screen.getByLabelText(/^Address/), 'Plaça Major 2');
     await user.type(screen.getByLabelText(/^ZIP code/), '07002');
+    await user.click(screen.getByRole('textbox', { name: 'Invoice language' }));
+    await user.click(await screen.findByRole('option', { name: 'Catalan' }));
     await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Capsa 12 Amber Ale');
     const quantity = screen.getByRole('textbox', { name: 'Qty' });
     await user.clear(quantity);
@@ -44,6 +47,7 @@ describe('NewInvoicePage', () => {
       customer_tax_number: 'B07000001',
       customer_tax_address: 'Plaça Major 2',
       customer_tax_zip_code: '07002',
+      customer_language: 'ca',
       lines: [{ concept: 'Capsa 12 Amber Ale', quantity: 3, amount: 2250, vat_percent: 21 }],
     });
     expect((post.body as { date: string }).date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -163,6 +167,7 @@ describe('NewInvoicePage', () => {
     expect(screen.getByLabelText(/^Address/)).toHaveValue('C Major 23');
     expect(screen.getByText(/belongs to a saved customer or supplier/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Edit their details/ })).toHaveAttribute('href', '/businesses/5');
+    expect(screen.queryByRole('textbox', { name: 'Invoice language' })).not.toBeInTheDocument();
   });
 
   it.each([

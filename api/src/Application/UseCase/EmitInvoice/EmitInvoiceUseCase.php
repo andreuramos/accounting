@@ -128,6 +128,7 @@ class EmitInvoiceUseCase
                 $command->customerTaxNumber,
                 new Address($command->customerTaxAddress, $command->customerTaxZipCode),
             ),
+            $command->customerLanguage,
         );
     }
 

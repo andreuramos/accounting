@@ -41,6 +41,7 @@ class BusinessEndpointTest extends EndpointTest
             'tax_number' => self::CUSTOMER_TAX_NUMBER,
             'tax_address' => "C Major 1",
             'tax_zip_code' => "07001",
+            'language' => null,
         ], $this->getBusiness($id));
     }
 
@@ -94,11 +95,50 @@ class BusinessEndpointTest extends EndpointTest
             'tax_number' => self::CUSTOMER_TAX_NUMBER,
             'tax_address' => "C Nou 2",
             'tax_zip_code' => "07001",
+            'language' => null,
         ], $updated);
         $this->assertSame([$updated], $this->listBusinesses());
         $this->assertSame($issuedBefore, $this->getInvoice($issued));
         $this->assertSame("Moix i Fills SL", $this->getInvoice($new)['receiver_tax_name']);
         $this->assertSame(2, $this->countTaxIdentities($id));
+    }
+
+    public function test_the_language_is_set_kept_and_removed(): void
+    {
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+        $this->emitInvoice();
+        $id = $this->customerId();
+
+        $this->patchBusiness($id, ['language' => 'ca']);
+        $this->assertSame('ca', $this->getBusiness($id)['language']);
+
+        $this->patchBusiness($id, ['name' => "Can Moix", 'tax_address' => "C Nou 2"]);
+        $this->assertSame('ca', $this->getBusiness($id)['language']);
+
+        $this->patchBusiness($id, ['language' => null]);
+        $this->assertNull($this->getBusiness($id)['language']);
+        $this->assertSame(2, $this->countTaxIdentities($id));
+    }
+
+    public function test_a_new_customer_gets_the_language_sent_with_its_first_invoice(): void
+    {
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+
+        $this->emitInvoice(['customer_language' => 'en']);
+        $this->assertSame('en', $this->getBusiness($this->customerId())['language']);
+
+        $this->emitInvoice(['customer_language' => 'ca']);
+        $this->assertSame('en', $this->getBusiness($this->customerId())['language']);
+    }
+
+    public function test_an_unknown_customer_language_emits_no_invoice(): void
+    {
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+
+        $response = $this->postInvoice(['customer_language' => 'fr']);
+
+        $this->assertEquals(400, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame([], $this->listBusinesses());
     }
 
     public function test_changes_the_tax_number(): void
@@ -148,7 +188,7 @@ class BusinessEndpointTest extends EndpointTest
         $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
         $id = $this->ownBusinessId();
 
-        foreach ([null, ['name' => ""], ['tax_number' => null]] as $body) {
+        foreach ([null, ['name' => ""], ['tax_number' => null], ['language' => 'fr'], ['language' => ""]] as $body) {
             $this->assertEquals(400, $this->request('PATCH', $id, $body)->getStatusCode(), json_encode($body));
         }
     }
@@ -190,9 +230,17 @@ class BusinessEndpointTest extends EndpointTest
         $this->assertLessThan(300, $response->getStatusCode(), (string) $response->getBody());
     }
 
-    private function emitInvoice(): string
+    private function emitInvoice(array $fields = []): string
     {
-        $response = $this->client->post('invoice', [
+        $response = $this->postInvoice($fields);
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+
+        return json_decode((string) $response->getBody(), true)['invoice_number'];
+    }
+
+    private function postInvoice(array $fields): ResponseInterface
+    {
+        return $this->client->post('invoice', [
             'body' => json_encode([
                 'customer_name' => "Bar Moix",
                 'customer_tax_name' => "Moix SL",
@@ -201,12 +249,10 @@ class BusinessEndpointTest extends EndpointTest
                 'customer_tax_zip_code' => "07001",
                 'date' => '2026-11-30',
                 'lines' => [['amount' => 1250, 'concept' => 'Capsa', 'quantity' => 2, 'vat_percent' => 21]],
+                ...$fields,
             ], JSON_THROW_ON_ERROR),
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
         ]);
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-
-        return json_decode((string) $response->getBody(), true)['invoice_number'];
     }
 
     private function receiveInvoice(string $number): void

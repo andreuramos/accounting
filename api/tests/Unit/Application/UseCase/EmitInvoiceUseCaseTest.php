@@ -22,6 +22,7 @@ use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Email;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceNumber;
+use App\Domain\ValueObject\Language;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -134,12 +135,13 @@ class EmitInvoiceUseCaseTest extends TestCase
                 "B071892093",
                 new Address("Fake st 123", "07001"),
             ),
+            Language::Catalan,
         ))->shouldBeCalledOnce()->willReturn($receiver);
         $this->invoiceAggregateRepository->save(Argument::that(
             fn (InvoiceAggregate $invoice) => $invoice->invoice()->receiverTaxIdentityId == new Id(7)
         ))->shouldBeCalled()->willReturn(new Id(9));
 
-        $this->buildUseCase()($this->emitCommand());
+        $this->buildUseCase()($this->emitCommand(Language::Catalan));
     }
 
     public function test_creates_invoice_with_tax_identity_id()
@@ -388,7 +390,7 @@ class EmitInvoiceUseCaseTest extends TestCase
         $this->incomeRepository->save(Argument::any())->willReturn(new Id(1));
     }
 
-    private function emitCommand(): EmitInvoiceCommand
+    private function emitCommand(?Language $customerLanguage = null): EmitInvoiceCommand
     {
         return new EmitInvoiceCommand(
             $this->user,
@@ -399,6 +401,7 @@ class EmitInvoiceUseCaseTest extends TestCase
             "07001",
             date_create('2023-06-29'),
             [['amount' => 10, 'quantity' => 2, 'concept' => "this", 'vat_percent' => 21]],
+            $customerLanguage,
         );
     }
 

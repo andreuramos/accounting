@@ -15,6 +15,7 @@ class ExposableBusiness
             'tax_number' => $business->taxIdentity->taxNumber,
             'tax_address' => $business->taxIdentity->taxAddress->street,
             'tax_zip_code' => $business->taxIdentity->taxAddress->zip,
+            'language' => $business->language?->value,
         ];
     }
 }

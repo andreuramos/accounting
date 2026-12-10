@@ -88,4 +88,13 @@ class RequestValidatorTest extends TestCase
 
         RequestValidator::optionalLanguage('language', ['language' => 'fr']);
     }
+
+    public function test_only_a_nullable_language_accepts_null(): void
+    {
+        $this->assertNull(RequestValidator::nullableLanguage('language', ['language' => null]));
+
+        $this->expectException(InvalidArgumentException::class);
+
+        RequestValidator::optionalLanguage('language', ['language' => null]);
+    }
 }

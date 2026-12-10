@@ -34,11 +34,12 @@ Most important first within each section. Each item: what and why, then open que
      - [x] invoice list filtered by `direction` (`emitted` or `received`) instead of the current own
        tax number, which would hide the invoices issued with a previous one
      - [x] own tax data edited from the settings page (`GET /user` gives the id of the own business)
-  2. **Languages.** Spanish, Catalan and English. Steps:
+  2. **Languages.** Done. Spanish, Catalan and English. Steps:
      - [x] default language of the account (not the user), with its section in the settings page;
        Spanish until changed, the language of the PDF today
-     - [ ] language of a customer: on the business page, and in the invoice form when creating one.
+     - [x] language of a customer: on the business page, and in the invoice form when creating one.
        Optional: without one, the account's default applies, also when it changes later
+       (the form has it because the PDF of the first invoice is rendered right after emitting it)
   3. **Translated invoice PDF.** Template strings in translation files, one per language, picked
      from the customer's language when rendering. Dates and amounts formatted for that language.
      The language is only read when rendering, not stored on the invoice: a change does not touch

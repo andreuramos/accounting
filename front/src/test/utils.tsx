@@ -83,6 +83,7 @@ export const business = (overrides: Partial<Business> = {}): Business => ({
   tax_number: '43186666T',
   tax_address: 'C Major 23',
   tax_zip_code: '07001',
+  language: null,
   ...overrides,
 });
 

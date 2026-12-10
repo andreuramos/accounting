@@ -1,3 +1,4 @@
+import type { Language } from './account';
 import { request, requestJson } from './client';
 
 export interface Invoice {
@@ -58,6 +59,8 @@ export interface EmitInvoiceInput {
   customer_tax_number: string;
   customer_tax_address: string;
   customer_tax_zip_code: string;
+  /** only used for a new customer; null: the account's default language */
+  customer_language: Language | null;
   /** YYYY-MM-DD */
   date: string;
   lines: InvoiceLineInput[];

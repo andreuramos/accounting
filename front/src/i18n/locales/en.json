@@ -29,6 +29,11 @@
     "ca": "Catalan",
     "en": "English"
   },
+  "customerLanguage": {
+    "label": "Invoice language",
+    "default": "Your default language",
+    "defaultWithName": "Your default language ({{language}})"
+  },
   "periods": {
     "year": "Year",
     "wholeYear": "Whole year",
@@ -147,7 +152,7 @@
     "language": {
       "title": "Invoice language",
       "default": "Default language",
-      "hint": "The language your invoices will be written in.",
+      "hint": "The language your invoices will be written in, unless the customer has their own.",
       "saved": "Invoice language saved"
     },
     "bankAccount": {

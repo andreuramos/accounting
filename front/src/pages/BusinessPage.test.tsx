@@ -1,13 +1,14 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Business } from '../api/businesses';
-import { business, json, mockApi, renderApp, taxData } from '../test/utils';
+import { account, business, json, mockApi, renderApp, taxData } from '../test/utils';
 
 function setUpApi(patch?: () => Response) {
   let stored = business();
   return mockApi({
     'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+    'GET account': () => json(account()),
     'GET business': () => json([stored]),
     'GET business/5': () => json(stored),
     'PATCH business/5': ({ body }) => {
@@ -41,11 +42,34 @@ describe('BusinessPage', () => {
       tax_number: '43186666T',
       tax_address: 'C Nou 2',
       tax_zip_code: '07001',
+      language: null,
     });
     expect(await screen.findByRole('heading', { name: 'Atomic Bar' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Back to customers and suppliers' }));
     expect(await screen.findByText('C Nou 2, 07001')).toBeInTheDocument();
+  });
+
+  it('sets the language of the customer and goes back to the default one', async () => {
+    const calls = setUpApi();
+    renderApp('/businesses/5');
+    const user = userEvent.setup({ delay: null });
+    const savedLanguages = () =>
+      calls.filter((c) => c.method === 'PATCH').map((c) => (c.body as Partial<Business>).language);
+
+    const language = await screen.findByRole('textbox', { name: 'Invoice language' });
+    await waitFor(() => expect(language).toHaveValue('Your default language (Spanish)'));
+    await user.click(language);
+    await user.click(await screen.findByRole('option', { name: 'Catalan' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(savedLanguages()).toEqual(['ca']));
+    expect(language).toHaveValue('Catalan');
+
+    await user.click(language);
+    await user.click(await screen.findByRole('option', { name: /Your default language/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(savedLanguages()).toEqual(['ca', null]));
   });
 
   it('does not save empty details', async () => {

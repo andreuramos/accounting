@@ -3,6 +3,7 @@
 namespace App\Application\UseCase\EmitInvoice;
 
 use App\Domain\Entities\User;
+use App\Domain\ValueObject\Language;
 
 class EmitInvoiceCommand
 {
@@ -15,6 +16,7 @@ class EmitInvoiceCommand
         public readonly string $customerTaxZipCode,
         public readonly \DateTime $date,
         public readonly array $invoiceLines,
+        public readonly ?Language $customerLanguage = null,
     ) {
     }
 }
