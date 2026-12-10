@@ -3,6 +3,7 @@
 namespace App\Domain\Criteria;
 
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceDirection;
 use DateTime;
 
 class InvoiceCriteria
@@ -13,6 +14,7 @@ class InvoiceCriteria
     private ?DateTime $fromDateFilter = null;
     private ?DateTime $toDateFilter = null;
     private ?bool $paidFilter = null;
+    private ?InvoiceDirection $directionFilter = null;
 
     public function filterByAccountId(Id $accountId): InvoiceCriteria
     {
@@ -50,6 +52,12 @@ class InvoiceCriteria
         return $this;
     }
 
+    public function filterByDirection(InvoiceDirection $direction): InvoiceCriteria
+    {
+        $this->directionFilter = $direction;
+        return $this;
+    }
+
     public function accountId(): ?Id
     {
         return $this->accountIdFilter;
@@ -78,5 +86,10 @@ class InvoiceCriteria
     public function paid(): ?bool
     {
         return $this->paidFilter;
+    }
+
+    public function direction(): ?InvoiceDirection
+    {
+        return $this->directionFilter;
     }
 }

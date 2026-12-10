@@ -25,7 +25,7 @@ describe('InvoicesPage', () => {
     expect(screen.queryByRole('columnheader', { name: 'Eq. surcharge' })).not.toBeInTheDocument();
 
     const invoiceCall = calls.find((c) => c.path === 'invoice')!;
-    expect(invoiceCall.search.get('emitted_by')).toBe(taxData.tax_number);
+    expect(invoiceCall.search.get('direction')).toBe('emitted');
     expect(invoiceCall.search.get('from')).toMatch(/^\d{4}-(01|04|07|10)-01$/);
   });
 

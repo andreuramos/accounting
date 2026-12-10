@@ -43,9 +43,11 @@ export function InvoicesPage() {
   const now = new Date();
   const [period, setPeriod] = useState<Period>({ year: now.getFullYear(), quarter: currentQuarter(now) });
   const user = useUser();
-  const taxNumber = user.data?.tax_data?.tax_number;
   const [payment, setPayment] = useState<PaymentFilter>('all');
-  const invoices = useEmittedInvoices(taxNumber, { ...periodRange(period), paid: PAID_FILTER[payment] });
+  const invoices = useEmittedInvoices(
+    { ...periodRange(period), paid: PAID_FILTER[payment] },
+    { enabled: Boolean(user.data?.tax_data) },
+  );
   const [customerQuery, setCustomerQuery] = useState('');
 
   const rows = useMemo(

@@ -8,6 +8,7 @@ use App\Application\UseCase\GetInvoices\GetInvoicesUseCase;
 use App\Domain\Criteria\InvoiceCriteria;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceDirection;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -125,6 +126,19 @@ class GetInvoicesUseCaseTest extends TestCase
     public function paidFilters(): array
     {
         return ['paid' => [true], 'unpaid' => [false]];
+    }
+
+    public function test_calls_repo_with_direction_filter(): void
+    {
+        $command = new GetInvoicesCommand(accountId: new Id(1), direction: InvoiceDirection::Emitted);
+        $expectedCriteria = (new InvoiceCriteria())
+            ->filterByAccountId(new Id(1))
+            ->filterByDirection(InvoiceDirection::Emitted);
+
+        $this->invoiceAggregateRepository->getByCriteria($expectedCriteria)
+            ->shouldBeCalled();
+
+        $this->buildUseCase()($command);
     }
 
     public function test_returns_exposable_invocies(): void

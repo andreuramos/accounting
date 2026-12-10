@@ -5,6 +5,7 @@ namespace App\Infrastructure\Controller;
 use App\Application\UseCase\GetInvoices\GetInvoicesCommand;
 use App\Application\UseCase\GetInvoices\GetInvoicesUseCase;
 use App\Domain\Repository\UserRepositoryInterface;
+use App\Domain\ValueObject\InvoiceDirection;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,6 +32,14 @@ class GetInvoicesController extends AuthorizedController
             return new ApiResponse(['error' => 'paid: must be true or false'], Response::HTTP_BAD_REQUEST);
         }
 
+        $direction = $request->query->get('direction');
+        if (null !== $direction && null === InvoiceDirection::tryFrom($direction)) {
+            return new ApiResponse(
+                ['error' => 'direction: must be emitted or received'],
+                Response::HTTP_BAD_REQUEST,
+            );
+        }
+
         [$from, $to, $emittedBy, $receivedBy] = $this->extractFilters($request);
         $command = new GetInvoicesCommand(
             $this->authUser->accountId(),
@@ -39,6 +48,7 @@ class GetInvoicesController extends AuthorizedController
             $emittedBy,
             $receivedBy,
             null === $paid ? null : self::PAID_VALUES[$paid],
+            null === $direction ? null : InvoiceDirection::from($direction),
         );
 
         $result = ($this->getInvoicesUseCase)($command);

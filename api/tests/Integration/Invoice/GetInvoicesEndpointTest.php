@@ -7,11 +7,13 @@ use Test\Integration\EndpointTest;
 class GetInvoicesEndpointTest extends EndpointTest
 {
     private const OWN_TAX_NUMBER = 'LIST0OWNEMITTER';
+    private const OWN_NEW_TAX_NUMBER = 'LIST0OWNCHANGED';
     private const OTHER_TAX_NUMBER = 'LIST0OTHEREMITR';
     private const CUSTOMER_TAX_NUMBER = 'LIST00CUSTOMER';
     private const SUPPLIER_TAX_NUMBER = 'LIST00SUPPLIER';
     private const TAX_NUMBERS = [
         self::OWN_TAX_NUMBER,
+        self::OWN_NEW_TAX_NUMBER,
         self::OTHER_TAX_NUMBER,
         self::CUSTOMER_TAX_NUMBER,
         self::SUPPLIER_TAX_NUMBER,
@@ -91,6 +93,28 @@ class GetInvoicesEndpointTest extends EndpointTest
         $this->assertSame([], $this->listInvoices([]));
     }
 
+    public function test_filters_by_direction_also_after_the_own_tax_number_changes(): void
+    {
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+        $emittedBefore = $this->emitInvoice();
+        $this->receiveInvoice('LIST-SUPPLIER-3');
+        $this->changeOwnTaxNumber(self::OWN_NEW_TAX_NUMBER);
+        $emittedAfter = $this->emitInvoice();
+        $this->receiveInvoice('LIST-SUPPLIER-4');
+
+        $emitted = $this->listInvoices(['direction' => 'emitted']);
+        $received = $this->listInvoices(['direction' => 'received']);
+
+        $this->assertEqualsCanonicalizing([
+            [self::OWN_TAX_NUMBER, $emittedBefore],
+            [self::OWN_NEW_TAX_NUMBER, $emittedAfter],
+        ], array_map(fn (array $invoice) => [$invoice['emitter_tax_number'], $invoice['invoice_number']], $emitted));
+        $this->assertEqualsCanonicalizing(
+            ['LIST-SUPPLIER-3', 'LIST-SUPPLIER-4'],
+            array_column($received, 'invoice_number'),
+        );
+    }
+
     public function test_filters_by_payment(): void
     {
         $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
@@ -149,6 +173,19 @@ class GetInvoicesEndpointTest extends EndpointTest
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
         ]);
         $this->assertLessThan(300, $response->getStatusCode(), (string) $response->getBody());
+    }
+
+    private function changeOwnTaxNumber(string $taxNumber): void
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT account.business_id FROM account JOIN user ON user.id = account.main_user_id WHERE user.email = ?'
+        );
+        $stmt->execute([$this->email]);
+        $response = $this->client->patch('business/' . $stmt->fetchColumn(), [
+            'body' => json_encode(['tax_number' => $taxNumber], JSON_THROW_ON_ERROR),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
     }
 
     private function emitInvoice(string $customerTaxNumber = self::CUSTOMER_TAX_NUMBER): string

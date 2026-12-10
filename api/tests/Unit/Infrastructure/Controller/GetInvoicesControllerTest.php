@@ -11,6 +11,7 @@ use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvalidCredentialsException;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceDirection;
 use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
@@ -172,6 +173,45 @@ class GetInvoicesControllerTest extends AuthorizedControllerTest
 
         $this->assertEquals(400, $response->getStatusCode());
         $this->assertSame(['error' => 'paid: must be true or false'], json_decode($response->getContent(), true));
+    }
+
+    /** @dataProvider directions */
+    public function test_builds_command_with_direction(string $value, InvoiceDirection $direction): void
+    {
+        $request = new Request();
+        $request->headers->set('Authorization', 'Bearer ' . self::TOKEN);
+        $request->query->set('direction', $value);
+
+        $expectedCommand = new GetInvoicesCommand(accountId: $this->user->accountId(), direction: $direction);
+        $this->usecase->__invoke($expectedCommand)
+            ->shouldBeCalled()
+            ->willReturn(new ExposableInvoices([]));
+
+        $this->getController()($request);
+    }
+
+    public function directions(): array
+    {
+        return [
+            'emitted' => ['emitted', InvoiceDirection::Emitted],
+            'received' => ['received', InvoiceDirection::Received],
+        ];
+    }
+
+    public function test_rejects_an_unknown_direction(): void
+    {
+        $request = new Request();
+        $request->headers->set('Authorization', 'Bearer ' . self::TOKEN);
+        $request->query->set('direction', 'sent');
+        $this->usecase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $response = $this->getController()($request);
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertSame(
+            ['error' => 'direction: must be emitted or received'],
+            json_decode($response->getContent(), true),
+        );
     }
 
     public function test_succeeds_with_no_results(): void

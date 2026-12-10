@@ -41,6 +41,9 @@ class GetInvoicesUseCase
         if ($command->paid !== null) {
             $criteria->filterByPaid($command->paid);
         }
+        if ($command->direction !== null) {
+            $criteria->filterByDirection($command->direction);
+        }
 
         return $criteria;
     }

@@ -31,9 +31,9 @@ Most important first within each section. Each item: what and why, then open que
      - [x] business detail and edit (`GET`/`PATCH /business/{id}`), the own business included
      - [x] frontend: customer and supplier list and page, edit form, invoice form picking from
        `GET /business`
-     - [ ] own tax data edited from the settings page: needs the id of the own business, and the
-       invoice list to stop filtering by the current own tax number (`emitted_by`), which would
-       hide the invoices issued with the previous one
+     - [x] invoice list filtered by `direction` (`emitted` or `received`) instead of the current own
+       tax number, which would hide the invoices issued with a previous one
+     - [ ] own tax data edited from the settings page: needs the id of the own business
   2. **Account settings: default language.** A setting on the account (not the user), with its
      section in the settings page. New customers get it unless the invoice form says otherwise.
   3. **Translated invoice PDF.** Template strings in translation files, one per language, picked

@@ -29,13 +29,13 @@ export const useBusinesses = () => useQuery({ queryKey: queryKeys.businesses, qu
 export const useBusiness = (id: string) =>
   useQuery({ queryKey: queryKeys.business(id), queryFn: () => getBusiness(id) });
 
-/** Invoices emitted by the user's business. Disabled until the business is known. */
-export function useEmittedInvoices(taxNumber: string | undefined, filters: Omit<InvoiceFilters, 'emittedBy'> = {}) {
-  const allFilters: InvoiceFilters = { emittedBy: taxNumber, ...filters };
+/** Invoices emitted by the user's business, whatever its tax data were at the time. */
+export function useEmittedInvoices(filters: Omit<InvoiceFilters, 'direction'>, { enabled }: { enabled: boolean }) {
+  const allFilters: InvoiceFilters = { ...filters, direction: 'emitted' };
   return useQuery({
     queryKey: queryKeys.invoices(allFilters),
     queryFn: () => getInvoices(allFilters),
-    enabled: Boolean(taxNumber),
+    enabled,
   });
 }
 

@@ -11,6 +11,7 @@ use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceDirection;
 use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
@@ -298,6 +299,12 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         }
         if ($criteria->paid() !== null) {
             $filters[] = $criteria->paid() ? 'invoice.paid_on IS NOT NULL ' : 'invoice.paid_on IS NULL ';
+        }
+        if ($criteria->direction() !== null) {
+            $filters[] = match ($criteria->direction()) {
+                InvoiceDirection::Emitted => 'emitter_business.id = owner.business_id ',
+                InvoiceDirection::Received => 'receiver_business.id = owner.business_id ',
+            };
         }
         if ($criteria->toDate() !== null) {
             $filters[] = 'invoice.date <= :to_date ';

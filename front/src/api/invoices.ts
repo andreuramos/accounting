@@ -37,7 +37,7 @@ export interface InvoiceDetail extends Invoice {
 }
 
 export interface InvoiceFilters {
-  emittedBy?: string;
+  direction?: 'emitted' | 'received';
   from?: string;
   to?: string;
   paid?: boolean;
@@ -66,9 +66,9 @@ export interface EmitInvoiceInput {
 /** API path of one invoice: invoice/{number} */
 const invoicePath = (invoiceNumber: string) => `invoice/${encodeURIComponent(invoiceNumber)}`;
 
-export const getInvoices = ({ emittedBy, from, to, paid }: InvoiceFilters) =>
+export const getInvoices = ({ direction, from, to, paid }: InvoiceFilters) =>
   requestJson<Invoice[]>('invoice', {
-    query: { emitted_by: emittedBy, from, to, paid: paid === undefined ? undefined : String(paid) },
+    query: { direction, from, to, paid: paid === undefined ? undefined : String(paid) },
   });
 
 export const getInvoice = (invoiceNumber: string) =>
