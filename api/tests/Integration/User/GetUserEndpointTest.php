@@ -55,6 +55,35 @@ class GetUserEndpointTest extends EndpointTest
         $this->assertSame('07013', $after['tax_data']['tax_address_zip_code']);
     }
 
+    public function test_the_tax_data_can_be_edited_through_their_business()
+    {
+        $this->registerUser($this->email, "mypass");
+        $this->login($this->email, "mypass");
+        $headers = ['Authorization' => 'Bearer ' . $this->authToken];
+        $this->client->post('user/tax_data', [
+            'body' => json_encode([
+                'tax_name' => "Get User SL",
+                'tax_number' => "GETUSER0001TEST",
+                'tax_address_street' => 'fake st 123',
+                'tax_address_zip_code' => '07013',
+            ], JSON_THROW_ON_ERROR),
+            'headers' => $headers,
+        ]);
+        $before = json_decode((string) $this->client->get('user', ['headers' => $headers])->getBody(), true);
+
+        $response = $this->client->patch('business/' . $before['tax_data']['business_id'], [
+            'body' => json_encode(['tax_address' => 'new st 4'], JSON_THROW_ON_ERROR),
+            'headers' => $headers,
+        ]);
+
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+        $after = json_decode((string) $this->client->get('user', ['headers' => $headers])->getBody(), true);
+        $this->assertSame(
+            array_replace($before['tax_data'], ['tax_address_street' => 'new st 4']),
+            $after['tax_data'],
+        );
+    }
+
     public function tearDown(): void
     {
         parent::tearDown();

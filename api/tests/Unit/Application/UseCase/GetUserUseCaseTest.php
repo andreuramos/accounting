@@ -67,6 +67,7 @@ class GetUserUseCaseTest extends TestCase
         $result = $this->buildUseCase()($this->email);
 
         $this->assertSame([
+            'business_id' => 5,
             'name' => "Moixa",
             'tax_name' => "Moixa Brewing SL",
             'tax_number' => "B12345678",

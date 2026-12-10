@@ -1,6 +1,8 @@
 import { requestJson } from './client';
 
 export interface TaxData {
+  /** the account's own business, which these tax data belong to */
+  business_id: number;
   name: string;
   tax_name: string;
   tax_number: string;
@@ -13,7 +15,7 @@ export interface User {
   tax_data: TaxData | null;
 }
 
-export type TaxDataInput = Omit<TaxData, 'name'>;
+export type TaxDataInput = Omit<TaxData, 'business_id' | 'name'>;
 
 export const getUser = () => requestJson<User>('user');
 

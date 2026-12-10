@@ -18,5 +18,5 @@ export const getBusinesses = () => requestJson<Business[]>('business');
 
 export const getBusiness = (id: string) => requestJson<Business>(businessPath(id));
 
-export const updateBusiness = (id: number, business: BusinessInput) =>
-  requestJson<Business>(businessPath(id), { method: 'PATCH', body: business });
+export const updateBusiness = (id: number, changes: Partial<BusinessInput>) =>
+  requestJson<Business>(businessPath(id), { method: 'PATCH', body: changes });

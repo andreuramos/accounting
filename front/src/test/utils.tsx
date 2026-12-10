@@ -42,6 +42,7 @@ export function mockApi(routes: Record<string, Handler>) {
 }
 
 export const taxData = {
+  business_id: 1,
   name: 'Moixa',
   tax_name: 'Moixa Brewing SL',
   tax_number: 'B12345678',

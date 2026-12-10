@@ -32,6 +32,7 @@ class GetUserUseCase
         }
 
         return [
+            'business_id' => $own->id->getInt(),
             'name' => $own->name,
             'tax_name' => $own->taxIdentity->taxName,
             'tax_number' => $own->taxIdentity->taxNumber,

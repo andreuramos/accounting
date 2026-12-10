@@ -10,7 +10,7 @@ Most important first within each section. Each item: what and why, then open que
   from the invoice form or later from a customer page.
   Today: the PDF template (`InvoiceTemplate/invoice.php`) is in Spanish, with no translations.
   Proposed parts:
-  1. **Businesses per account.** Customers and suppliers as `Business` (account, name, later
+  1. **Businesses per account.** Done. Customers and suppliers as `Business` (account, name, later
      language, equivalence surcharge regime, payment terms…). Its tax data are `TaxIdentity` rows
      that belong to it and are never edited: changing them adds a row, the latest is the current
      one, and invoices point to the one they were issued with, so editing a business does not
@@ -33,7 +33,7 @@ Most important first within each section. Each item: what and why, then open que
        `GET /business`
      - [x] invoice list filtered by `direction` (`emitted` or `received`) instead of the current own
        tax number, which would hide the invoices issued with a previous one
-     - [ ] own tax data edited from the settings page: needs the id of the own business
+     - [x] own tax data edited from the settings page (`GET /user` gives the id of the own business)
   2. **Account settings: default language.** A setting on the account (not the user), with its
      section in the settings page. New customers get it unless the invoice form says otherwise.
   3. **Translated invoice PDF.** Template strings in translation files, one per language, picked

@@ -26,6 +26,8 @@ import {
   uploadLogo,
   type Account,
 } from '../api/account';
+import { updateBusiness } from '../api/businesses';
+import { ApiError } from '../api/client';
 import { queryKeys, useAccount, useLogo, useUser } from '../api/queries';
 import { setTaxData, type TaxData, type TaxDataInput } from '../api/user';
 import { PageHeader } from '../components/PageHeader';
@@ -39,8 +41,7 @@ export function SettingsPage() {
     <>
       <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
       {user.isError && <QueryError error={user.error} onRetry={() => user.refetch()} />}
-      {user.isSuccess &&
-        (user.data.tax_data ? <TaxDataDetails taxData={user.data.tax_data} /> : <TaxDataForm />)}
+      {user.isSuccess && <TaxDataForm taxData={user.data.tax_data} />}
       <LogoSection />
       <BankAccountSection />
     </>
@@ -174,42 +175,27 @@ function BankAccountForm({ account }: { account: Account }) {
   );
 }
 
-function TaxDataDetails({ taxData }: { taxData: TaxData }) {
-  const { t } = useTranslation();
-  const fields = [
-    [t('settings.taxName'), taxData.tax_name],
-    [t('settings.taxNumber'), taxData.tax_number],
-    [t('settings.street'), taxData.tax_address_street],
-    [t('settings.zipCode'), taxData.tax_address_zip_code],
-  ];
+const saveTaxData = (current: TaxData | null, values: TaxDataInput): Promise<unknown> =>
+  current
+    ? updateBusiness(current.business_id, {
+        tax_name: values.tax_name,
+        tax_number: values.tax_number,
+        tax_address: values.tax_address_street,
+        tax_zip_code: values.tax_address_zip_code,
+      })
+    : setTaxData(values);
 
-  return (
-    <Stack maw={720}>
-      <Paper withBorder radius="md" p="lg">
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-          {fields.map(([label, value]) => (
-            <div key={label}>
-              <Text size="sm" c="dimmed">
-                {label}
-              </Text>
-              <Text fw={500}>{value}</Text>
-            </div>
-          ))}
-        </SimpleGrid>
-      </Paper>
-      <Alert variant="light" color="gray" icon={<IconInfoCircle size={18} />}>
-        {t('settings.readOnly')}
-      </Alert>
-    </Stack>
-  );
-}
-
-function TaxDataForm() {
+function TaxDataForm({ taxData }: { taxData: TaxData | null }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const required = (value: string) => (value.trim() ? null : t('common.required'));
   const form = useForm<TaxDataInput>({
-    initialValues: { tax_name: '', tax_number: '', tax_address_street: '', tax_address_zip_code: '' },
+    initialValues: {
+      tax_name: taxData?.tax_name ?? '',
+      tax_number: taxData?.tax_number ?? '',
+      tax_address_street: taxData?.tax_address_street ?? '',
+      tax_address_zip_code: taxData?.tax_address_zip_code ?? '',
+    },
     validate: {
       tax_name: required,
       tax_number: required,
@@ -218,12 +204,13 @@ function TaxDataForm() {
     },
   });
   const mutation = useMutation({
-    mutationFn: setTaxData,
+    mutationFn: (values: TaxDataInput) => saveTaxData(taxData, values),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.user });
       notifications.show({ color: 'green', message: t('settings.saved') });
     },
   });
+  const taxNumberTaken = taxData && mutation.error instanceof ApiError && mutation.error.status === 409;
 
   const submit = form.onSubmit((values) =>
     mutation.mutate({
@@ -238,9 +225,15 @@ function TaxDataForm() {
     <form onSubmit={submit} noValidate>
       <Stack maw={720}>
         <Alert variant="light" icon={<IconInfoCircle size={18} />}>
-          {t('settings.setupHint')}
+          {taxData ? t('settings.editHint') : t('settings.setupHint')}
         </Alert>
-        {mutation.isError && <Alert color="red">{t('settings.failed', { message: mutation.error.message })}</Alert>}
+        {mutation.isError && (
+          <Alert color="red">
+            {taxNumberTaken
+              ? t('settings.taxNumberTaken')
+              : t('settings.failed', { message: mutation.error.message })}
+          </Alert>
+        )}
         <Paper withBorder radius="md" p="lg">
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <TextInput label={t('settings.taxName')} withAsterisk {...form.getInputProps('tax_name')} />

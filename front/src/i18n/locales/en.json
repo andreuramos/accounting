@@ -136,8 +136,9 @@
     "zipCode": "ZIP code",
     "saved": "Business details saved",
     "failed": "Could not save: {{message}}",
-    "readOnly": "Editing business details is not available yet: these details are already printed on your invoices.",
-    "setupHint": "You only need to do this once. These details cannot be edited afterwards yet.",
+    "setupHint": "You need these details before emitting your first invoice. You can edit them later.",
+    "editHint": "Changes apply to new invoices, which continue your current numbering. The ones already issued keep the details they were issued with.",
+    "taxNumberTaken": "One of your customers or suppliers already has this tax ID.",
     "bankAccount": {
       "title": "Bank account",
       "iban": "IBAN",
