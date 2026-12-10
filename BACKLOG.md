@@ -28,7 +28,7 @@ Most important first within each section. Each item: what and why, then open que
        `(emitter_id, number)` no longer covers it once the own tax data change
      - [x] `TaxIdentity` without `name`: invoices are listed by `counterparty_name`, the current name
        of the customer or supplier business
-     - [ ] business detail and edit (`GET`/`PATCH /business/{id}`)
+     - [x] business detail and edit (`GET`/`PATCH /business/{id}`), the own business included
      - [ ] frontend: customer list and page, edit form, invoice form picking from `GET /business`
   2. **Account settings: default language.** A setting on the account (not the user), with its
      section in the settings page. New customers get it unless the invoice form says otherwise.

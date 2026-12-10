@@ -7,6 +7,7 @@ use App\Domain\ValueObject\Id;
 
 interface BusinessRepositoryInterface
 {
+    public function findById(Id $accountId, Id $id): ?Business;
     public function findByTaxNumber(Id $accountId, string $taxNumber): ?Business;
     public function findOwn(Id $accountId): ?Business;
     /** @return Business[] */

@@ -8,6 +8,7 @@ use App\Infrastructure\Controller\DeleteAccountLogoController;
 use App\Infrastructure\Controller\EmitInvoiceController;
 use App\Infrastructure\Controller\GetAccountController;
 use App\Infrastructure\Controller\GetAccountLogoController;
+use App\Infrastructure\Controller\GetBusinessController;
 use App\Infrastructure\Controller\GetBusinessesController;
 use App\Infrastructure\Controller\GetExpensesController;
 use App\Infrastructure\Controller\GetIncomesController;
@@ -24,6 +25,7 @@ use App\Infrastructure\Controller\SetUserTaxDataController;
 use App\Infrastructure\Controller\SharedDomainController;
 use App\Infrastructure\Controller\StatusCheckController;
 use App\Infrastructure\Controller\UpdateAccountController;
+use App\Infrastructure\Controller\UpdateBusinessController;
 use App\Infrastructure\Controller\UpdateInvoiceController;
 use App\Infrastructure\Controller\UploadAccountLogoController;
 use Symfony\Component\Routing\Route;
@@ -54,6 +56,14 @@ $routes = [
         'path' => '/business',
         'controller' => GetBusinessesController::class,
         'method' => 'GET'
+    ], [
+        'path' => '/business/{id<\d+>}',
+        'controller' => GetBusinessController::class,
+        'method' => 'GET'
+    ], [
+        'path' => '/business/{id<\d+>}',
+        'controller' => UpdateBusinessController::class,
+        'method' => 'PATCH'
     ], [
         'path' => '/domain',
         'controller' => SharedDomainController::class,

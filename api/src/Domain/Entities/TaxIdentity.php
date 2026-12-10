@@ -14,4 +14,12 @@ class TaxIdentity
         public readonly Address $taxAddress,
     ) {
     }
+
+    public function hasSameDataAs(self $other): bool
+    {
+        return $this->taxName === $other->taxName
+            && $this->taxNumber === $other->taxNumber
+            && $this->taxAddress->street === $other->taxAddress->street
+            && $this->taxAddress->zip === $other->taxAddress->zip;
+    }
 }

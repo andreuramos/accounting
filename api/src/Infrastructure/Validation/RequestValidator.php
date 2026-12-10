@@ -19,4 +19,18 @@ final class RequestValidator
 
         return $date;
     }
+
+    public static function optionalText(string $field, array $content): ?string
+    {
+        if (!array_key_exists($field, $content)) {
+            return null;
+        }
+
+        $value = $content[$field];
+        if (!is_string($value) || '' === trim($value)) {
+            throw new InvalidArgumentException($field, 'must be a non-empty text');
+        }
+
+        return trim($value);
+    }
 }

@@ -39,4 +39,34 @@ class RequestValidatorTest extends TestCase
             'boolean' => [true],
         ];
     }
+
+    public function test_trims_a_text(): void
+    {
+        $this->assertSame('Bar Moix', RequestValidator::optionalText('name', ['name' => ' Bar Moix ']));
+    }
+
+    public function test_a_missing_text_is_null(): void
+    {
+        $this->assertNull(RequestValidator::optionalText('name', []));
+    }
+
+    /** @dataProvider invalidTexts */
+    public function test_rejects_a_text_sent_without_content(mixed $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('name: must be a non-empty text');
+
+        RequestValidator::optionalText('name', ['name' => $value]);
+    }
+
+    public function invalidTexts(): array
+    {
+        return [
+            'null' => [null],
+            'empty' => [''],
+            'blank' => ['  '],
+            'number' => [7],
+            'list' => [['Bar Moix']],
+        ];
+    }
 }

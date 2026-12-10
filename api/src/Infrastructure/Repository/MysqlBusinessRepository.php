@@ -23,6 +23,20 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
     {
     }
 
+    public function findById(Id $accountId, Id $id): ?Business
+    {
+        $stmt = $this->pdo->prepare(
+            self::SELECT_WITH_CURRENT_TAX_IDENTITY .
+            'WHERE business.account_id = :account_id AND business.id = :id'
+        );
+        $stmt->bindValue(':account_id', $accountId->getInt());
+        $stmt->bindValue(':id', $id->getInt());
+        $stmt->execute();
+        $row = $stmt->fetch();
+
+        return false === $row ? null : $this->toBusiness($row);
+    }
+
     public function findByTaxNumber(Id $accountId, string $taxNumber): ?Business
     {
         $stmt = $this->pdo->prepare(
@@ -69,15 +83,34 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
 
     public function save(Business $business): void
     {
+        $businessId = null === $business->id->getInt() ? $this->insert($business) : $this->update($business);
+
+        if (null === $business->taxIdentity->id->getInt()) {
+            $this->insertTaxIdentity($businessId, $business->taxIdentity);
+        }
+    }
+
+    private function insert(Business $business): Id
+    {
         $stmt = $this->pdo->prepare('INSERT INTO business (account_id, name) VALUES (:account_id, :name)');
         $stmt->bindValue(':account_id', $business->accountId->getInt());
         $stmt->bindValue(':name', $business->name);
         $stmt->execute();
 
-        $this->saveTaxIdentity(new Id($this->pdo->lastInsertId()), $business->taxIdentity);
+        return new Id($this->pdo->lastInsertId());
     }
 
-    private function saveTaxIdentity(Id $businessId, TaxIdentity $taxIdentity): void
+    private function update(Business $business): Id
+    {
+        $stmt = $this->pdo->prepare('UPDATE business SET name = :name WHERE id = :id');
+        $stmt->bindValue(':name', $business->name);
+        $stmt->bindValue(':id', $business->id->getInt());
+        $stmt->execute();
+
+        return $business->id;
+    }
+
+    private function insertTaxIdentity(Id $businessId, TaxIdentity $taxIdentity): void
     {
         $stmt = $this->pdo->prepare(
             'INSERT INTO tax_identity (business_id, tax_name, tax_number, tax_address, tax_zip_code) ' .
