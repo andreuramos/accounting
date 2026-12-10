@@ -35,7 +35,6 @@ class SetUserTaxDataUseCase
             new TaxIdentity(
                 new Id(null),
                 $command->taxName,
-                $command->taxName,
                 $command->taxNumber,
                 new Address($command->taxAddressStreet, $command->taxAddressZipCode),
             ),

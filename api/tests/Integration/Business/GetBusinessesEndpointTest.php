@@ -64,7 +64,7 @@ class GetBusinessesEndpointTest extends EndpointTest
             fn (array $business) => [$business['name'], $business['tax_address']],
             $this->listBusinesses(),
         ));
-        $this->assertSame("Bar Moix", $this->getInvoice($second)['receiver_name']);
+        $this->assertSame("Bar Moix", $this->getInvoice($second)['counterparty_name']);
     }
 
     public function test_lists_only_the_businesses_of_the_own_account(): void

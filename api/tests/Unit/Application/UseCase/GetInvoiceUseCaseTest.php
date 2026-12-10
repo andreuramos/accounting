@@ -52,14 +52,15 @@ class GetInvoiceUseCaseTest extends TestCase
                 new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21), new Percentage(5.2)),
                 new InvoiceLine('Exempt course', 1, new Money(5000), new Percentage(0)),
             ],
-            new TaxIdentity(new Id(1), "Moixa", "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
-            new TaxIdentity(new Id(2), "Atomic Garden", "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
+            new TaxIdentity(new Id(1), "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
+            new TaxIdentity(new Id(2), "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
+            "Atomic Garden",
         ));
 
         $invoice = $this->buildUseCase()(new GetInvoiceCommand(new Id(22), '2026-00001'));
 
         $this->assertSame('2026-00001', $invoice['invoice_number']);
-        $this->assertSame('Atomic Garden', $invoice['receiver_name']);
+        $this->assertSame('Atomic Garden', $invoice['counterparty_name']);
         $this->assertSame(8750, $invoice['base_amount_cents']);
         $this->assertSame(195, $invoice['equivalence_surcharge_amount_cents']);
         $this->assertSame('1.95 €', $invoice['equivalence_surcharge_amount']);

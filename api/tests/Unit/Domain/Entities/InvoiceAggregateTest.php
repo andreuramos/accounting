@@ -30,14 +30,12 @@ class InvoiceAggregateTest extends TestCase
         );
         $this->emitterTaxIdentity = new TaxIdentity(
             new Id(23),
-            "EMITTER",
             "EMITTER SL",
             "43186322G",
             new Address("ONE STREET 123", "07013"),
         );
         $this->receiverTaxIdentity = new TaxIdentity(
             new Id(44),
-            "RECEIVER",
             "RECEIVER SL",
             "B072556616",
             new Address("OTHER STREET 321", "07001"),

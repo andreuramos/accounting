@@ -51,7 +51,7 @@ export function InvoicesPage() {
   const rows = useMemo(
     () =>
       (invoices.data ?? [])
-        .filter((invoice) => matchesQuery(customerQuery, [invoice.receiver_name, invoice.receiver_tax_name]))
+        .filter((invoice) => matchesQuery(customerQuery, [invoice.counterparty_name, invoice.receiver_tax_name]))
         .sort(
           (a, b) => b.invoice_date.localeCompare(a.invoice_date) || b.invoice_number.localeCompare(a.invoice_number),
         ),
@@ -185,7 +185,7 @@ export function InvoicesPage() {
                   <Table.Td>
                     <Text size="sm">{invoice.receiver_tax_name}</Text>
                     <Text size="xs" c="dimmed">
-                      {[invoice.receiver_name, invoice.receiver_tax_number].filter(Boolean).join(' · ')}
+                      {[invoice.counterparty_name, invoice.receiver_tax_number].filter(Boolean).join(' · ')}
                     </Text>
                   </Table.Td>
                   <Table.Td ta="right">{formatCents(invoice.base_amount_cents)}</Table.Td>

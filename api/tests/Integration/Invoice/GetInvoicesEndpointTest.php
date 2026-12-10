@@ -68,6 +68,20 @@ class GetInvoicesEndpointTest extends EndpointTest
         $this->assertSame([], $this->listInvoices(['emitted_by' => self::OTHER_TAX_NUMBER]));
     }
 
+    public function test_names_the_customer_of_emitted_invoices_and_the_supplier_of_received_ones(): void
+    {
+        $this->loginWithBusiness($this->email, self::OWN_TAX_NUMBER);
+        $emitted = $this->emitInvoice();
+        $this->receiveInvoice('LIST-SUPPLIER-1');
+
+        $invoices = $this->listInvoices([]);
+
+        $this->assertEqualsCanonicalizing(
+            [[$emitted, "List customer"], ['LIST-SUPPLIER-1', "List supplier"]],
+            array_map(fn (array $invoice) => [$invoice['invoice_number'], $invoice['counterparty_name']], $invoices),
+        );
+    }
+
     public function test_does_not_list_another_account_invoices_addressed_to_the_own_tax_number(): void
     {
         $this->loginWithBusiness($this->otherEmail(), self::OTHER_TAX_NUMBER);

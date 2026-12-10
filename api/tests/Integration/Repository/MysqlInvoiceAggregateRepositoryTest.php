@@ -90,8 +90,8 @@ class MysqlInvoiceAggregateRepositoryTest extends TestCase
         $taxIdentityIds = [];
         foreach (['Old street 1', 'New street 2'] as $street) {
             $this->pdo->exec(
-                'INSERT INTO tax_identity (business_id, name, tax_name, tax_number, tax_address, tax_zip_code) ' .
-                "VALUES ($businessId, 'Own', 'Own SL', '" . self::OWN_TAX_NUMBER . "', '$street', '07001')"
+                'INSERT INTO tax_identity (business_id, tax_name, tax_number, tax_address, tax_zip_code) ' .
+                "VALUES ($businessId, 'Own SL', '" . self::OWN_TAX_NUMBER . "', '$street', '07001')"
             );
             $taxIdentityIds[] = (int) $this->pdo->lastInsertId();
         }
@@ -118,8 +118,8 @@ class MysqlInvoiceAggregateRepositoryTest extends TestCase
 
     private function invoice(int $emitterId, string $number, int $receiverId = 900100): InvoiceAggregate
     {
-        $emitter = new TaxIdentity(new Id($emitterId), 'Emitter', 'Emitter SL', 'B00000001', new Address('Street', '07001'));
-        $receiver = new TaxIdentity(new Id($receiverId), 'Receiver', 'Receiver SL', 'B00000002', new Address('Street', '07001'));
+        $emitter = new TaxIdentity(new Id($emitterId), 'Emitter SL', 'B00000001', new Address('Street', '07001'));
+        $receiver = new TaxIdentity(new Id($receiverId), 'Receiver SL', 'B00000002', new Address('Street', '07001'));
 
         return new InvoiceAggregate(
             new Invoice(new Id(null), new InvoiceNumber($number), $emitter->id, $receiver->id, new \DateTime('2026-01-15')),

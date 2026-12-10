@@ -96,7 +96,6 @@ class ReceiveInvoiceUseCase
             $command->provider_name,
             new TaxIdentity(
                 new Id(null),
-                $command->provider_name,
                 $command->provider_tax_name,
                 $command->provider_tax_number,
                 new Address($command->provider_tax_address, $command->provider_tax_zip_code),

@@ -81,7 +81,7 @@ export function InvoicePage() {
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <Party
                 label={t('invoice.customer')}
-                name={invoice.data.receiver_name}
+                name={invoice.data.counterparty_name}
                 taxName={invoice.data.receiver_tax_name}
                 taxNumber={invoice.data.receiver_tax_number}
                 address={invoice.data.receiver_tax_address}

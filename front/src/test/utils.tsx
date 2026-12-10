@@ -73,7 +73,7 @@ export const invoice = (overrides: Partial<Invoice> = {}): Invoice => ({
   paid_on: null,
   emitter_tax_name: taxData.tax_name,
   emitter_tax_number: taxData.tax_number,
-  receiver_name: 'Atomic Garden',
+  counterparty_name: 'Atomic Garden',
   receiver_tax_name: 'Jaume Pons',
   receiver_tax_number: '43186666T',
   receiver_tax_address_street: 'C Major 23',

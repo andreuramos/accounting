@@ -21,6 +21,23 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
 {
     private const DUPLICATE_KEY_ERROR = 1062;
 
+    // every tax identity of an invoice belongs to a business of the same account, its owner; the
+    // counterparty is the side that is not the owner's own business
+    private const SELECT_INVOICES =
+        'SELECT invoice.*, ' .
+        'emitter.tax_name AS emitter_tax_name, emitter.tax_number AS emitter_tax_id, ' .
+        'emitter.tax_address AS emitter_tax_address, emitter.tax_zip_code AS emitter_tax_zip_code, ' .
+        'receiver.tax_name AS receiver_tax_name, receiver.tax_number AS receiver_tax_id, ' .
+        'receiver.tax_address AS receiver_tax_address, receiver.tax_zip_code AS receiver_tax_zip_code, ' .
+        'IF(emitter_business.id = owner.business_id, receiver_business.name, emitter_business.name) ' .
+        'AS counterparty_name ' .
+        'FROM invoice ' .
+        'JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
+        'JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ' .
+        'JOIN business AS emitter_business ON emitter_business.id = emitter.business_id ' .
+        'JOIN business AS receiver_business ON receiver_business.id = receiver.business_id ' .
+        'JOIN account AS owner ON owner.id = emitter_business.account_id ';
+
     public function __construct(
         private readonly \PDO $pdo
     ) {
@@ -56,22 +73,8 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     public function findByAccountIdAndNumber(Id $accountId, InvoiceNumber $invoiceNumber): InvoiceAggregate
     {
         $stmt = $this->pdo->prepare(
-            'SELECT invoice.*,
-               emitter.name as emitter_name, 
-               emitter.tax_name as emitter_tax_name,
-               emitter.tax_number as emitter_tax_id,
-               emitter.tax_address as emitter_tax_address,
-               emitter.tax_zip_code as emitter_tax_zip_code,
-               receiver.name as receiver_name,
-               receiver.tax_name as receiver_tax_name,
-               receiver.tax_number as receiver_tax_id,
-               receiver.tax_address as receiver_tax_address,
-               receiver.tax_zip_code as receiver_tax_zip_code
-            FROM invoice 
-            LEFT JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id 
-            LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id
-            JOIN account ON account.business_id = emitter.business_id
-            WHERE invoice.number = :number AND account.id = :account_id;'
+            self::SELECT_INVOICES .
+            'WHERE invoice.number = :number AND owner.id = :account_id AND owner.business_id = emitter_business.id'
         );
 
         $number = $invoiceNumber->number;
@@ -90,7 +93,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $invoiceLines = $this->getInvoiceLines($invoice);
         [$emitter, $receiver] = $this->buildTaxIdentities($result[0]);
 
-        return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver);
+        return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver, $result[0]['counterparty_name']);
     }
 
     public function findByEmitterTaxNumberAndInvoiceNumber(
@@ -99,23 +102,8 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         InvoiceNumber $invoiceNumber
     ): ?InvoiceAggregate {
         $stmt = $this->pdo->prepare(
-            'SELECT invoice.*, 
-       emitter.name as emitter_name, 
-       emitter.tax_name as emitter_tax_name,
-       emitter.tax_number as emitter_tax_id,
-       emitter.tax_address as emitter_tax_address,
-       emitter.tax_zip_code as emitter_tax_zip_code,
-       receiver.name as receiver_name,
-       receiver.tax_name as receiver_tax_name,
-       receiver.tax_number as receiver_tax_id,
-       receiver.tax_address as receiver_tax_address,
-       receiver.tax_zip_code as receiver_tax_zip_code
-                FROM invoice ' .
-            'LEFT JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
-            'LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ' .
-            'JOIN business AS emitter_business ON emitter_business.id = emitter.business_id ' .
-            'WHERE invoice.number = :number AND emitter.tax_number = :emitter_tax_id ' .
-            'AND emitter_business.account_id = :account_id;'
+            self::SELECT_INVOICES .
+            'WHERE invoice.number = :number AND emitter.tax_number = :emitter_tax_id AND owner.id = :account_id'
         );
         $number = $invoiceNumber->number;
         $stmt->bindParam(':number', $number);
@@ -133,7 +121,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $invoiceLines = $this->getInvoiceLines($invoice);
         [$emitter, $receiver] = $this->buildTaxIdentities($result[0]);
 
-        return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver);
+        return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver, $result[0]['counterparty_name']);
     }
 
     public function findLastEmittedByAccount(Id $accountId): ?Invoice
@@ -254,14 +242,12 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     {
         $emitter = new TaxIdentity(
             new Id($result['emitter_id']),
-            $result['emitter_name'],
             $result['emitter_tax_name'],
             $result['emitter_tax_id'],
             new Address($result['emitter_tax_address'], $result['emitter_tax_zip_code']),
         );
         $receiver = new TaxIdentity(
             new Id($result['receiver_id']),
-            $result['receiver_name'],
             $result['receiver_tax_name'],
             $result['receiver_tax_id'],
             new Address($result['receiver_tax_address'], $result['receiver_tax_zip_code']),
@@ -271,20 +257,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
 
     public function getByCriteria(InvoiceCriteria $criteria): array
     {
-        $query = 'SELECT invoice.*, 
-            emitter.name as emitter_name, 
-            emitter.tax_name as emitter_tax_name,
-            emitter.tax_number as emitter_tax_id,
-            emitter.tax_address as emitter_tax_address,
-            emitter.tax_zip_code as emitter_tax_zip_code,
-            receiver.name as receiver_name,
-            receiver.tax_name as receiver_tax_name,
-            receiver.tax_number as receiver_tax_id,
-            receiver.tax_address as receiver_tax_address,
-            receiver.tax_zip_code as receiver_tax_zip_code           
-            FROM invoice ' .
-            'LEFT JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
-            'LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ';
+        $query = self::SELECT_INVOICES;
 
         $stmt = $this->prepareStatement($criteria, $query);
 
@@ -301,6 +274,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
                 $lines,
                 $emitter,
                 $receiver,
+                $result['counterparty_name'],
             );
         }
 
@@ -311,7 +285,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     {
         $filters = [];
         if ($criteria->accountId() !== null) {
-            $filters[] = 'emitter.business_id IN (SELECT id FROM business WHERE account_id = :account_id) ';
+            $filters[] = 'owner.id = :account_id ';
         }
         if ($criteria->emitterTaxNumber() !== null) {
             $filters[] = 'emitter.tax_number = :emitter_tax_id ';

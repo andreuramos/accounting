@@ -113,14 +113,12 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             "Brewery",
             new TaxIdentity(
                 new Id(null),
-                "Brewery",
                 "Brewery SK",
                 "B076546546",
                 new Address("Camp Llarg 20", "07130"),
             ),
         ))->shouldBeCalledOnce()->willReturn(new TaxIdentity(
             new Id(7),
-            "Brewery",
             "Brewery SK",
             "B076546546",
             new Address("Camp Llarg 20", "07130"),
@@ -223,7 +221,6 @@ class ReceiveInvoiceUseCaseTest extends TestCase
     {
         return new TaxIdentity(
             new Id(1),
-            "Business",
             $string,
             $string,
             new Address("Street", "07001")

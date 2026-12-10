@@ -55,7 +55,6 @@ class SetUserTaxDataUseCaseTest extends TestCase
             new TaxIdentity(
                 new Id(null),
                 "Moixa Brewing",
-                "Moixa Brewing",
                 "B076546846",
                 new Address("Fake street 123", "07013"),
             ),
@@ -88,7 +87,6 @@ class SetUserTaxDataUseCaseTest extends TestCase
             "Moixa Brewing",
             new TaxIdentity(
                 new Id(3),
-                "Moixa Brewing",
                 "Moixa Brewing",
                 "B076546846",
                 new Address("Fake street 123", "07013"),

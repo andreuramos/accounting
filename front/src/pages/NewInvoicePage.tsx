@@ -211,7 +211,7 @@ export function NewInvoicePage() {
     const customer = customers.find((c) => c.receiver_tax_number === taxNumberValue);
     if (!customer) return;
     form.setValues({
-      customerName: customer.receiver_name,
+      customerName: customer.counterparty_name,
       customerTaxName: customer.receiver_tax_name,
       customerTaxNumber: customer.receiver_tax_number,
       customerAddress: customer.receiver_tax_address_street,
@@ -245,7 +245,7 @@ export function NewInvoicePage() {
                   (c): CustomerOption => ({
                     value: c.receiver_tax_number,
                     label: `${c.receiver_tax_name} · ${c.receiver_tax_number}`,
-                    name: c.receiver_name,
+                    name: c.counterparty_name,
                     taxName: c.receiver_tax_name,
                   }),
                 )}

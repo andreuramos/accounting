@@ -118,7 +118,7 @@ describe('InvoicesPage', () => {
             invoice(),
             invoice({
               invoice_number: '2026-00088',
-              receiver_name: 'Cafè Riutort',
+              counterparty_name: 'Cafè Riutort',
               receiver_tax_name: 'Riutort SL',
               receiver_tax_number: 'B07111111',
               base_amount_cents: 10000,

@@ -26,7 +26,8 @@ Most important first within each section. Each item: what and why, then open que
        `user.tax_identity_id`; ends cross-account visibility of invoices. Numbering per own
        business across its tax identities, checked in the application: the unique index on
        `(emitter_id, number)` no longer covers it once the own tax data change
-     - [ ] `TaxIdentity` without `name` (the display name comes from the business)
+     - [x] `TaxIdentity` without `name`: invoices are listed by `counterparty_name`, the current name
+       of the customer or supplier business
      - [ ] business detail and edit (`GET`/`PATCH /business/{id}`)
      - [ ] frontend: customer list and page, edit form, invoice form picking from `GET /business`
   2. **Account settings: default language.** A setting on the account (not the user), with its

@@ -61,7 +61,7 @@ class GetUserUseCaseTest extends TestCase
                 new Id(5),
                 new Id(2),
                 "Moixa",
-                new TaxIdentity(new Id(9), "Moixa", "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
+                new TaxIdentity(new Id(9), "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
             ));
 
         $result = $this->buildUseCase()($this->email);

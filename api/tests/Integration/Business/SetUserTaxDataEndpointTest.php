@@ -57,6 +57,5 @@ class SetUserTaxDataEndpointTest extends EndpointTest
     {
         parent::tearDown();
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM tax_identity WHERE name = "SET TAX DATA TEST"');
     }
 }

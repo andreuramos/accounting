@@ -75,7 +75,7 @@ class TaxIdentityResolverTest extends TestCase
             new Id($id),
             new Id(2),
             $name,
-            new TaxIdentity(new Id($id), $name, "Moix SL", "B07123456", new Address($street, "07001")),
+            new TaxIdentity(new Id($id), "Moix SL", "B07123456", new Address($street, "07001")),
         );
     }
 }

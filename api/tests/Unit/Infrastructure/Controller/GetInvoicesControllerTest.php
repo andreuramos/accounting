@@ -247,14 +247,12 @@ class GetInvoicesControllerTest extends AuthorizedControllerTest
             ],
             new TaxIdentity(
                 new Id(244),
-                "EMITTER INFORMAL NAME",
                 self::EMITTER_TAXNAME,
                 self::EMITTER_TAXNUMBER,
                 new Address("Emitter Street 1", "07001"),
             ),
             new TaxIdentity(
                 new Id(255),
-                "RECEIVER INFORMAL NAME",
                 self::RECEIVER_TAXNAME,
                 self::RECEIVER_TAXNUMBER,
                 new Address("Reception Street 1", "07002"),

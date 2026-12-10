@@ -37,7 +37,7 @@ class GetInvoiceEndpointTest extends EndpointTest
         $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
         $invoice = json_decode((string) $response->getBody(), true);
         $this->assertSame($this->invoiceNumber, $invoice['invoice_number']);
-        $this->assertSame('Detail customer', $invoice['receiver_name']);
+        $this->assertSame('Detail customer', $invoice['counterparty_name']);
         $this->assertSame(130, $invoice['equivalence_surcharge_amount_cents']);
         $this->assertSame(6380, $invoice['total_amount_cents']);
         $this->assertSame(['Capsa', 'Exempt course'], array_column($invoice['lines'], 'concept'));

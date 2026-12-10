@@ -174,7 +174,7 @@ describe('NewInvoicePage', () => {
         json([
           invoice(),
           invoice({
-            receiver_name: 'Cafè Riutort',
+            counterparty_name: 'Cafè Riutort',
             receiver_tax_name: 'Riutort SL',
             receiver_tax_number: 'B07111111',
           }),
@@ -192,7 +192,7 @@ describe('NewInvoicePage', () => {
   it('ignores accents when searching by business name', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET invoice': () => json([invoice({ receiver_name: 'Cafè Riutort' })]),
+      'GET invoice': () => json([invoice({ counterparty_name: 'Cafè Riutort' })]),
     });
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });

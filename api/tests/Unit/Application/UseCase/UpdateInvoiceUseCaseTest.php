@@ -98,8 +98,8 @@ class UpdateInvoiceUseCaseTest extends TestCase
                 $paidOn,
             ),
             [new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21))],
-            new TaxIdentity(new Id(1), "Moixa", "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
-            new TaxIdentity(new Id(2), "Atomic Garden", "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
+            new TaxIdentity(new Id(1), "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
+            new TaxIdentity(new Id(2), "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
         );
     }
 

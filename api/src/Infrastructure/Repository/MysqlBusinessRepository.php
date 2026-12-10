@@ -13,7 +13,7 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
 {
     private const SELECT_WITH_CURRENT_TAX_IDENTITY =
         'SELECT business.id, business.account_id, business.name, ' .
-        'tax_identity.id AS tax_identity_id, tax_identity.name AS tax_identity_name, ' .
+        'tax_identity.id AS tax_identity_id, ' .
         'tax_identity.tax_name, tax_identity.tax_number, tax_identity.tax_address, tax_identity.tax_zip_code ' .
         'FROM business ' .
         'JOIN tax_identity ON tax_identity.id = ' .
@@ -80,11 +80,10 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
     private function saveTaxIdentity(Id $businessId, TaxIdentity $taxIdentity): void
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO tax_identity (business_id, name, tax_name, tax_number, tax_address, tax_zip_code) ' .
-            'VALUES (:business_id, :name, :tax_name, :tax_number, :tax_address, :tax_zip_code)'
+            'INSERT INTO tax_identity (business_id, tax_name, tax_number, tax_address, tax_zip_code) ' .
+            'VALUES (:business_id, :tax_name, :tax_number, :tax_address, :tax_zip_code)'
         );
         $stmt->bindValue(':business_id', $businessId->getInt());
-        $stmt->bindValue(':name', $taxIdentity->name);
         $stmt->bindValue(':tax_name', $taxIdentity->taxName);
         $stmt->bindValue(':tax_number', $taxIdentity->taxNumber);
         $stmt->bindValue(':tax_address', $taxIdentity->taxAddress->street);
@@ -100,7 +99,6 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
             $row['name'],
             new TaxIdentity(
                 new Id($row['tax_identity_id']),
-                $row['tax_identity_name'],
                 $row['tax_name'],
                 $row['tax_number'],
                 new Address($row['tax_address'], $row['tax_zip_code']),

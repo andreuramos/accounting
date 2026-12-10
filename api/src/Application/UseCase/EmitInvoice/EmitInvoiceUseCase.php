@@ -124,7 +124,6 @@ class EmitInvoiceUseCase
             $command->customerName,
             new TaxIdentity(
                 new Id(null),
-                $command->customerName,
                 $command->customerTaxName,
                 $command->customerTaxNumber,
                 new Address($command->customerTaxAddress, $command->customerTaxZipCode),

@@ -24,7 +24,7 @@ class GetBusinessesUseCaseTest extends TestCase
                 new Id(5),
                 new Id(3),
                 "Bar Moix",
-                new TaxIdentity(new Id(9), "Bar Moix", "Moix SL", "B07123456", new Address("C Major 1", "07001")),
+                new TaxIdentity(new Id(9), "Moix SL", "B07123456", new Address("C Major 1", "07001")),
             ),
         ]);
 
