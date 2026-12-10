@@ -2,6 +2,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
+import type { Account } from '../api/account';
 import type { Business } from '../api/businesses';
 import type { Invoice } from '../api/invoices';
 import { setSession } from '../api/session';
@@ -68,6 +69,12 @@ export function renderWithProviders(ui: ReactElement) {
     </Providers>,
   );
 }
+
+export const account = (overrides: Partial<Account> = {}): Account => ({
+  iban: null,
+  default_language: 'es',
+  ...overrides,
+});
 
 export const business = (overrides: Partial<Business> = {}): Business => ({
   id: 5,

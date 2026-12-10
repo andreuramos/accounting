@@ -3,6 +3,7 @@
 namespace Test\Unit\Infrastructure\Validation;
 
 use App\Domain\Exception\InvalidArgumentException;
+use App\Domain\ValueObject\Language;
 use App\Infrastructure\Validation\RequestValidator;
 use PHPUnit\Framework\TestCase;
 
@@ -68,5 +69,23 @@ class RequestValidatorTest extends TestCase
             'number' => [7],
             'list' => [['Bar Moix']],
         ];
+    }
+
+    public function test_parses_a_language(): void
+    {
+        $this->assertSame(Language::Catalan, RequestValidator::optionalLanguage('language', ['language' => 'ca']));
+    }
+
+    public function test_a_missing_language_is_null(): void
+    {
+        $this->assertNull(RequestValidator::optionalLanguage('language', []));
+    }
+
+    public function test_rejects_an_unknown_language(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('language: must be one of es, ca, en');
+
+        RequestValidator::optionalLanguage('language', ['language' => 'fr']);
     }
 }

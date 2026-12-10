@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { json, mockApi, renderApp, taxData } from '../test/utils';
+import { account, json, mockApi, renderApp, taxData } from '../test/utils';
 
 const pngFile = (bytes = 4) => new File([new Uint8Array(bytes)], 'logo.png', { type: 'image/png' });
 const pngResponse = () => new Response('png', { headers: { 'Content-Type': 'image/png' } });
@@ -9,6 +9,7 @@ const noLogo = () => json({ error: 'the account has no logo' }, 404);
 const fileInput = () => document.querySelector<HTMLInputElement>('input[type=file]')!;
 
 const saveTaxDataButton = () => screen.getAllByRole('button', { name: 'Save' })[0];
+const saveLanguageButton = () => screen.getAllByRole('button', { name: 'Save' })[1];
 const saveIbanButton = () => screen.getAllByRole('button', { name: 'Save' }).at(-1)!;
 
 describe('SettingsPage', () => {
@@ -16,7 +17,7 @@ describe('SettingsPage', () => {
     let saved = false;
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: saved ? taxData : null }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'POST user/tax_data': () => {
         saved = true;
         return json([]);
@@ -45,7 +46,7 @@ describe('SettingsPage', () => {
     let stored = taxData;
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: stored }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'PATCH business/1': () => {
         stored = { ...taxData, tax_name: 'Moixa Beers SL' };
         return json({});
@@ -74,7 +75,7 @@ describe('SettingsPage', () => {
   it('explains when a customer or supplier has the new tax ID', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'PATCH business/1': () => json({ error: 'conflict' }, 409),
     });
     renderApp('/settings');
@@ -85,10 +86,29 @@ describe('SettingsPage', () => {
     expect(await screen.findByText('One of your customers or suppliers already has this tax ID.')).toBeInTheDocument();
   });
 
+  it('saves the default language of the invoices', async () => {
+    const calls = mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET account': () => json(account({ iban: 'ES9121000418450200051332' })),
+      'PATCH account': () => json([]),
+    });
+    renderApp('/settings');
+    const user = userEvent.setup({ delay: null });
+
+    const language = await screen.findByRole('textbox', { name: 'Default language' });
+    expect(language).toHaveValue('Spanish');
+    await user.click(language);
+    await user.click(await screen.findByRole('option', { name: 'Catalan' }));
+    await user.click(saveLanguageButton());
+
+    expect(await screen.findByText('Invoice language saved')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ default_language: 'ca' });
+  });
+
   it('shows the saved IBAN grouped by four', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: 'ES9121000418450200051332' }),
+      'GET account': () => json(account({ iban: 'ES9121000418450200051332' })),
     });
     renderApp('/settings');
 
@@ -98,7 +118,7 @@ describe('SettingsPage', () => {
   it('saves the IBAN', async () => {
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'PATCH account': () => json([]),
     });
     renderApp('/settings');
@@ -114,7 +134,7 @@ describe('SettingsPage', () => {
   it('removes the IBAN when the field is emptied', async () => {
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: 'ES9121000418450200051332' }),
+      'GET account': () => json(account({ iban: 'ES9121000418450200051332' })),
       'PATCH account': () => json([]),
     });
     renderApp('/settings');
@@ -130,7 +150,7 @@ describe('SettingsPage', () => {
   it('shows why an IBAN was rejected', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'PATCH account': () => json({ error: 'iban: IBAN check digits do not match' }, 400),
     });
     renderApp('/settings');
@@ -145,7 +165,7 @@ describe('SettingsPage', () => {
   it('shows the logo of the account', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'GET account/logo': () => pngResponse(),
     });
     renderApp('/settings');
@@ -158,7 +178,7 @@ describe('SettingsPage', () => {
     let uploaded = false;
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'GET account/logo': () =>
         uploaded ? pngResponse() : noLogo(),
       'PUT account/logo': () => {
@@ -181,7 +201,7 @@ describe('SettingsPage', () => {
   it('removes the logo', async () => {
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'GET account/logo': () =>
         calls.some((c) => c.method === 'DELETE')
           ? noLogo()
@@ -200,7 +220,7 @@ describe('SettingsPage', () => {
   it('rejects a logo that is not PNG or JPEG without sending it', async () => {
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'GET account/logo': noLogo,
     });
     renderApp('/settings');
@@ -216,7 +236,7 @@ describe('SettingsPage', () => {
   it('rejects a logo over 1 MB without sending it', async () => {
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
-      'GET account': () => json({ iban: null }),
+      'GET account': () => json(account()),
       'GET account/logo': noLogo,
     });
     renderApp('/settings');

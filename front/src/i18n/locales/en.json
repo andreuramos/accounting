@@ -24,6 +24,11 @@
     "loadFailed": "Could not load the data: {{message}}",
     "retry": "Retry"
   },
+  "languages": {
+    "es": "Spanish",
+    "ca": "Catalan",
+    "en": "English"
+  },
   "periods": {
     "year": "Year",
     "wholeYear": "Whole year",
@@ -139,6 +144,12 @@
     "setupHint": "You need these details before emitting your first invoice. You can edit them later.",
     "editHint": "Changes apply to new invoices, which continue your current numbering. The ones already issued keep the details they were issued with.",
     "taxNumberTaken": "One of your customers or suppliers already has this tax ID.",
+    "language": {
+      "title": "Invoice language",
+      "default": "Default language",
+      "hint": "The language your invoices will be written in.",
+      "saved": "Invoice language saved"
+    },
     "bankAccount": {
       "title": "Bank account",
       "iban": "IBAN",

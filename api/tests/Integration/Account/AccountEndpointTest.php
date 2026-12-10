@@ -12,14 +12,14 @@ class AccountEndpointTest extends EndpointTest
         $this->assertEquals(401, $this->client->patch('account')->getStatusCode());
     }
 
-    public function test_iban_is_empty_for_a_new_account(): void
+    public function test_a_new_account_has_no_iban_and_is_in_spanish(): void
     {
         $this->registerAndLogin();
 
         $response = $this->client->get('account', ['headers' => $this->authHeaders()]);
 
         $this->assertEquals(200, $response->getStatusCode());
-        $this->assertSame(['iban' => null], json_decode((string) $response->getBody(), true));
+        $this->assertSame(['iban' => null, 'default_language' => 'es'], json_decode((string) $response->getBody(), true));
     }
 
     public function test_sets_and_removes_the_iban(): void
@@ -47,6 +47,32 @@ class AccountEndpointTest extends EndpointTest
         $this->assertSame('ES9121000418450200051332', $this->getAccount()['iban']);
     }
 
+    public function test_each_setting_changes_without_the_other(): void
+    {
+        $this->registerAndLogin();
+
+        $this->assertEquals(200, $this->patchAccount(['iban' => 'ES9121000418450200051332'])->getStatusCode());
+        $this->assertEquals(200, $this->patchAccount(['default_language' => 'ca'])->getStatusCode());
+        $this->assertSame(
+            ['iban' => 'ES9121000418450200051332', 'default_language' => 'ca'],
+            $this->getAccount(),
+        );
+
+        $this->patchAccount(['iban' => null]);
+        $this->assertSame(['iban' => null, 'default_language' => 'ca'], $this->getAccount());
+    }
+
+    public function test_an_unknown_language_returns_400(): void
+    {
+        $this->registerAndLogin();
+
+        foreach (['fr', '', null, 1] as $language) {
+            $response = $this->patchAccount(['default_language' => $language]);
+            $this->assertEquals(400, $response->getStatusCode(), json_encode($language));
+        }
+        $this->assertSame('es', $this->getAccount()['default_language']);
+    }
+
     public function test_non_string_iban_returns_400(): void
     {
         $this->registerAndLogin();
@@ -54,7 +80,7 @@ class AccountEndpointTest extends EndpointTest
         $this->assertEquals(400, $this->patchAccount(['iban' => 1234])->getStatusCode());
     }
 
-    public function test_missing_iban_returns_400(): void
+    public function test_sending_no_setting_returns_400(): void
     {
         $this->registerAndLogin();
 

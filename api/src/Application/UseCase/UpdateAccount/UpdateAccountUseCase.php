@@ -15,8 +15,16 @@ class UpdateAccountUseCase
     public function __invoke(UpdateAccountCommand $command): void
     {
         $account = $this->accountRepository->getByIdOrFail($command->accountId);
-        $iban = null === $command->iban ? null : new Iban($command->iban);
+        if (null !== $command->iban) {
+            $account = $account->withIban(new Iban($command->iban));
+        }
+        if ($command->removeIban) {
+            $account = $account->withIban(null);
+        }
+        if (null !== $command->defaultLanguage) {
+            $account = $account->withDefaultLanguage($command->defaultLanguage);
+        }
 
-        $this->accountRepository->save($account->withIban($iban));
+        $this->accountRepository->save($account);
     }
 }

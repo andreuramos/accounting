@@ -34,19 +34,21 @@ Most important first within each section. Each item: what and why, then open que
      - [x] invoice list filtered by `direction` (`emitted` or `received`) instead of the current own
        tax number, which would hide the invoices issued with a previous one
      - [x] own tax data edited from the settings page (`GET /user` gives the id of the own business)
-  2. **Account settings: default language.** A setting on the account (not the user), with its
-     section in the settings page. New customers get it unless the invoice form says otherwise.
+  2. **Languages.** Spanish, Catalan and English. Steps:
+     - [x] default language of the account (not the user), with its section in the settings page;
+       Spanish until changed, the language of the PDF today
+     - [ ] language of a customer: on the business page, and in the invoice form when creating one.
+       Optional: without one, the account's default applies, also when it changes later
   3. **Translated invoice PDF.** Template strings in translation files, one per language, picked
      from the customer's language when rendering. Dates and amounts formatted for that language.
+     The language is only read when rendering, not stored on the invoice: a change does not touch
+     the PDFs already rendered, unless the CLI command renders them again.
   Open questions:
-  - Which languages? (Spanish, Catalan, English?)
   - Legal: Spanish invoices may be issued in other languages, but the tax agency can ask for a
     translation. Check whether a bilingual invoice (Spanish plus the customer's language) is
     preferable.
   - Only documents, or the app's own interface language as well? The UI is English-only today
     (i18next is already in place, so adding languages there is cheap).
-  - Should invoices already emitted keep their language if the customer's language changes later?
-    (Proposal: yes, store the language on each invoice when emitting it.)
   - Related: for an existing business, the backend keeps the stored name and address and ignores
     what is typed in the invoice form (`TaxIdentityResolver`; the form warns about it and links to
     the business page, the place to update them).

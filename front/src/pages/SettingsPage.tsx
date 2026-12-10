@@ -5,6 +5,7 @@ import {
   Group,
   Image,
   Paper,
+  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -20,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import {
   deleteLogo,
   formatIban,
+  LANGUAGES,
   LOGO_MAX_BYTES,
   LOGO_TYPES,
   updateAccount,
@@ -43,6 +45,7 @@ export function SettingsPage() {
       {user.isError && <QueryError error={user.error} onRetry={() => user.refetch()} />}
       {user.isSuccess && <TaxDataForm taxData={user.data.tax_data} />}
       <LogoSection />
+      <LanguageSection />
       <BankAccountSection />
     </>
   );
@@ -124,6 +127,54 @@ function useObjectUrl(blob: Blob | null) {
   }, [blob]);
 
   return url;
+}
+
+function LanguageSection() {
+  const { t } = useTranslation();
+  const account = useAccount();
+
+  return (
+    <Stack maw={720} mt="xl">
+      <Title order={3}>{t('settings.language.title')}</Title>
+      {account.isError && <QueryError error={account.error} onRetry={() => account.refetch()} />}
+      {account.isSuccess && <LanguageForm account={account.data} />}
+    </Stack>
+  );
+}
+
+function LanguageForm({ account }: { account: Account }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const form = useForm({ initialValues: { default_language: account.default_language } });
+  const mutation = useMutation({
+    mutationFn: updateAccount,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.account });
+      notifications.show({ color: 'green', message: t('settings.language.saved') });
+    },
+  });
+
+  return (
+    <form onSubmit={form.onSubmit((values) => mutation.mutate(values))} noValidate>
+      <Stack>
+        {mutation.isError && <Alert color="red">{t('settings.failed', { message: mutation.error.message })}</Alert>}
+        <Paper withBorder radius="md" p="lg">
+          <Select
+            label={t('settings.language.default')}
+            description={t('settings.language.hint')}
+            data={LANGUAGES.map((language) => ({ value: language, label: t(`languages.${language}`) }))}
+            allowDeselect={false}
+            {...form.getInputProps('default_language')}
+          />
+        </Paper>
+        <Group justify="flex-end">
+          <Button type="submit" loading={mutation.isPending}>
+            {t('common.save')}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
 }
 
 function BankAccountSection() {

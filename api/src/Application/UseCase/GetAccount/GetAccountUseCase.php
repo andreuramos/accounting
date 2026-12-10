@@ -17,6 +17,7 @@ class GetAccountUseCase
 
         return [
             'iban' => $account->iban?->value,
+            'default_language' => $account->defaultLanguage->value,
         ];
     }
 }

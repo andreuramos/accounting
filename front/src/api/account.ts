@@ -1,13 +1,17 @@
 import { ApiError, request, requestJson } from './client';
 
+export const LANGUAGES = ['es', 'ca', 'en'] as const;
+export type Language = (typeof LANGUAGES)[number];
+
 export interface Account {
   iban: string | null;
+  default_language: Language;
 }
 
 export const getAccount = () => requestJson<Account>('account');
 
-export const updateAccount = (account: Account) =>
-  requestJson<unknown>('account', { method: 'PATCH', body: account });
+export const updateAccount = (changes: Partial<Account>) =>
+  requestJson<unknown>('account', { method: 'PATCH', body: changes });
 
 export const LOGO_MAX_BYTES = 1024 * 1024;
 export const LOGO_TYPES = ['image/png', 'image/jpeg'];
