@@ -22,20 +22,46 @@ Most important first within each section. Each item: what and why, then open que
     amounts, which are easy to get wrong. Balances and reports become one query.
   - Payment status comes from the payment-status item (`paid_on`, and a due date), on the invoice
     when there is one, on the transaction when there is not.
+  - VAT lives only in invoice lines. The breakdown per rate (base and VAT at 21%, 10%, 4%, 0%) is
+    computed by grouping an invoice's lines, the same for emitted and received invoices; it is not
+    stored on the transaction, which keeps the base amount and its invoice. The computation belongs
+    to the tax forms foundation.
+  - An expense without an invoice has no VAT: VAT is only deductible with an invoice. A ticket
+    showing the account's tax number and the VAT amount is a simplified invoice, and deductible:
+    it is recorded as a received invoice with its supplier.
+  - Deductible for income tax, yes or no, per expense: a flag on the transaction, chosen by the
+    user, not derived. Defaults: deductible with an invoice, not deductible without one; editable
+    either way, with an optional reason ("no invoice", "personal vehicle"). Non-deductible
+    expenses are listed and count for the real profit, but tax form totals leave them out; the
+    app can show both the real profit (all expenses) and the taxable one (deductible only).
+    Examples: gas for the personal vehicle used for deliveries, a fair fee paid to an association
+    that sends no invoice. VAT needs no flag: only received invoices carry it.
   Proposed parts:
   1. Done: **merge income and expense into `transaction`**.
   2. **Received invoices like emitted ones:** several lines, a VAT percent per line (as in the emit
      form), the supplier picked from previous ones. Replaces the single-line `invoice/receive`.
+     Also a flag per received invoice for capital goods (bienes de inversión) against current
+     purchases, which form 303 asks for separately. The withholding of a professional's invoice
+     comes with the withholding item.
   3. **Attachments:** upload a PDF or a picture (JPEG, PNG, and HEIC, which iPhones use) to an
      expense or received invoice. Stored outside the web root, size limit, type checked from the
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
   4. **Frontend:** an expenses list (filters: period, supplier, paid or due, with or without
-     invoice), a form (without invoice: date, concept, amount, VAT; with invoice: the full
-     received invoice), and a detail page with the file.
+     invoice, deductible or not), a form (without invoice: date, concept, amount, no VAT,
+     deductible; with invoice: the full received invoice), and a detail page with the file.
+  Decided (2026-12-11):
+  - Suppliers from other EU countries charge Spanish VAT, so every received invoice is a domestic
+    one: no VAT regime per invoice (EU acquisitions, imports, reverse charge) and no form 349. If a
+    supplier ever invoices without Spanish VAT, that is new work.
+  - All VAT on expenses is fully deductible: no deductible percentage per line (cars at 50%,
+    pro rata). Fuel for a vehicle used both privately and for the business would be the
+    exception (usually presumed 50% deductible for VAT); not relevant while it is recorded as not
+    deductible.
+  - Some expenses are recorded but not deductible: see the deductible flag above. To check with
+    the tax advisor: an association that charges no VAT generally still has to issue an invoice
+    (or a receipt with its tax number), which could make the fair fee deductible for income tax.
   Open questions:
-  - VAT is only deductible with a full invoice; a simplified one (ticket) has limits. Should an
-    expense without invoice record VAT at all, or only a total? Affects form 303.
   - Categories (rent, supplies, travel, materials…) for reports and the income tax return, or not
     for now?
   - Suppliers are businesses of the account, like customers (`GET /business`): a supplier page can reuse the customer one.
@@ -234,11 +260,17 @@ Most important first within each section. Each item: what and why, then open que
   unpaid after it is recorded: today `paid_on` can only be given when receiving it.
 
 - **Income tax withholding (retención de IRPF) on invoices.** Size: medium to large. A
-  withholding rate per invoice (common ones: 15%, 7% for the first years of activity, 19% for
-  rentals), subtracted from the total the customer pays: total = base + VAT + surcharge −
-  withholding. Emitted invoices (customers who withhold from you) and received ones (professionals
-  you withhold from). Needed by forms 130, 111 and 190. Same shape as the equivalence surcharge
-  item; worth designing both together. Open: per invoice or per line (normally per invoice)?
+  withholding rate per invoice, applied to the base and subtracted from the total paid: total =
+  base + VAT + surcharge − withholding. Per invoice, not per line. Same shape as the equivalence
+  surcharge item; worth designing both together.
+  - Received invoices: the business sometimes pays professionals whose invoices carry a
+    withholding (usually 15%, or 7% in their first years). It pays them base + VAT − withholding,
+    and owes the withheld amount to the Tax Agency: forms 111 (quarterly) and 190 (annual).
+  - Emitted invoices: customers who withhold from the business; reduces the form 130 payments.
+  - A type next to the rate, since it decides the form: professional services (111, 190) or rent
+    (115, 180). Rent does not apply today (no premises rented), so only professional services
+    for now.
+  - The expense stays the base amount: the withholding is owed to the Tax Agency, not a lower cost.
 
 ### Tax Agency forms
 
@@ -248,9 +280,15 @@ invoices and transactions add up to it, with links). It is a guide for filling t
 filing: nothing is sent to the Tax Agency.
 
 Open questions for all of them:
-- **Is the business a self-employed person (autónomo) or a company (SL)?** It decides which forms
-  apply: 130 is only for self-employed people in direct estimation; a company pays corporate tax
-  instead (forms 200 and 202), which is not in the list. Fixture data uses "Moixa Brewing SL".
+- Decided (2026-12-11): **the business is a self-employed person (autónomo) in normal direct
+  estimation (estimación directa normal)**, filing form 130 quarterly. Not a company, so corporate
+  tax (forms 200 and 202) does not apply; not in modules, so no form 131. Fixture data still uses
+  "Moixa Brewing SL".
+  - Hard-to-justify expenses (gastos de difícil justificación) do not apply: that allowance is
+    only for simplified direct estimation. It is a flat percentage of the net profit with a yearly
+    cap (5% and €2,000 for years; reported as 10% and €3,000 for 2026, not verified in the BOE),
+    with no expenses behind it. If the business ever moves to simplified direct estimation, it
+    goes into the form 130 and annual return guides, with the rate and cap kept per year.
 - Should the page also produce the Tax Agency's import file where one exists (as the 303 code
   tried), or is the guide enough?
 - Each form's boxes are checked against the Tax Agency's instructions for the year before it is
@@ -265,7 +303,9 @@ Open questions for all of them:
   endpoint cannot work. Replaced by this.
 - **Form 303: quarterly VAT return.** Size: medium. Accrued VAT from emitted invoices, by rate
   (21%, 10%, 4%, plus 0%/exempt), equivalence surcharge collected, deductible VAT from received
-  invoices; result, compensation of previous periods' credit. Needs: received invoices with VAT per
+  invoices (as far as known, a total base and VAT split by current purchases and capital goods,
+  not by rate; the split by rate is for the received invoices record book and form 390); result,
+  compensation of previous periods' credit. Needs: received invoices with VAT per
   line (expenses item), equivalence surcharge item. The only form with all its basic data almost
   available today.
 - **Form 390: annual VAT summary.** Size: medium, once 303 exists. The four quarters of 303 added
@@ -274,7 +314,8 @@ Open questions for all of them:
 - **Form 130: quarterly income tax prepayment (self-employed).** Size: medium. Year-to-date income
   minus deductible expenses, 20% of the result, minus income tax withheld by customers, minus the
   previous quarters' payments. Needs: deductible expenses (expenses item, likely with categories),
-  income tax withholding on emitted invoices (see below). Only if the business is self-employed.
+  income tax withholding on emitted invoices (see below). Filed quarterly today. Only deductible expenses count (the
+  deductible flag of the expenses item).
 - **Form 111: quarterly income tax withheld from others.** Size: medium to large. Income tax the
   business withheld when paying professionals (their invoices carry a withholding, e.g. 15%) and
   employees' wages, to be paid to the Tax Agency. Needs: withholding on received invoices; payroll
