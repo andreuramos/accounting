@@ -112,6 +112,28 @@ Most important first within each section. Each item: what and why, then open que
   Open question: is step 5 worth it for this app, or is the transaction (step 2) enough, keeping
   the queue for side effects outside the database (PDFs, emails)?
 
+- **Business page: data shown read-only, edited on demand.** Size: small. Today `BusinessPage`
+  opens straight into an editable form, so a stray keystroke and a save change a customer's tax
+  data (which adds a new `TaxIdentity`). Show the data as a static card (name, tax name, tax
+  number, address, language) with an edit icon; the icon switches the card to the current form,
+  with Save and Cancel, and back to the card after saving. Frontend only.
+  Open question: the same treatment for the own tax data in the settings page (`TaxDataForm`)?
+
+- **Customers list: invoicing summary per business.** Size: small to medium. In
+  `BusinessesPage`, three more columns: date of the last invoice, number of invoices and total
+  invoiced. Today `GET /business` returns only the business and its current tax identity.
+  Computed in the query (invoices belong to a business through the `TaxIdentity` they were issued
+  with, so every tax identity of the business counts), added to each item as `last_invoice_date`,
+  `invoice_count` and `invoiced_cents`, not stored. Sortable columns would make it useful to find
+  the best or the dormant customers.
+  Open questions:
+  - Total with VAT (what the customer paid) or the base (what counts as income)? Proposal: the
+    base, as incomes are.
+  - The list mixes customers and suppliers: for a supplier, count the invoices received from it
+    (total spent), or show the columns only for emitted invoices? Possibly a customers / suppliers
+    filter.
+  - All time, or the selected period (year)?
+
 ## Later
 
 - **`ops/prod.conf` serves every file under `api/`.** Size: small. Not urgent: nothing is deployed
