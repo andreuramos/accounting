@@ -17,7 +17,10 @@ services:
       - backend-network
 
   api-test:
-    build: ./api
+    build:
+      context: ./api
+      args:
+        UID: "${UID:-1000}"
     volumes:
       - ./api:/api
     depends_on:

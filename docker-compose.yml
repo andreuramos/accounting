@@ -35,7 +35,10 @@ services:
       timeout: 1s
 
   api:
-    build: ./api
+    build:
+      context: ./api
+      args:
+        UID: "${UID:-1000}"
     volumes:
       - ./api:/api
     depends_on:
@@ -53,7 +56,10 @@ services:
       ENV: "DEV"
 
   worker:
-    build: ./api
+    build:
+      context: ./api
+      args:
+        UID: "${UID:-1000}"
     command: ["php", "config/worker.php"]
     restart: always
     volumes:

@@ -289,10 +289,12 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: invoice PDF in the customer's language, or else the account's default (Spanish, Catalan,
-  English): texts in `InvoiceTemplate/translations`, dates and amounts in `LocalizedFormatter`.
-  The language is read when rendering, not stored on the invoice: changing it leaves the PDFs
-  already rendered as they are, unless the CLI command renders them again
+- fix: the PHP image takes the host's uid (`UID` build arg, exported by the Makefile), so
+  the API can write to `api/tmp` on hosts whose user isn't 1000, such as the GitHub Actions runner
+- `8160c344` feat: invoice PDF in the customer's language, or else the account's default
+  (Spanish, Catalan, English): texts in `InvoiceTemplate/translations`, dates and amounts in
+  `LocalizedFormatter`. The language is read when rendering, not stored on the invoice: changing
+  it leaves the PDFs already rendered as they are, unless the CLI command renders them again
 - `5e32a388`, `9f3adefb` feat: default invoice language in the account settings, and an optional one
   per customer (business page, and the invoice form when the customer is new, because the PDF is
   rendered right after emitting)
