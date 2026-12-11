@@ -4,27 +4,28 @@ namespace App\Application\UseCase\ReceiveInvoice;
 
 use App\Application\Service\TaxIdentityResolver;
 use App\Domain\Entities\Business;
-use App\Domain\Entities\Expense;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Entities\TaxIdentity;
+use App\Domain\Entities\Transaction;
 use App\Domain\Exception\InvoiceAlreadyExistsException;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
-use App\Domain\Repository\ExpenseRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\Percentage;
+use App\Domain\ValueObject\TransactionDirection;
 
 class ReceiveInvoiceUseCase
 {
     public function __construct(
         private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
-        private readonly ExpenseRepositoryInterface $expenseRepository,
+        private readonly TransactionRepositoryInterface $transactionRepository,
     ) {
     }
 
@@ -60,15 +61,16 @@ class ReceiveInvoiceUseCase
             throw new InvoiceAlreadyExistsException($command->provider_tax_number, $invoice->invoiceNumber);
         }
 
-        $expense = new Expense(
+        $expense = new Transaction(
             new Id(null),
             $command->user->accountId(),
+            TransactionDirection::Expense,
             new Money($command->amount),
             $command->description,
             new \DateTime($command->date),
             $invoice_id,
         );
-        $this->expenseRepository->save($expense);
+        $this->transactionRepository->save($expense);
     }
 
     private function guardInvoiceDoesNotYetExist(ReceiveInvoiceCommand $command): void

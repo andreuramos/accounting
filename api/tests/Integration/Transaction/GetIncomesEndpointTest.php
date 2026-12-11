@@ -32,11 +32,35 @@ class GetIncomesEndpointTest extends EndpointTest
         $this->assertEquals('2023-05-01', $returnedIncome['date']);
     }
 
+    public function test_does_not_return_expenses()
+    {
+        $this->registerUser($this->email, "123");
+        $this->login($this->email, "123");
+        foreach (['income', 'expense'] as $direction) {
+            $this->client->post($direction, [
+                'body' => json_encode([
+                    'amount' => 100,
+                    'description' => "test_returns_only_$direction",
+                    'date' => '2026-12-01'
+                ], JSON_THROW_ON_ERROR),
+                'headers' => ['Authorization' => 'Bearer ' . $this->authToken]
+            ]);
+        }
+
+        $response = $this->client->get('income', [
+            'headers' => ['Authorization' => "Bearer " . $this->authToken,]
+        ]);
+
+        $returnedIncomes = json_decode($response->getBody(), true);
+        $this->assertEquals(['test_returns_only_income'], array_column($returnedIncomes, 'description'));
+    }
+
     public function tearDown(): void
     {
         parent::tearDown();
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM income WHERE description = "test_returns_created_income"');
+        $this->pdo->query('DELETE FROM transaction WHERE description = "test_returns_created_income"');
+        $this->pdo->query('DELETE FROM transaction WHERE description LIKE "test_returns_only_%"');
 
     }
 }

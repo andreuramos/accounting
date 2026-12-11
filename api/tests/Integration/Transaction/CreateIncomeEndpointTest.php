@@ -43,6 +43,6 @@ class CreateIncomeEndpointTest extends EndpointTest
     {
         parent::tearDown();
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM income WHERE description="test_income_created"');
+        $this->pdo->query('DELETE FROM transaction WHERE description="test_income_created"');
     }
 }

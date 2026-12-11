@@ -2,19 +2,18 @@
 
 require_once './vendor/autoload.php';
 
-use App\Infrastructure\Controller\CreateExpenseController;
-use App\Infrastructure\Controller\CreateIncomeController;
+use App\Domain\ValueObject\TransactionDirection;
+use App\Infrastructure\Controller\CreateTransactionController;
 use App\Infrastructure\Controller\DeleteAccountLogoController;
 use App\Infrastructure\Controller\EmitInvoiceController;
 use App\Infrastructure\Controller\GetAccountController;
 use App\Infrastructure\Controller\GetAccountLogoController;
 use App\Infrastructure\Controller\GetBusinessController;
 use App\Infrastructure\Controller\GetBusinessesController;
-use App\Infrastructure\Controller\GetExpensesController;
-use App\Infrastructure\Controller\GetIncomesController;
 use App\Infrastructure\Controller\GetInvoiceController;
 use App\Infrastructure\Controller\GetInvoicePdfController;
 use App\Infrastructure\Controller\GetInvoicesController;
+use App\Infrastructure\Controller\GetTransactionsController;
 use App\Infrastructure\Controller\GetUserController;
 use App\Infrastructure\Controller\LoginController;
 use App\Infrastructure\Controller\Manual303FormController;
@@ -70,24 +69,28 @@ $routes = [
         'method' => 'GET'
     ], [
         'path' => '/expense',
-        'controller' => GetExpensesController::class,
-        'method' => 'GET'
+        'controller' => GetTransactionsController::class,
+        'method' => 'GET',
+        'defaults' => ['direction' => TransactionDirection::Expense->value],
     ], [
         'path' => '/expense',
-        'controller' => CreateExpenseController::class,
-        'method' => 'POST'
+        'controller' => CreateTransactionController::class,
+        'method' => 'POST',
+        'defaults' => ['direction' => TransactionDirection::Expense->value],
     ], [
         'path' => '/form/303',
         'controller' => Manual303FormController::class,
         'method' => 'POST',
     ], [
         'path' => '/income',
-        'controller' => GetIncomesController::class,
-        'method' => 'GET'
+        'controller' => GetTransactionsController::class,
+        'method' => 'GET',
+        'defaults' => ['direction' => TransactionDirection::Income->value],
     ], [
         'path' => '/income',
-        'controller' => CreateIncomeController::class,
+        'controller' => CreateTransactionController::class,
         'method' => 'POST',
+        'defaults' => ['direction' => TransactionDirection::Income->value],
     ],[
         'path' => '/invoice',
         'controller' => GetInvoicesController::class,
@@ -144,7 +147,7 @@ $routesCollection = new RouteCollection();
 foreach ($routes as $route) {
     $name = $route['path'] . '_' . $route['method'];
     $routesCollection->add($name, (new Route(
-        $route['path'], ['controller' => $route['controller']]
+        $route['path'], ['controller' => $route['controller'], ...($route['defaults'] ?? [])]
     ))->setMethods($route['method']));
 }
 

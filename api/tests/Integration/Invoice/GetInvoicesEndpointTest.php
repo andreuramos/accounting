@@ -145,8 +145,7 @@ class GetInvoicesEndpointTest extends EndpointTest
         $taxIdentities = 'SELECT id FROM tax_identity WHERE tax_number IN ("' . implode('", "', self::TAX_NUMBERS) . '")';
         $invoices = "SELECT id FROM invoice WHERE emitter_id IN ($taxIdentities) OR receiver_id IN ($taxIdentities)";
         $this->pdo->query("DELETE FROM invoice_line WHERE invoice_id IN ($invoices)");
-        $this->pdo->query("DELETE FROM income WHERE invoice_id IN ($invoices)");
-        $this->pdo->query("DELETE FROM expense WHERE invoice_id IN ($invoices)");
+        $this->pdo->query("DELETE FROM transaction WHERE invoice_id IN ($invoices)");
         $this->pdo->query("DELETE FROM invoice WHERE emitter_id IN ($taxIdentities) OR receiver_id IN ($taxIdentities)");
         $this->deleteUser($this->email);
         $this->deleteUser($this->otherEmail());

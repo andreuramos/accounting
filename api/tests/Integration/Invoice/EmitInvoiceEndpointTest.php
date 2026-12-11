@@ -131,11 +131,11 @@ class EmitInvoiceEndpointTest extends EndpointTest
         $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
         $this->invoiceNumber = json_decode((string) $response->getBody(), true)['invoice_number'];
         $stmt = $this->pdo->prepare(
-            'SELECT income.amount FROM income JOIN invoice ON invoice.id = income.invoice_id
+            'SELECT income.amount FROM transaction AS income JOIN invoice ON invoice.id = income.invoice_id
             JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id
             JOIN account ON account.business_id = emitter.business_id
             JOIN user ON user.account_id = account.id
-            WHERE invoice.number = :number AND user.email = :email'
+            WHERE invoice.number = :number AND user.email = :email AND income.direction = "income"'
         );
         $stmt->execute([':number' => $this->invoiceNumber, ':email' => $this->email]);
         $this->assertEquals(3500, $stmt->fetchColumn());
@@ -180,7 +180,7 @@ class EmitInvoiceEndpointTest extends EndpointTest
         $this->pdo->query('DELETE FROM tax_identity WHERE tax_number = "EMIT0012300TEST";');
         if ($this->invoiceNumber) {
             $this->pdo->query('DELETE FROM invoice_line WHERE invoice_id IN (SELECT id from invoice WHERE number="'. $this->invoiceNumber.'")');
-            $this->pdo->query('DELETE FROM income WHERE invoice_id IN (SELECT id FROM invoice WHERE number="' . $this->invoiceNumber . '")');
+            $this->pdo->query('DELETE FROM transaction WHERE invoice_id IN (SELECT id FROM invoice WHERE number="' . $this->invoiceNumber . '")');
             $this->pdo->query('DELETE FROM invoice WHERE number = "'.$this->invoiceNumber.'"');
         }
     }
@@ -214,7 +214,7 @@ class EmitInvoiceEndpointTest extends EndpointTest
         $this->assertNotFalse($invoice_id);
         $this->assertArrayHasKey('id', $invoice_id);
         
-        $income_stmt = $this->pdo->prepare('SELECT * FROM income WHERE invoice_id = :invoice_id;');
+        $income_stmt = $this->pdo->prepare('SELECT * FROM transaction WHERE invoice_id = :invoice_id AND direction = "income";');
         $income_stmt->bindParam(':invoice_id', $invoice_id['id']);
         $income_stmt->execute();
         $income = $income_stmt->fetch();

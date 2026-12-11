@@ -6,19 +6,20 @@ use App\Application\Service\TaxIdentityResolver;
 use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceCommand;
 use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceUseCase;
 use App\Domain\Entities\Business;
-use App\Domain\Entities\Expense;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Entities\TaxIdentity;
+use App\Domain\Entities\Transaction;
 use App\Domain\Entities\User;
 use App\Domain\Exception\InvoiceAlreadyExistsException;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Exception\TaxIdentityNotFoundException;
-use App\Domain\Repository\ExpenseRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Email;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceNumber;
+use App\Domain\ValueObject\TransactionDirection;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -29,7 +30,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
 
     private $taxIdentityResolver;
     private $invoiceAggregateRepository;
-    private $expenseRepository;
+    private $transactionRepository;
     private User $user;
     private ReceiveInvoiceCommand $command;
     
@@ -37,7 +38,8 @@ class ReceiveInvoiceUseCaseTest extends TestCase
     {
         $this->taxIdentityResolver = $this->prophesize(TaxIdentityResolver::class);
         $this->invoiceAggregateRepository = $this->prophesize(InvoiceAggregateRepositoryInterface::class);
-        $this->expenseRepository = $this->prophesize(ExpenseRepositoryInterface::class);
+        $this->transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
+        $this->transactionRepository->save(Argument::any())->willReturn(new Id(1));
         $this->user = new User(new Id(1), new Email('a@b.com'), "");
         $this->user->setAccountId(new Id(2));
         $this->command = new ReceiveInvoiceCommand(
@@ -79,7 +81,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             ->willReturn($this->buildTaxIdentity("B076546546"));
         $this->invoiceAggregateRepository->save(Argument::any())
             ->willThrow(new InvoiceNumberAlreadyTakenException(new InvoiceNumber("20230000232")));
-        $this->expenseRepository->save(Argument::any())->shouldNotBeCalled();
+        $this->transactionRepository->save(Argument::any())->shouldNotBeCalled();
 
         $this->expectException(InvoiceAlreadyExistsException::class);
 
@@ -200,8 +202,11 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $this->invoiceAggregateRepository
             ->save(Argument::any())
             ->willReturn(new Id(23));
-        $this->expenseRepository
-            ->save(Argument::type(Expense::class))
+        $this->transactionRepository
+            ->save(Argument::that(
+                fn (Transaction $transaction) => $transaction->direction === TransactionDirection::Expense
+                    && $transaction->invoiceId == new Id(23)
+            ))
             ->shouldBeCalled();
         $useCase = $this->buildUseCase();
 
@@ -213,7 +218,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         return new ReceiveInvoiceUseCase(
             $this->taxIdentityResolver->reveal(),
             $this->invoiceAggregateRepository->reveal(),
-            $this->expenseRepository->reveal(),
+            $this->transactionRepository->reveal(),
         );
     }
 

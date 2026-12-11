@@ -58,7 +58,7 @@ class GetInvoiceEndpointTest extends EndpointTest
     {
         if ($this->invoiceNumber) {
             $this->pdo->query('DELETE FROM invoice_line WHERE invoice_id IN (SELECT id FROM invoice WHERE number="' . $this->invoiceNumber . '")');
-            $this->pdo->query('DELETE FROM income WHERE invoice_id IN (SELECT id FROM invoice WHERE number="' . $this->invoiceNumber . '")');
+            $this->pdo->query('DELETE FROM transaction WHERE invoice_id IN (SELECT id FROM invoice WHERE number="' . $this->invoiceNumber . '")');
             $this->pdo->query('DELETE FROM invoice WHERE number = "' . $this->invoiceNumber . '"');
         }
         $this->deleteUser($this->email);

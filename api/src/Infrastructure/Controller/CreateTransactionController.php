@@ -2,22 +2,22 @@
 
 namespace App\Infrastructure\Controller;
 
-use App\Application\UseCase\CreateIncome\CreateIncomeCommand;
-use App\Application\UseCase\CreateIncome\CreateIncomeUseCase;
-use App\Domain\Exception\MissingMandatoryParameterException;
+use App\Application\UseCase\CreateTransaction\CreateTransactionCommand;
+use App\Application\UseCase\CreateTransaction\CreateTransactionUseCase;
 use App\Domain\Repository\UserRepositoryInterface;
+use App\Domain\ValueObject\TransactionDirection;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
 use Symfony\Component\HttpFoundation\Request;
 
-class CreateIncomeController extends AuthorizedController
+class CreateTransactionController extends AuthorizedController
 {
     protected const MANDATORY_PARAMETERS = ['amount', 'description', 'date'];
 
     public function __construct(
         JWTDecoder $tokenDecoder,
         UserRepositoryInterface $userRepository,
-        private readonly CreateIncomeUseCase $createIncomeUseCase,
+        private readonly CreateTransactionUseCase $createTransactionUseCase,
     ) {
         parent::__construct($tokenDecoder, $userRepository);
     }
@@ -25,22 +25,17 @@ class CreateIncomeController extends AuthorizedController
     public function __invoke(Request $request): ApiResponse
     {
         $this->auth($request);
-        $requestContent = json_decode($request->getContent(), true);
+        $requestContent = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $this->guardMandatoryParameters($requestContent);
 
-        $command = new CreateIncomeCommand(
-            $this->authUser,
+        $createdId = ($this->createTransactionUseCase)(new CreateTransactionCommand(
             $this->authUser->accountId(),
-            $requestContent['amount'],
+            TransactionDirection::from($request->attributes->get('direction')),
+            (int) $requestContent['amount'],
             $requestContent['description'],
             $requestContent['date'],
-        );
-        $createdId = ($this->createIncomeUseCase)($command);
+        ));
 
-        return new ApiResponse(
-            [
-            'id' => $createdId->getInt()
-            ]
-        );
+        return new ApiResponse(['id' => $createdId->getInt()]);
     }
 }

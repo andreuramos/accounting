@@ -23,12 +23,13 @@ class CreateExpenseEndpointTest extends EndpointTest
         ]);
 
         $this->assertEquals(200, $response->getStatusCode());
+        $this->assertArrayHasKey('id', json_decode($response->getBody(), true));
     }
 
     public function tearDown(): void
     {
         parent::tearDown();
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM expense WHERE description="test_expense_created";');
+        $this->pdo->query('DELETE FROM transaction WHERE description="test_expense_created";');
     }
 }

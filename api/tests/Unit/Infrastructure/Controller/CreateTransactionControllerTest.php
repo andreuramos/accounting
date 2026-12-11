@@ -1,0 +1,94 @@
+<?php
+
+namespace Test\Unit\Infrastructure\Controller;
+
+use App\Application\UseCase\CreateTransaction\CreateTransactionCommand;
+use App\Application\UseCase\CreateTransaction\CreateTransactionUseCase;
+use App\Domain\Exception\InvalidCredentialsException;
+use App\Domain\Exception\MissingMandatoryParameterException;
+use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\TransactionDirection;
+use App\Infrastructure\Controller\CreateTransactionController;
+use Prophecy\Argument;
+use Symfony\Component\HttpFoundation\Request;
+
+class CreateTransactionControllerTest extends AuthorizedControllerTest
+{
+    private $createTransactionUseCase;
+
+    public function setUp(): void
+    {
+        parent::setUp();
+        $this->createTransactionUseCase = $this->prophesize(CreateTransactionUseCase::class);
+    }
+
+    public function test_unauthorized_fails(): void
+    {
+        $this->expectException(InvalidCredentialsException::class);
+
+        $this->buildController()(new Request());
+    }
+
+    /** @dataProvider incompleteBodies */
+    public function test_missing_parameter_fails(array $body): void
+    {
+        $this->expectException(MissingMandatoryParameterException::class);
+
+        $this->buildController()($this->buildTransactionRequest($body, TransactionDirection::Income));
+    }
+
+    public static function incompleteBodies(): array
+    {
+        return [
+            'amount' => [['description' => 'Hops', 'date' => '2026-12-01']],
+            'description' => [['amount' => 100, 'date' => '2026-12-01']],
+            'date' => [['amount' => 100, 'description' => 'Hops']],
+        ];
+    }
+
+    /** @dataProvider directions */
+    public function test_creates_a_transaction_of_the_route_direction(TransactionDirection $direction): void
+    {
+        $this->createTransactionUseCase->__invoke(Argument::that(
+            fn (CreateTransactionCommand $command) => $command->direction === $direction
+                && $command->accountId == new Id(2)
+                && $command->amountCents === 1250
+                && $command->description === 'Hops'
+                && $command->date === '2026-12-01'
+        ))
+            ->shouldBeCalled()
+            ->willReturn(new Id(23));
+
+        $response = $this->buildController()($this->buildTransactionRequest(
+            ['amount' => 1250, 'description' => 'Hops', 'date' => '2026-12-01'],
+            $direction,
+        ));
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertEquals(['id' => 23], json_decode($response->getContent(), true));
+    }
+
+    public static function directions(): array
+    {
+        return [
+            'income' => [TransactionDirection::Income],
+            'expense' => [TransactionDirection::Expense],
+        ];
+    }
+
+    private function buildTransactionRequest(array $body, TransactionDirection $direction): Request
+    {
+        $request = $this->buildAuthorizedRequest($body);
+        $request->attributes->set('direction', $direction->value);
+        return $request;
+    }
+
+    private function buildController(): CreateTransactionController
+    {
+        return new CreateTransactionController(
+            $this->tokenDecoder->reveal(),
+            $this->userRepository->reveal(),
+            $this->createTransactionUseCase->reveal(),
+        );
+    }
+}

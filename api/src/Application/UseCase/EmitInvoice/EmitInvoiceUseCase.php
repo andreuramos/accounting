@@ -5,27 +5,28 @@ namespace App\Application\UseCase\EmitInvoice;
 use App\Application\Service\TaxIdentityResolver;
 use App\Application\Service\EventPublisherInterface;
 use App\Domain\Entities\Business;
-use App\Domain\Entities\Income;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Entities\TaxIdentity;
+use App\Domain\Entities\Transaction;
 use App\Domain\Events\InvoiceEmittedEvent;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
-use App\Domain\Repository\IncomeRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\Percentage;
+use App\Domain\ValueObject\TransactionDirection;
 
 class EmitInvoiceUseCase
 {
     public const NUMBERING_ATTEMPTS = 3;
 
     public function __construct(
-        private readonly IncomeRepositoryInterface $incomeRepository,
+        private readonly TransactionRepositoryInterface $transactionRepository,
         private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceNumberGenerator $invoiceNumberGenerator,
         private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
@@ -46,16 +47,17 @@ class EmitInvoiceUseCase
         );
         $invoiceNumber = $invoiceAggregate->invoiceNumber();
 
-        $income = new Income(
+        $income = new Transaction(
             new Id(null),
             $command->user->accountId(),
+            TransactionDirection::Income,
             // the income is the base amount, VAT excluded, like expenses
             $invoiceAggregate->baseAmount(),
             "invoice " . $invoiceNumber,
             $command->date,
             $invoiceId,
         );
-        $this->incomeRepository->save($income);
+        $this->transactionRepository->save($income);
 
         $this->publishEvent($invoiceAggregate, $command->user->accountId());
 

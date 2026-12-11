@@ -8,9 +8,9 @@ Most important first within each section. Each item: what and why, then open que
   Record what the business spends: a list with filters, a creation form, a detail page for each
   expense or received invoice, the invoice file (PDF or photo) and its payment status.
   Today:
-  - `expense` and `income` are two tables with the same columns: account, amount (cents, VAT
-    excluded), description, date, optional `invoice_id`. Entities, repositories, use cases and
-    endpoints are duplicated (`/expense`, `/income`); the tests already call them "Transaction".
+  - Incomes and expenses are rows of one `transaction` table with a `direction` (income | expense):
+    account, amount (cents, VAT excluded), description, date, optional `invoice_id`. Endpoints
+    `/income` and `/expense` list and create them (part 1, done).
   - `POST /invoice/receive` creates a received invoice (supplier as emitter) plus its expense, but
     with a single line, and VAT given as an amount, from which a percentage is worked out.
   - No frontend for expenses yet. No file upload anywhere (`LocalFileSaver` only writes the PDFs we
@@ -18,14 +18,12 @@ Most important first within each section. Each item: what and why, then open que
   Proposal, data model:
   - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
     lines, so a received invoice gets the same detail page and line handling as an emitted one.
-  - Merge `income` and `expense` into one `movement` table with a `direction` (income | expense),
-    instead of signed amounts, which are easy to get wrong. Same columns, so the merge is a
-    rename plus a data migration, and it removes the duplicated code. Balances and reports become
-    one query. "Transaction" is avoided as a name because it clashes with database transactions.
+  - Incomes and expenses in one `transaction` table (done), with a `direction` instead of signed
+    amounts, which are easy to get wrong. Balances and reports become one query.
   - Payment status comes from the payment-status item (`paid_on`, and a due date), on the invoice
-    when there is one, on the movement when there is not.
+    when there is one, on the transaction when there is not.
   Proposed parts:
-  1. **Merge income and expense into `movement`** (refactor, no behaviour change, API unchanged).
+  1. Done: **merge income and expense into `transaction`**.
   2. **Received invoices like emitted ones:** several lines, a VAT percent per line (as in the emit
      form), the supplier picked from previous ones. Replaces the single-line `invoice/receive`.
   3. **Attachments:** upload a PDF or a picture (JPEG, PNG, and HEIC, which iPhones use) to an
@@ -60,7 +58,7 @@ Most important first within each section. Each item: what and why, then open que
     included, printable as a ticket. Same `invoice` table and lines, a series or type column, and
     the customer optional for that type.
   - **Income records:** a date, a concept, the amount VAT included and its VAT rate, no number.
-    Lives in the `movement` table of the expenses item (direction income, no invoice).
+    Lives in the `transaction` table of the expenses item (direction income, no invoice).
   Either way, these sales carry VAT: it has to be stored (rate and amount, or base and VAT), since
   it goes into form 303 next to the invoiced sales. The income stays the base, as with invoices.
   What it touches: DB (VAT on incomes, or the invoice series), API (create, list, detail),
@@ -246,7 +244,7 @@ Most important first within each section. Each item: what and why, then open que
 
 A page per form and period that lists every box (casilla) the user has to fill in on the Tax
 Agency's website: its number, its official label, the value, and how the value was obtained (which
-invoices and movements add up to it, with links). It is a guide for filling the forms in, not a
+invoices and transactions add up to it, with links). It is a guide for filling the forms in, not a
 filing: nothing is sent to the Tax Agency.
 
 Open questions for all of them:
@@ -259,7 +257,7 @@ Open questions for all of them:
   built, and kept per year, since box numbers and rules change.
 
 - **Tax forms foundation.** Size: medium. Everything the form pages share: period selector
-  (quarter or year), totals by period, by VAT rate and by contact from invoices and movements, a
+  (quarter or year), totals by period, by VAT rate and by contact from invoices and transactions, a
   "box" component (number, label, value, copy button, "where does this come from"), per-year box
   definitions, and warnings when data is missing (e.g. an invoice without VAT rate).
   Today: `POST /form/303` exists, but its value inputs are typed by hand (`Manual303FormUseCase`,
@@ -311,6 +309,10 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- refactor: incomes and expenses merged into one `transaction` table with a `direction`, and one
+  entity, repository, pair of use cases and pair of controllers instead of two of each; `/income`
+  and `/expense` unchanged, except that `POST /expense` now answers the created id like
+  `POST /income`. Part 1 of expense tracking
 - fix: the PHP image takes the host's uid (`UID` build arg, exported by the Makefile), so
   the API can write to `api/tmp` on hosts whose user isn't 1000, such as the GitHub Actions runner
 - `8160c344` feat: invoice PDF in the customer's language, or else the account's default
