@@ -14,10 +14,8 @@ class ReceiveInvoiceCommand
         public readonly string $provider_tax_address,
         public readonly string $provider_tax_zip_code,
         public readonly string $invoice_number,
-        public readonly string $description,
         public readonly string $date,
-        public readonly int $amount,
-        public readonly int $taxes,
+        public readonly array $lines,
         public readonly ?\DateTime $paid_on = null,
     ) {
     }

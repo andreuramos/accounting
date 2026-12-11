@@ -264,10 +264,10 @@ class BusinessEndpointTest extends EndpointTest
                 'provider_tax_address' => 'Camp Llarg 20',
                 'provider_tax_zip_code' => '07130',
                 'invoice_number' => $number,
-                'description' => "Malt",
                 'date' => '2026-11-29',
-                'amount' => 10000,
-                'taxes' => 2100,
+                'lines' => [
+                    ['concept' => "Malt", 'quantity' => 1, 'amount' => 10000, 'vat_percent' => 21],
+                ],
             ], JSON_THROW_ON_ERROR),
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
         ]);

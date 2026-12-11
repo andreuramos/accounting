@@ -4,6 +4,7 @@ namespace App\Application\UseCase\EmitInvoice;
 
 use App\Application\Service\TaxIdentityResolver;
 use App\Application\Service\EventPublisherInterface;
+use App\Application\Service\InvoiceLinesFactory;
 use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
@@ -15,10 +16,7 @@ use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
-use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
-use App\Domain\ValueObject\Money;
-use App\Domain\ValueObject\Percentage;
 use App\Domain\ValueObject\TransactionDirection;
 
 class EmitInvoiceUseCase
@@ -38,7 +36,7 @@ class EmitInvoiceUseCase
     {
         $emitterTaxIdentity = $this->taxIdentityResolver->forAccount($command->user->accountId());
         $receiverTaxIdentity = $this->taxIdentityResolver->forBusiness($this->receiverBusiness($command));
-        $invoiceLines = $this->buildInvoiceLines($command);
+        $invoiceLines = InvoiceLinesFactory::fromArrays($command->invoiceLines);
         [$invoiceAggregate, $invoiceId] = $this->saveWithNextNumber(
             $command,
             $invoiceLines,
@@ -100,22 +98,6 @@ class EmitInvoiceUseCase
                 $attemptsLeft - 1,
             );
         }
-    }
-
-    private function buildInvoiceLines(EmitInvoiceCommand $command): array
-    {
-        $invoiceLines = [];
-        foreach ($command->invoiceLines as $invoiceLine) {
-            $invoiceLines[] = new InvoiceLine(
-                $invoiceLine['concept'],
-                $invoiceLine['quantity'],
-                new Money($invoiceLine['amount']),
-                new Percentage($invoiceLine['vat_percent']),
-                new Percentage($invoiceLine['equivalence_surcharge_percent'] ?? 0),
-            );
-        }
-
-        return $invoiceLines;
     }
 
     private function receiverBusiness(EmitInvoiceCommand $command): Business

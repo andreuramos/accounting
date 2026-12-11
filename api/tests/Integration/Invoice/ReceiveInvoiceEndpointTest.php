@@ -12,10 +12,10 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         'provider_tax_number' => "B076546546",
         'provider_tax_address' => 'Camp Llarg 20',
         'provider_tax_zip_code' => '07130',
-        'description' => "Lot 3 cervesa moixa",
         'date' => '2024-01-03',
-        'amount' => 3000_00,
-        'taxes' => 600_00,
+        'lines' => [
+            ['concept' => "Lot 3 cervesa moixa", 'quantity' => 1, 'amount' => 3000_00, 'vat_percent' => 21],
+        ],
     ];
 
     public function test_unauthorized_fails(): void
@@ -51,7 +51,7 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
 
         $request = array_merge(self::BASE_REQUEST, [
             'invoice_number' => '20230000233',
-            'taxes' => 0,
+            'lines' => [['concept' => "Insurance", 'quantity' => 1, 'amount' => 120_00, 'vat_percent' => 0]],
         ]);
         $response = $this->client->post('invoice/receive', [
             'body' => json_encode($request),
@@ -60,6 +60,60 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
 
         self::assertEquals(201, $response->getStatusCode(), (string) $response->getBody());
         $this->deleteInvoice('20230000233');
+    }
+
+    public function test_keeps_each_line_with_its_vat_rate_and_the_expense_is_the_base(): void
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $request = array_merge(self::BASE_REQUEST, [
+            'invoice_number' => '20230000235',
+            'lines' => [
+                ['concept' => "Malt", 'quantity' => 2, 'amount' => 100_00, 'vat_percent' => 10],
+                ['concept' => "Labels", 'quantity' => 1, 'amount' => 50_00, 'vat_percent' => 21],
+            ],
+        ]);
+        $response = $this->client->post('invoice/receive', [
+            'body' => json_encode($request),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        self::assertEquals(201, $response->getStatusCode(), (string) $response->getBody());
+        $lines = $this->pdo->query(
+            'SELECT product, quantity, amount_cents, vat_percent FROM invoice_line ' .
+            'JOIN invoice ON invoice.id = invoice_line.invoice_id ' .
+            'WHERE invoice.number = "20230000235" ORDER BY position'
+        )->fetchAll(\PDO::FETCH_ASSOC);
+        self::assertEquals([
+            ['product' => "Malt", 'quantity' => 2, 'amount_cents' => 100_00, 'vat_percent' => 10],
+            ['product' => "Labels", 'quantity' => 1, 'amount_cents' => 50_00, 'vat_percent' => 21],
+        ], $lines);
+        $expense = $this->pdo->query(
+            'SELECT transaction.direction, transaction.amount, transaction.description FROM transaction ' .
+            'JOIN invoice ON invoice.id = transaction.invoice_id WHERE invoice.number = "20230000235"'
+        )->fetch(\PDO::FETCH_ASSOC);
+        self::assertEquals(
+            ['direction' => 'expense', 'amount' => 250_00, 'description' => "invoice 20230000235 from SULLERICA"],
+            $expense,
+        );
+        $this->deleteInvoice('20230000235');
+    }
+
+    public function test_an_invoice_without_lines_returns_400(): void
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $request = array_merge(self::BASE_REQUEST, ['invoice_number' => '20230000236', 'lines' => []]);
+        $response = $this->client->post('invoice/receive', [
+            'body' => json_encode($request),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        self::assertEquals(400, $response->getStatusCode());
     }
 
     public function test_repeated_invoice_returns_400(): void
@@ -130,8 +184,11 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
 
     private function deleteInvoice(string $invoice_number)
     {
-        $stmt = $this->pdo->prepare('DELETE FROM invoice WHERE number = :number');
-        $stmt->bindParam(':number', $invoice_number);
-        $stmt->execute();
+        $invoices = 'SELECT id FROM invoice WHERE number = :number';
+        $this->pdo->prepare("DELETE FROM invoice_line WHERE invoice_id IN ($invoices)")
+            ->execute([':number' => $invoice_number]);
+        $this->pdo->prepare("DELETE FROM transaction WHERE invoice_id IN ($invoices)")
+            ->execute([':number' => $invoice_number]);
+        $this->pdo->prepare('DELETE FROM invoice WHERE number = :number')->execute([':number' => $invoice_number]);
     }
 }

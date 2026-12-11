@@ -2,6 +2,7 @@
 
 namespace App\Application\UseCase\ReceiveInvoice;
 
+use App\Application\Service\InvoiceLinesFactory;
 use App\Application\Service\TaxIdentityResolver;
 use App\Domain\Entities\Business;
 use App\Domain\Entities\Invoice;
@@ -14,10 +15,7 @@ use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
-use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
-use App\Domain\ValueObject\Money;
-use App\Domain\ValueObject\Percentage;
 use App\Domain\ValueObject\TransactionDirection;
 
 class ReceiveInvoiceUseCase
@@ -43,15 +41,9 @@ class ReceiveInvoiceUseCase
             new \DateTime($command->date),
             $command->paid_on,
         );
-        $invoice_line = new InvoiceLine(
-            $command->description,
-            1,
-            new Money($command->amount),
-            $this->calculateTaxPercentage($command),
-        );
         $invoiceAggregate = new InvoiceAggregate(
             $invoice,
-            [$invoice_line],
+            InvoiceLinesFactory::fromArrays($command->lines),
             $emitter_tax_identity,
             $receiver_tax_identity,
         );
@@ -65,8 +57,8 @@ class ReceiveInvoiceUseCase
             new Id(null),
             $command->user->accountId(),
             TransactionDirection::Expense,
-            new Money($command->amount),
-            $command->description,
+            $invoiceAggregate->baseAmount(),
+            "invoice " . $invoice->invoiceNumber . " from " . $command->provider_name,
             new \DateTime($command->date),
             $invoice_id,
         );
@@ -103,11 +95,5 @@ class ReceiveInvoiceUseCase
                 new Address($command->provider_tax_address, $command->provider_tax_zip_code),
             ),
         );
-    }
-
-    private function calculateTaxPercentage(ReceiveInvoiceCommand $command): Percentage
-    {
-        $rate = round($command->taxes / $command->amount, 2);
-        return new Percentage($rate * 100);
     }
 }

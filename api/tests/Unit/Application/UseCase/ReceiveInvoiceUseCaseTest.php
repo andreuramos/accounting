@@ -18,7 +18,10 @@ use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Email;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
+use App\Domain\ValueObject\Money;
+use App\Domain\ValueObject\Percentage;
 use App\Domain\ValueObject\TransactionDirection;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
@@ -27,6 +30,11 @@ use Prophecy\PhpUnit\ProphecyTrait;
 class ReceiveInvoiceUseCaseTest extends TestCase
 {
     use ProphecyTrait;
+
+    private const LINES = [
+        ['concept' => "Malt", 'quantity' => 2, 'amount' => 100_00, 'vat_percent' => 10],
+        ['concept' => "Labels", 'quantity' => 1, 'amount' => 50_00, 'vat_percent' => 21],
+    ];
 
     private $taxIdentityResolver;
     private $invoiceAggregateRepository;
@@ -50,10 +58,8 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             "Camp Llarg 20",
             "07130",
             "20230000232",
-            "",
             "2024-01-06",
-            3000_00,
-            600_00,
+            self::LINES,
         );
     }
 
@@ -132,7 +138,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $this->buildUseCase()($this->command);
     }
 
-    public function test_creates_invoice_and_lines(): void
+    public function test_creates_the_invoice_with_its_lines(): void
     {
         $this->invoiceAggregateRepository
             ->findByEmitterTaxNumberAndInvoiceNumber(new Id(2), "B076546546", new InvoiceNumber("20230000232"))
@@ -147,7 +153,10 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             ->willReturn($emitter);
         $useCase = $this->buildUseCase();
         $this->invoiceAggregateRepository
-            ->save(Argument::type(InvoiceAggregate::class))
+            ->save(Argument::that(fn (InvoiceAggregate $invoice) => $invoice->invoiceLines() == [
+                new InvoiceLine("Malt", 2, new Money(100_00), new Percentage(10)),
+                new InvoiceLine("Labels", 1, new Money(50_00), new Percentage(21)),
+            ]))
             ->shouldBeCalled()
             ->willReturn(new Id(23));
 
@@ -164,10 +173,8 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             "Camp Llarg 20",
             "07130",
             "20230000232",
-            "",
             "2024-01-06",
-            3000_00,
-            600_00,
+            self::LINES,
             new \DateTime('2024-01-10'),
         );
         $this->invoiceAggregateRepository->findByEmitterTaxNumberAndInvoiceNumber(Argument::cetera())
@@ -186,7 +193,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $this->buildUseCase()($command);
     }
 
-    public function test_creates_expense(): void
+    public function test_creates_an_expense_of_the_base_amount(): void
     {
         $receiver = $this->buildTaxIdentity("43186322G");
         $this->invoiceAggregateRepository
@@ -205,6 +212,8 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $this->transactionRepository
             ->save(Argument::that(
                 fn (Transaction $transaction) => $transaction->direction === TransactionDirection::Expense
+                    && $transaction->amount == new Money(250_00)
+                    && $transaction->description === "invoice 20230000232 from Brewery"
                     && $transaction->invoiceId == new Id(23)
             ))
             ->shouldBeCalled();

@@ -11,8 +11,9 @@ Most important first within each section. Each item: what and why, then open que
   - Incomes and expenses are rows of one `transaction` table with a `direction` (income | expense):
     account, amount (cents, VAT excluded), description, date, optional `invoice_id`. Endpoints
     `/income` and `/expense` list and create them (part 1, done).
-  - `POST /invoice/receive` creates a received invoice (supplier as emitter) plus its expense, but
-    with a single line, and VAT given as an amount, from which a percentage is worked out.
+  - `POST /invoice/receive` creates a received invoice (supplier as emitter, found by tax number
+    or created) with its lines, each with its VAT percent, plus its expense of the base amount
+    (part 2, lines done).
   - No frontend for expenses yet. No file upload anywhere (`LocalFileSaver` only writes the PDFs we
     render).
   Proposal, data model:
@@ -38,11 +39,12 @@ Most important first within each section. Each item: what and why, then open que
     that sends no invoice. VAT needs no flag: only received invoices carry it.
   Proposed parts:
   1. Done: **merge income and expense into `transaction`**.
-  2. **Received invoices like emitted ones:** several lines, a VAT percent per line (as in the emit
-     form), the supplier picked from previous ones. Replaces the single-line `invoice/receive`.
-     Also a flag per received invoice for capital goods (bienes de inversión) against current
-     purchases, which form 303 asks for separately. The withholding of a professional's invoice
-     comes with the withholding item.
+  2. **Received invoices like emitted ones:** done: several lines, a VAT percent per line (as in
+     the emit form), validated and built by the same code as emitted invoices. Left: a flag per
+     received invoice for capital goods (bienes de inversión) against current purchases, which
+     form 303 asks for separately; then the deductible flag (see above). Picking the supplier from
+     previous ones is the frontend's (part 4). The withholding of a professional's invoice comes
+     with the withholding item.
   3. **Attachments:** upload a PDF or a picture (JPEG, PNG, and HEIC, which iPhones use) to an
      expense or received invoice. Stored outside the web root, size limit, type checked from the
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
@@ -350,6 +352,10 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: received invoices with several lines, each with its VAT percent, instead of one amount
+  and a VAT amount (`POST /invoice/receive` takes `lines` like `POST /invoice`); the expense is
+  the base of all lines, described as "invoice <number> from <supplier>". Part 2 of expense
+  tracking
 - refactor: incomes and expenses merged into one `transaction` table with a `direction`, and one
   entity, repository, pair of use cases and pair of controllers instead of two of each; `/income`
   and `/expense` unchanged, except that `POST /expense` now answers the created id like

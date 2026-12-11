@@ -9,6 +9,7 @@ use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
+use App\Infrastructure\Validation\InvoiceLinesValidator;
 use App\Infrastructure\Validation\RequestValidator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,7 +19,7 @@ class ReceiveInvoiceController extends AuthorizedController
     private const MANDATORY_PARAMETERS = [
         "provider_name", "provider_tax_name", "provider_tax_number",
         "provider_tax_address", "provider_tax_zip_code", "invoice_number",
-        "description", "date", "amount", "taxes"
+        "date", "lines",
     ];
 
     public function __construct(
@@ -36,6 +37,7 @@ class ReceiveInvoiceController extends AuthorizedController
         $this->guardMandatoryParameters($requestContent);
 
         try {
+            InvoiceLinesValidator::guard($requestContent['lines']);
             $this->receive($requestContent);
         } catch (InvalidArgumentException $exception) {
             return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
@@ -54,10 +56,8 @@ class ReceiveInvoiceController extends AuthorizedController
             $requestContent['provider_tax_address'],
             $requestContent['provider_tax_zip_code'],
             $requestContent['invoice_number'],
-            $requestContent['description'],
             $requestContent['date'],
-            (int) $requestContent['amount'],
-            (int) $requestContent['taxes'],
+            $requestContent['lines'],
             RequestValidator::nullableDate('paid_on', $requestContent['paid_on'] ?? null),
         );
         ($this->useCase)($command);
@@ -66,10 +66,7 @@ class ReceiveInvoiceController extends AuthorizedController
     protected function guardMandatoryParameters(?array $content): void
     {
         foreach (self::MANDATORY_PARAMETERS as $parameter) {
-            $isMissing = 'taxes' === $parameter
-                ? !isset($content[$parameter]) || !is_numeric($content[$parameter])
-                : empty($content[$parameter]);
-            if ($isMissing) {
+            if (empty($content[$parameter])) {
                 throw new MissingMandatoryParameterException($parameter);
             }
         }

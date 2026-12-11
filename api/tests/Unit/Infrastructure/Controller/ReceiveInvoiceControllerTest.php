@@ -23,10 +23,10 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
         'provider_tax_address' => 'Camp Llarg 20',
         'provider_tax_zip_code' => '07130',
         'invoice_number' => '20230000232',
-        'description' => "Lot 3 cervesa moixa",
         'date' => '2024-01-03',
-        'amount' => 3000_00,
-        'taxes' => 600_00,
+        'lines' => [
+            ['concept' => "Lot 3 cervesa moixa", 'quantity' => 1, 'amount' => 3000_00, 'vat_percent' => 21],
+        ],
     ];
 
     private $useCase;
@@ -49,45 +49,46 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
     
     public function test_fails_if_missing_parameter(): void
     {
-        $request = $this->buildAuthorizedRequest([
-            'provider_name' => "BREWERY",
-            'provider_tax_name' => "Brewery SL",
-            //'provider_tax_number' => "B076546546",
-            'provider_tax_address' => 'Camp Llarg 20',
-            'provider_tax_zip_code' => '07130',
-            'invoice_number' => '20230000232',
-            'description' => "Lot 3 cervesa moixa",
-            'date' => '2024-01-03',
-            'amount' => 3000_00,
-            'taxes' => 600_00,
-        ]);
+        $request = $this->buildAuthorizedRequest(array_diff_key(self::REQUEST, ['provider_tax_number' => null]));
         $controller = $this->getController();
 
         $this->expectException(MissingMandatoryParameterException::class);
 
         $controller($request);
     }
-    
-    public function test_calls_usecase_and_returns_200(): void
+
+    public function test_fails_if_a_line_misses_its_vat_percent(): void
     {
-        $request = $this->buildAuthorizedRequest([
-            'provider_name' => "BREWERY",
-            'provider_tax_name' => "Brewery SL",
-            'provider_tax_number' => "B076546546",
-            'provider_tax_address' => 'Camp Llarg 20',
-            'provider_tax_zip_code' => '07130',
-            'invoice_number' => '20230000232',
-            'description' => "Lot 3 cervesa moixa",
-            'date' => '2024-01-03',
-            'amount' => 3000_00,
-            'taxes' => 600_00,
-        ]);
-        $this->useCase->__invoke(Argument::type(ReceiveInvoiceCommand::class))
-            ->shouldBeCalled();
-        $controller = $this->getController();
-        
-        $response = $controller($request);
-        
+        $request = $this->buildAuthorizedRequest(array_merge(self::REQUEST, [
+            'lines' => [['concept' => "Malt", 'quantity' => 1, 'amount' => 100_00]],
+        ]));
+        $this->useCase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $this->expectException(MissingMandatoryParameterException::class);
+
+        $this->getController()($request);
+    }
+
+    public function test_rejects_lines_that_are_not_a_list(): void
+    {
+        $request = $this->buildAuthorizedRequest(array_merge(self::REQUEST, ['lines' => "Malt"]));
+        $this->useCase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $response = $this->getController()($request);
+
+        self::assertEquals(400, $response->getStatusCode());
+        self::assertSame(['error' => 'lines: must be a list of lines'], json_decode($response->getContent(), true));
+    }
+
+    public function test_passes_the_lines_to_the_usecase_and_returns_201(): void
+    {
+        $request = $this->buildAuthorizedRequest(self::REQUEST);
+        $this->useCase->__invoke(Argument::that(
+            fn (ReceiveInvoiceCommand $command) => $command->lines === self::REQUEST['lines']
+        ))->shouldBeCalled();
+
+        $response = $this->getController()($request);
+
         self::assertEquals(201, $response->getStatusCode());
     }
 
