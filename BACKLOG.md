@@ -4,56 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Customer language for invoices and other documents.** Size: large, best split in three.
-  Some customers want their invoices, and any future message from the app, in their own language.
-  The account sets a default language in its settings; each customer can override it, when created
-  from the invoice form or later from a customer page.
-  Today: the PDF template (`InvoiceTemplate/invoice.php`) is in Spanish, with no translations.
-  Proposed parts:
-  1. **Businesses per account.** Done. Customers and suppliers as `Business` (account, name, later
-     language, equivalence surcharge regime, payment terms…). Its tax data are `TaxIdentity` rows
-     that belong to it and are never edited: changing them adds a row, the latest is the current
-     one, and invoices point to the one they were issued with, so editing a business does not
-     change invoices already issued. Steps:
-     - [x] rename the shared `business` rows to `tax_identity`
-     - [x] `business` table per account, filled from existing invoices; emitting and receiving
-       find or create the account's business; `GET /business`
-     - [x] each tax identity belongs to a business (copied per account where they were shared),
-       and the account's own business (`account.business_id`) holds its tax data; the user keeps
-       `tax_identity_id` only to find invoices until the next step
-     - [x] scoping, numbering and direction of invoices through the business of their tax
-       identities (emitted when the emitter is the account's own business), instead of
-       `user.tax_identity_id`; ends cross-account visibility of invoices. Numbering per own
-       business across its tax identities, checked in the application: the unique index on
-       `(emitter_id, number)` no longer covers it once the own tax data change
-     - [x] `TaxIdentity` without `name`: invoices are listed by `counterparty_name`, the current name
-       of the customer or supplier business
-     - [x] business detail and edit (`GET`/`PATCH /business/{id}`), the own business included
-     - [x] frontend: customer and supplier list and page, edit form, invoice form picking from
-       `GET /business`
-     - [x] invoice list filtered by `direction` (`emitted` or `received`) instead of the current own
-       tax number, which would hide the invoices issued with a previous one
-     - [x] own tax data edited from the settings page (`GET /user` gives the id of the own business)
-  2. **Languages.** Done. Spanish, Catalan and English. Steps:
-     - [x] default language of the account (not the user), with its section in the settings page;
-       Spanish until changed, the language of the PDF today
-     - [x] language of a customer: on the business page, and in the invoice form when creating one.
-       Optional: without one, the account's default applies, also when it changes later
-       (the form has it because the PDF of the first invoice is rendered right after emitting it)
-  3. **Translated invoice PDF.** Template strings in translation files, one per language, picked
-     from the customer's language when rendering. Dates and amounts formatted for that language.
-     The language is only read when rendering, not stored on the invoice: a change does not touch
-     the PDFs already rendered, unless the CLI command renders them again.
-  Open questions:
-  - Legal: Spanish invoices may be issued in other languages, but the tax agency can ask for a
-    translation. Check whether a bilingual invoice (Spanish plus the customer's language) is
-    preferable.
-  - Only documents, or the app's own interface language as well? The UI is English-only today
-    (i18next is already in place, so adding languages there is cheap).
-  - Related: for an existing business, the backend keeps the stored name and address and ignores
-    what is typed in the invoice form (`TaxIdentityResolver`; the form warns about it and links to
-    the business page, the place to update them).
-
 - **Expense tracking, with or without a received invoice.** Size: large, best split in four.
   Record what the business spends: a list with filters, a creation form, a detail page for each
   expense or received invoice, the invoice file (PDF or photo) and its payment status.
@@ -90,8 +40,7 @@ Most important first within each section. Each item: what and why, then open que
     expense without invoice record VAT at all, or only a total? Affects form 303.
   - Categories (rent, supplies, travel, materials…) for reports and the income tax return, or not
     for now?
-  - Suppliers are businesses of the account, like customers (businesses per account, in the
-    customer language item): a supplier page can reuse the customer one.
+  - Suppliers are businesses of the account, like customers (`GET /business`): a supplier page can reuse the customer one.
   - Is the expense amount always VAT-excluded, as incomes are now, with VAT in the invoice? (It is
     today, keep it.)
   - Should a received invoice file be read automatically (amounts, supplier, date filled in from
@@ -191,7 +140,7 @@ Most important first within each section. Each item: what and why, then open que
   Each customer has a preferred channel (email, WhatsApp, Telegram, Instagram, other) and the
   contact for it: an email address, a phone number (stored as `+34…`, E.164), or a username.
   Several contacts per customer are possible; one is the preferred one. Depends on customers per
-  account (customer language item), where this data lives, with its fields on the customer page and
+  account (done: `business` table), where this data lives, with its fields on the customer page and
   in the invoice form when creating a customer.
   What each channel allows; the apps' rules limit what can be automated:
   - **Email:** can be fully automated (send the PDF attached from the invoice page, or on
@@ -211,7 +160,7 @@ Most important first within each section. Each item: what and why, then open que
   1. **Contact data:** channel and contacts per customer, validated (email format, phone number).
   2. **Sending helpers:** on the invoice page, a "Send" action for the customer's channel: email
      sent by the app, a share sheet or "open chat" for the rest. Message text in the customer's
-     language (customer language item).
+     language (done: `business.language`).
   3. **Sent record:** when and how each invoice was sent ("sent by email on 2026-12-01"), shown
      with the payment status.
   Open questions:
@@ -325,6 +274,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Ideas
 
+- **Bilingual invoices.** Invoices may be issued in Catalan or English, but the tax agency can ask
+  for a translation. Check whether Spanish plus the customer's language is preferable.
+- **The app's own interface in other languages.** English only today; i18next is already in place.
 - **Embedded PDF preview on the invoice page.** Works on desktop (blob in an iframe); iOS Safari
   shows only the first page and Android Chrome does not render it. Needs a "still generating" state
   (409).
@@ -337,6 +289,17 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: invoice PDF in the customer's language, or else the account's default (Spanish, Catalan,
+  English): texts in `InvoiceTemplate/translations`, dates and amounts in `LocalizedFormatter`.
+  The language is read when rendering, not stored on the invoice: changing it leaves the PDFs
+  already rendered as they are, unless the CLI command renders them again
+- `5e32a388`, `9f3adefb` feat: default invoice language in the account settings, and an optional one
+  per customer (business page, and the invoice form when the customer is new, because the PDF is
+  rendered right after emitting)
+- `ebbeec4d`, `af8b800c`, `6f6c9455`, `ef2d2145`, `880ec04e`, `3928ccb5`, `34bec7e4`, `f3f64820`,
+  `64a1d4d4` feat: customers and suppliers as businesses of the account, editable, the own one
+  included. Their tax data are `TaxIdentity` rows that are never edited: a change adds a row, the
+  latest is the current one, and invoices keep the one they were issued with
 - `fb2432c4` feat: payment status in the frontend (paid / unpaid badge and an all / unpaid /
   paid filter in the invoice list; payment section on the invoice page to mark it paid on a
   date, today by default, or unpaid)

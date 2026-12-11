@@ -18,15 +18,20 @@ describe('NewInvoicePage', () => {
     const calls = setUpApi();
     renderApp('/invoices/new');
     const user = userEvent.setup({ delay: null });
+    // typing re-renders the whole form for each character, too slow for this many fields
+    const fill = async (input: HTMLElement, text: string) => {
+      await user.click(input);
+      await user.paste(text);
+    };
 
-    await user.type(await screen.findByLabelText(/^Name/), 'Bar Sa Plaça');
-    await user.type(screen.getByLabelText(/^Legal name/), 'Sa Plaça SL');
-    await user.type(screen.getByLabelText(/^Tax ID/), 'B07000001');
-    await user.type(screen.getByLabelText(/^Address/), 'Plaça Major 2');
-    await user.type(screen.getByLabelText(/^ZIP code/), '07002');
+    await fill(await screen.findByLabelText(/^Name/), 'Bar Sa Plaça');
+    await fill(screen.getByLabelText(/^Legal name/), 'Sa Plaça SL');
+    await fill(screen.getByLabelText(/^Tax ID/), 'B07000001');
+    await fill(screen.getByLabelText(/^Address/), 'Plaça Major 2');
+    await fill(screen.getByLabelText(/^ZIP code/), '07002');
     await user.click(screen.getByRole('textbox', { name: 'Invoice language' }));
     await user.click(await screen.findByRole('option', { name: 'Catalan' }));
-    await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Capsa 12 Amber Ale');
+    await fill(screen.getByRole('textbox', { name: 'Concept' }), 'Capsa 12 Amber Ale');
     const quantity = screen.getByRole('textbox', { name: 'Qty' });
     await user.clear(quantity);
     await user.type(quantity, '3');

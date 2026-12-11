@@ -53,6 +53,21 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
         return false === $row ? null : $this->toBusiness($row);
     }
 
+    public function findByTaxIdentityId(Id $accountId, Id $taxIdentityId): ?Business
+    {
+        $stmt = $this->pdo->prepare(
+            self::SELECT_WITH_CURRENT_TAX_IDENTITY .
+            'WHERE business.account_id = :account_id ' .
+            'AND business.id = (SELECT business_id FROM tax_identity WHERE id = :tax_identity_id)'
+        );
+        $stmt->bindValue(':account_id', $accountId->getInt());
+        $stmt->bindValue(':tax_identity_id', $taxIdentityId->getInt());
+        $stmt->execute();
+        $row = $stmt->fetch();
+
+        return false === $row ? null : $this->toBusiness($row);
+    }
+
     public function findOwn(Id $accountId): ?Business
     {
         $stmt = $this->pdo->prepare(

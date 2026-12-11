@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="<?= $language ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Factura <?= $invoiceNumber ?></title>
+    <title><?= $this->e($text['invoice']) ?> <?= $invoiceNumber ?></title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -99,9 +99,9 @@
             <?php endif ?>
         </div>
         <div class="invoice-info">
-            <h1>FACTURA</h1>
-            <p><strong>Nº:</strong> <?= $invoiceNumber ?></p>
-            <p><strong>Fecha:</strong> <?= $date ?></p>
+            <h1><?= $this->e(mb_strtoupper($text['invoice'])) ?></h1>
+            <p><strong><?= $this->e($text['number']) ?>:</strong> <?= $invoiceNumber ?></p>
+            <p><strong><?= $this->e($text['date']) ?>:</strong> <?= $date ?></p>
         </div>
     </div>
 
@@ -111,19 +111,19 @@
             <tr>
                 <td class="emitter">
                     <div class="details-content">
-                        <h2>Emisor</h2>
-                        <p><strong>Nombre:</strong> <?= $emitter['tax_name'] ?></p>
-                        <p><strong>NIF:</strong> <?= $emitter['tax_id'] ?></p>
-                        <p><strong>Dirección:</strong> <?= $emitter['address'] ?></p>
+                        <h2><?= $this->e($text['emitter']) ?></h2>
+                        <p><strong><?= $this->e($text['name']) ?>:</strong> <?= $emitter['tax_name'] ?></p>
+                        <p><strong><?= $this->e($text['tax_number']) ?>:</strong> <?= $emitter['tax_id'] ?></p>
+                        <p><strong><?= $this->e($text['address']) ?>:</strong> <?= $emitter['address'] ?></p>
                     </div>
                 </td>
                 <!--<td></td>  Spacer column -->
                 <td class="receiver">
                     <div class="details-content">
-                        <h2>Receptor</h2>
-                        <p><strong>Nombre:</strong> <?= $receiver['tax_name'] ?></p>
-                        <p><strong>NIF:</strong> <?= $receiver['tax_id'] ?></p>
-                        <p><strong>Dirección:</strong> <?= $receiver['address'] ?></p>
+                        <h2><?= $this->e($text['receiver']) ?></h2>
+                        <p><strong><?= $this->e($text['name']) ?>:</strong> <?= $receiver['tax_name'] ?></p>
+                        <p><strong><?= $this->e($text['tax_number']) ?>:</strong> <?= $receiver['tax_id'] ?></p>
+                        <p><strong><?= $this->e($text['address']) ?>:</strong> <?= $receiver['address'] ?></p>
                     </div>
                 </td>
             </tr>
@@ -135,14 +135,14 @@
         <table>
             <thead>
             <tr>
-                <th>Concepto</th>
-                <th>Precio Unitario</th>
-                <th>Cantidad</th>
-                <th>IVA (%)</th>
+                <th><?= $this->e($text['concept']) ?></th>
+                <th><?= $this->e($text['unit_price']) ?></th>
+                <th><?= $this->e($text['quantity']) ?></th>
+                <th><?= $this->e($text['vat']) ?> (%)</th>
                 <?php if ($hasEquivalenceSurcharge) : ?>
-                    <th>R.E. (%)</th>
+                    <th><?= $this->e($text['surcharge_short']) ?> (%)</th>
                 <?php endif ?>
-                <th>Subtotal</th>
+                <th><?= $this->e($text['subtotal']) ?></th>
             </tr>
             </thead>
             <tbody>
@@ -164,17 +164,17 @@
 
     <!-- Totals -->
     <div class="totals">
-        <p><strong>Base Imponible:</strong> <?= $baseAmount ?></p>
-        <p><strong>IVA:</strong> <?= $vatAmount ?></p>
+        <p><strong><?= $this->e($text['base']) ?>:</strong> <?= $baseAmount ?></p>
+        <p><strong><?= $this->e($text['vat']) ?>:</strong> <?= $vatAmount ?></p>
         <?php if ($hasEquivalenceSurcharge) : ?>
-            <p><strong>Recargo de Equivalencia:</strong> <?= $equivalenceSurchargeAmount ?></p>
+            <p><strong><?= $this->e($text['surcharge']) ?>:</strong> <?= $equivalenceSurchargeAmount ?></p>
         <?php endif ?>
-        <p><strong>Total Factura:</strong> <?= $totalAmount ?></p>
+        <p><strong><?= $this->e($text['total']) ?>:</strong> <?= $totalAmount ?></p>
     </div>
 
     <?php if ($iban) : ?>
         <div class="footer">
-            <p>Pago por transferencia bancaria a IBAN: <?= $this->e($iban) ?></p>
+            <p><?= $this->e($text['payment']) ?>: <?= $this->e($iban) ?></p>
         </div>
     <?php endif ?>
 </div>

@@ -12,6 +12,7 @@ use Test\Integration\EndpointTest;
 class GetInvoicePdfEndpointTest extends EndpointTest
 {
     private const CUSTOMER_TAX_NUMBER = 'PDF0000CUSTOMER';
+    private const CUSTOMER_NEW_TAX_NUMBER = 'PDF00CUSTCHNGD';
     private const EMITTER_TAX_NUMBER = 'PDF00000EMITTER';
 
     private string $invoiceNumber = '';
@@ -61,6 +62,19 @@ class GetInvoicePdfEndpointTest extends EndpointTest
         $this->assertStringStartsWith('%PDF', (string) $response->getBody());
     }
 
+    public function test_the_pdf_is_in_the_current_language_of_the_customer_even_with_new_tax_data(): void
+    {
+        $this->loginWithBusiness();
+        $this->invoiceNumber = $this->emitInvoice();
+        $this->assertStringContainsString('FACTURA', $this->renderedText());
+
+        $this->patchCustomer(['language' => 'en', 'tax_number' => self::CUSTOMER_NEW_TAX_NUMBER]);
+
+        $text = $this->renderedText();
+        $this->assertStringContainsString('INVOICE', $text);
+        $this->assertStringContainsString(self::CUSTOMER_TAX_NUMBER, $text);
+    }
+
     public function tearDown(): void
     {
         if ($this->invoiceNumber) {
@@ -73,7 +87,7 @@ class GetInvoicePdfEndpointTest extends EndpointTest
             $this->pdo->query('DELETE FROM invoice WHERE number = "' . $this->invoiceNumber . '"');
         }
         $this->deleteUser($this->email);
-        $this->pdo->query('DELETE FROM tax_identity WHERE tax_number IN ("' . self::CUSTOMER_TAX_NUMBER . '", "' . self::EMITTER_TAX_NUMBER . '")');
+        $this->pdo->query('DELETE FROM tax_identity WHERE tax_number IN ("' . self::CUSTOMER_TAX_NUMBER . '", "' . self::CUSTOMER_NEW_TAX_NUMBER . '", "' . self::EMITTER_TAX_NUMBER . '")');
         parent::tearDown();
     }
 
@@ -111,6 +125,28 @@ class GetInvoicePdfEndpointTest extends EndpointTest
         $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
 
         return json_decode((string) $response->getBody(), true)['invoice_number'];
+    }
+
+    private function renderedText(): string
+    {
+        $this->container->get(RenderInvoiceUseCase::class)(
+            new RenderInvoiceCommand($this->accountId(), $this->invoiceNumber)
+        );
+        $pdf = (string) $this->getPdf($this->invoiceNumber)->getBody();
+        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $streams);
+
+        return implode("\n", array_map(fn (string $stream) => @gzuncompress($stream) ?: $stream, $streams[1]));
+    }
+
+    private function patchCustomer(array $changes): void
+    {
+        $headers = ['Authorization' => 'Bearer ' . $this->authToken];
+        $customers = json_decode((string) $this->client->get('business', ['headers' => $headers])->getBody(), true);
+        $response = $this->client->patch('business/' . $customers[0]['id'], [
+            'body' => json_encode($changes, JSON_THROW_ON_ERROR),
+            'headers' => $headers,
+        ]);
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
     }
 
     private function getPdf(string $invoiceNumber)
