@@ -40,11 +40,10 @@ Most important first within each section. Each item: what and why, then open que
   Proposed parts:
   1. Done: **merge income and expense into `transaction`**.
   2. **Received invoices like emitted ones:** done: several lines, a VAT percent per line (as in
-     the emit form), validated and built by the same code as emitted invoices. Left: a flag per
-     received invoice for capital goods (bienes de inversión) against current purchases, which
-     form 303 asks for separately; then the deductible flag (see above). Picking the supplier from
-     previous ones is the frontend's (part 4). The withholding of a professional's invoice comes
-     with the withholding item.
+     the emit form), validated and built by the same code as emitted invoices. Left: the deductible
+     flag (see above). Capital goods (bienes de inversión) are left to form 303, the only one that
+     needs them. Picking the supplier from previous ones is the frontend's (part 4). The withholding
+     of a professional's invoice comes with the withholding item.
   3. **Attachments:** upload a PDF or a picture (JPEG, PNG, and HEIC, which iPhones use) to an
      expense or received invoice. Stored outside the web root, size limit, type checked from the
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
@@ -310,6 +309,10 @@ Open questions for all of them:
   compensation of previous periods' credit. Needs: received invoices with VAT per
   line (expenses item), equivalence surcharge item. The only form with all its basic data almost
   available today.
+  Capital goods (bienes de inversión): received invoices need a flag for them against current
+  purchases. Likely per line, next to the VAT percent, since one invoice can mix a machine with
+  ordinary supplies, and editable after receiving the invoice. Invoices received before the flag
+  exists will need a review.
 - **Form 390: annual VAT summary.** Size: medium, once 303 exists. The four quarters of 303 added
   up, by rate, plus the year's total operations. Mostly the 303 totals for the whole year. Open:
   check whether this taxpayer is exempt from filing it.
