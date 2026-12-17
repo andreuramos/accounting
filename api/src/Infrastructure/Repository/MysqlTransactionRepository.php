@@ -5,8 +5,10 @@ namespace App\Infrastructure\Repository;
 use App\Domain\Entities\Transaction;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\TransactionDirection;
+use App\Domain\ValueObject\TransactionInvoice;
 use PDO;
 
 class MysqlTransactionRepository implements TransactionRepositoryInterface
@@ -35,7 +37,16 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
     public function findByAccount(Id $accountId, TransactionDirection $direction): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT * FROM transaction WHERE account_id = :account_id AND direction = :direction ORDER BY id'
+            'SELECT transaction.*, invoice.number AS invoice_number, invoice.paid_on AS invoice_paid_on, ' .
+            'business.name AS counterparty_name ' .
+            'FROM transaction ' .
+            // left joins: some transactions have no invoice, and some old ones point to a deleted one
+            'LEFT JOIN invoice ON invoice.id = transaction.invoice_id ' .
+            'LEFT JOIN tax_identity AS counterparty ON counterparty.id = ' .
+            "IF(transaction.direction = 'expense', invoice.emitter_id, invoice.receiver_id) " .
+            'LEFT JOIN business ON business.id = counterparty.business_id ' .
+            'WHERE transaction.account_id = :account_id AND transaction.direction = :direction ' .
+            'ORDER BY transaction.date DESC, transaction.id DESC'
         );
         $stmt->execute([
             'account_id' => $accountId->getInt(),
@@ -55,6 +66,16 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
             $row['description'],
             new \DateTime($row['date']),
             $row['invoice_id'] === null ? null : new Id((int) $row['invoice_id']),
+            $row['invoice_number'] === null ? null : $this->toInvoice($row),
+        );
+    }
+
+    private function toInvoice(array $row): TransactionInvoice
+    {
+        return new TransactionInvoice(
+            new InvoiceNumber($row['invoice_number']),
+            $row['counterparty_name'],
+            $row['invoice_paid_on'] === null ? null : new \DateTime($row['invoice_paid_on']),
         );
     }
 }

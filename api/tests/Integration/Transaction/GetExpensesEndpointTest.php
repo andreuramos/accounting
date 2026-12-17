@@ -6,6 +6,8 @@ use Test\Integration\EndpointTest;
 
 class GetExpensesEndpointTest extends EndpointTest
 {
+    private const INVOICE_NUMBER = 'GETEXPENSES-1';
+
     public function test_returns_status_200()
     {
         $this->registerUser($this->email, "124");
@@ -106,9 +108,68 @@ class GetExpensesEndpointTest extends EndpointTest
         $this->assertEquals(['test_returns_only_expense'], array_column($returnedExpenses, 'description'));
     }
 
+    public function test_returns_the_latest_first_with_their_invoice(): void
+    {
+        $this->registerUser($this->email, "124");
+        $this->login($this->email, "124");
+        $headers = ['Authorization' => 'Bearer ' . $this->authToken];
+        $this->client->post('user/tax_data', [
+            'body' => json_encode([
+                'tax_name' => "test getexpenses",
+                'tax_number' => "GETEXPENSES00TEST",
+                'tax_address_street' => 'fake st 123',
+                'tax_address_zip_code' => '07013',
+            ], JSON_THROW_ON_ERROR),
+            'headers' => $headers,
+        ]);
+        $received = $this->client->post('invoice/receive', [
+            'body' => json_encode([
+                'provider_name' => "SULLERICA",
+                'provider_tax_name' => "Sullerica SL",
+                'provider_tax_number' => "B076546546",
+                'provider_tax_address' => 'Camp Llarg 20',
+                'provider_tax_zip_code' => '07130',
+                'invoice_number' => self::INVOICE_NUMBER,
+                'date' => '2026-12-02',
+                'paid_on' => '2026-12-04',
+                'lines' => [['concept' => "Malt", 'quantity' => 1, 'amount' => 5000, 'vat_percent' => 21]],
+            ], JSON_THROW_ON_ERROR),
+            'headers' => $headers,
+        ]);
+        $this->assertEquals(201, $received->getStatusCode(), (string) $received->getBody());
+        foreach (['2026-12-01', '2026-12-03'] as $date) {
+            $this->client->post('expense', [
+                'body' => json_encode([
+                    'amount' => 100,
+                    'description' => "test_returns_created_expense",
+                    'date' => $date,
+                ], JSON_THROW_ON_ERROR),
+                'headers' => $headers,
+            ]);
+        }
+
+        $response = $this->client->get('expense', ['headers' => $headers]);
+
+        $expenses = json_decode($response->getBody(), true);
+        $this->assertEquals(['2026-12-03', '2026-12-02', '2026-12-01'], array_column($expenses, 'date'));
+        $this->assertEquals([
+            null,
+            [
+                'invoice_number' => self::INVOICE_NUMBER,
+                'counterparty_name' => "SULLERICA",
+                'paid_on' => '2026-12-04',
+            ],
+            null,
+        ], array_column($expenses, 'invoice'));
+    }
+
     public function tearDown(): void
     {
         parent::tearDown();
+        $invoices = 'SELECT id FROM invoice WHERE number = "' . self::INVOICE_NUMBER . '"';
+        $this->pdo->query("DELETE FROM invoice_line WHERE invoice_id IN ($invoices)");
+        $this->pdo->query("DELETE FROM transaction WHERE invoice_id IN ($invoices)");
+        $this->pdo->query('DELETE FROM invoice WHERE number = "' . self::INVOICE_NUMBER . '"');
         $this->deleteUser($this->email);
         $this->pdo->query('DELETE FROM transaction WHERE description = "test_returns_created_expense"');
         $this->pdo->query('DELETE FROM transaction WHERE description = "expense from logged user"');

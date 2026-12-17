@@ -14,7 +14,8 @@ Most important first within each section. Each item: what and why, then open que
   - `POST /invoice/receive` creates a received invoice (supplier as emitter, found by tax number
     or created) with its lines, each with its VAT percent, plus its expense of the base amount
     (part 2, lines done).
-  - No frontend for expenses yet. No file upload anywhere (`LocalFileSaver` only writes the PDFs we
+  - The frontend lists the expenses, with the supplier and payment status of the ones with an
+    invoice, but cannot create them yet. No file upload anywhere (`LocalFileSaver` only writes the PDFs we
     render).
   Proposal, data model:
   - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
@@ -49,7 +50,8 @@ Most important first within each section. Each item: what and why, then open que
      expense or received invoice. Stored outside the web root, size limit, type checked from the
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
-  4. **Frontend:** an expenses list (filters: period, supplier, paid or due, with or without
+  4. **Frontend:** done: a plain expenses list. Left, in this order: the form without invoice, the
+     form with a received invoice, and the rest. All of it: an expenses list (filters: period, supplier, paid or due, with or without
      invoice, deductible or not), a form (without invoice: date, concept, amount, no VAT,
      deductible; with invoice: the full received invoice), and a detail page with the file.
   Decided (2026-12-11):
@@ -357,6 +359,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: expenses page in the frontend: date, concept, supplier, amount and payment status. `GET
+  /expense` and `GET /income` return the latest first, each with its `invoice` (number,
+  counterparty and payment date) or null. Part 4 of expense tracking, first slice
 - feat: received invoices with several lines, each with its VAT percent, instead of one amount
   and a VAT amount (`POST /invoice/receive` takes `lines` like `POST /invoice`); the expense is
   the base of all lines, described as "invoice <number> from <supplier>". Part 2 of expense

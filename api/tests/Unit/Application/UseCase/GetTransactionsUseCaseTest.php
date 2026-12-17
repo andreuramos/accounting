@@ -7,8 +7,10 @@ use App\Application\UseCase\GetTransactions\GetTransactionsUseCase;
 use App\Domain\Entities\Transaction;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\TransactionDirection;
+use App\Domain\ValueObject\TransactionInvoice;
 use PHPUnit\Framework\TestCase;
 use Prophecy\PhpUnit\ProphecyTrait;
 
@@ -30,6 +32,19 @@ class GetTransactionsUseCaseTest extends TestCase
                     "invoice 2026-00001",
                     new \DateTime('2026-12-01'),
                     new Id(9),
+                    new TransactionInvoice(
+                        new InvoiceNumber('2026-00001'),
+                        'Atomic Garden',
+                        new \DateTime('2026-12-05'),
+                    ),
+                ),
+                new Transaction(
+                    new Id(122),
+                    new Id(2),
+                    TransactionDirection::Income,
+                    new Money(1000),
+                    "Fair sales",
+                    new \DateTime('2026-11-30'),
                 ),
             ]);
         $useCase = new GetTransactionsUseCase($transactionRepository->reveal());
@@ -43,6 +58,19 @@ class GetTransactionsUseCaseTest extends TestCase
             'currency' => 'EUR',
             'description' => "invoice 2026-00001",
             'date' => '2026-12-01',
+            'invoice' => [
+                'invoice_number' => '2026-00001',
+                'counterparty_name' => 'Atomic Garden',
+                'paid_on' => '2026-12-05',
+            ],
+        ], [
+            'id' => 122,
+            'account_id' => 2,
+            'amount_cents' => 1000,
+            'currency' => 'EUR',
+            'description' => "Fair sales",
+            'date' => '2026-11-30',
+            'invoice' => null,
         ]], $transactions);
     }
 }

@@ -4,6 +4,7 @@
   },
   "nav": {
     "invoices": "Invoices",
+    "expenses": "Expenses",
     "businesses": "Customers and suppliers",
     "settings": "Business details",
     "logout": "Log out"
@@ -71,6 +72,20 @@
     "noUnpaidHint": "Every invoice of this period has been paid.",
     "noPaid": "No paid invoices in this period",
     "noPaidHint": "Invoices show up here once you mark them as paid."
+  },
+  "expenses": {
+    "title": "Expenses",
+    "subtitle": "What the business spends, with or without an invoice",
+    "date": "Date",
+    "concept": "Concept",
+    "supplier": "Supplier",
+    "amount": "Amount (excl. VAT)",
+    "status": "Status",
+    "paid": "Paid",
+    "unpaid": "Unpaid",
+    "noInvoice": "No invoice",
+    "empty": "No expenses yet",
+    "emptyHint": "Expenses and received invoices will show up here."
   },
   "newInvoice": {
     "title": "New invoice",

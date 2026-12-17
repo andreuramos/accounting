@@ -5,6 +5,7 @@ namespace App\Domain\Entities;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\TransactionDirection;
+use App\Domain\ValueObject\TransactionInvoice;
 
 class Transaction
 {
@@ -16,6 +17,7 @@ class Transaction
         public readonly string $description,
         public readonly \DateTime $date,
         public readonly ?Id $invoiceId = null,
+        public readonly ?TransactionInvoice $invoice = null,
     ) {
     }
 }
