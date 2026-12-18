@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '../lib/periods';
-import { json, mockApi, renderApp, taxData } from '../test/utils';
+import { business, json, mockApi, renderApp, taxData } from '../test/utils';
 
 function setUpApi({ postExpense = () => json({ id: 7 }) } = {}) {
   return mockApi({
@@ -55,6 +55,146 @@ describe('NewExpensePage', () => {
     expect(
       await screen.findByText('Could not save the expense: date: must be a date as YYYY-MM-DD'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'New expense' })).toBeInTheDocument();
+  });
+});
+
+describe('NewExpensePage with an invoice', () => {
+  function setUpInvoiceApi({
+    taxDataSet = true,
+    postInvoice = () => json([], 201),
+  }: { taxDataSet?: boolean; postInvoice?: () => Response } = {}) {
+    return mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxDataSet ? taxData : null }),
+      'GET business': () =>
+        json([business({ id: 8, name: 'Sullerica', tax_name: 'Sullerica SL', tax_number: 'B07654654' })]),
+      'GET expense': () => json([]),
+      'POST invoice/receive': postInvoice,
+    });
+  }
+
+  async function openInvoiceForm() {
+    renderApp('/expenses/new');
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole('radio', { name: 'With an invoice' }));
+    return user;
+  }
+
+  it('saves a received invoice from a saved supplier, with its lines and payment date', async () => {
+    const calls = setUpInvoiceApi();
+    const user = await openInvoiceForm();
+
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
+    await user.click(await screen.findByRole('option', { name: /Sullerica SL/ }));
+    await user.type(screen.getByRole('textbox', { name: /^Invoice number/ }), 'F-233');
+    await user.type(screen.getByRole('textbox', { name: /^Paid on/ }), '05/12/2026');
+    await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Malt');
+    await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '250');
+    await user.click(screen.getByRole('button', { name: 'Save invoice' }));
+
+    await screen.findByRole('heading', { name: 'Expenses' });
+    const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice/receive');
+    expect(post?.body).toEqual({
+      provider_name: 'Sullerica',
+      provider_tax_name: 'Sullerica SL',
+      provider_tax_number: 'B07654654',
+      provider_tax_address: 'C Major 23',
+      provider_tax_zip_code: '07001',
+      invoice_number: 'F-233',
+      date: toIsoDate(new Date()),
+      paid_on: '2026-12-05',
+      lines: [{ concept: 'Malt', quantity: 1, amount: 25000, vat_percent: 21, equivalence_surcharge_percent: 0 }],
+    });
+    expect(await screen.findByText('Invoice F-233 from Sullerica saved')).toBeInTheDocument();
+  });
+
+  it('saves the invoice of a new supplier, unpaid', async () => {
+    const calls = setUpInvoiceApi();
+    const user = await openInvoiceForm();
+    const fill = async (name: RegExp, text: string) => {
+      await user.click(screen.getByRole('textbox', { name }));
+      await user.paste(text);
+    };
+
+    await screen.findByRole('textbox', { name: 'Saved customer or supplier' });
+    await fill(/^Name/, 'Etiquetes Mallorca');
+    await fill(/^Legal name/, 'Etiquetes Mallorca SL');
+    await fill(/^Tax ID/, 'B07111222');
+    await fill(/^Address/, 'Gremi Fusters 8');
+    await fill(/^ZIP code/, '07009');
+    await fill(/^Invoice number/, '2026/118');
+    await fill(/^Concept$/, 'Labels');
+    const quantity = screen.getByRole('textbox', { name: 'Qty' });
+    await user.clear(quantity);
+    await user.type(quantity, '2');
+    await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '30');
+    const vat = screen.getByRole('textbox', { name: 'VAT %' });
+    await user.clear(vat);
+    await user.type(vat, '10');
+
+    // base 2 x 30.00 €, VAT 10 %
+    expect(screen.getAllByText('€60.00')).toHaveLength(2);
+    expect(screen.getByText('€66.00')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Equivalence surcharge/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save invoice' }));
+
+    await screen.findByRole('heading', { name: 'Expenses' });
+    const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice/receive');
+    expect(post?.body).toMatchObject({
+      provider_name: 'Etiquetes Mallorca',
+      provider_tax_name: 'Etiquetes Mallorca SL',
+      provider_tax_number: 'B07111222',
+      provider_tax_address: 'Gremi Fusters 8',
+      provider_tax_zip_code: '07009',
+      invoice_number: '2026/118',
+      paid_on: null,
+      lines: [{ concept: 'Labels', quantity: 2, amount: 3000, vat_percent: 10, equivalence_surcharge_percent: 0 }],
+    });
+  });
+
+  it('warns that a saved supplier keeps its saved details', async () => {
+    setUpInvoiceApi();
+    const user = await openInvoiceForm();
+
+    await user.type(await screen.findByRole('textbox', { name: /^Tax ID/ }), 'b07654654');
+
+    expect(screen.getByText(/their saved details will be used/)).toBeInTheDocument();
+  });
+
+  it('asks for the supplier, the invoice number and the lines', async () => {
+    const calls = setUpInvoiceApi();
+    const user = await openInvoiceForm();
+
+    await user.click(await screen.findByRole('button', { name: 'Save invoice' }));
+
+    // 5 supplier fields, invoice number and line concept
+    expect(screen.getAllByText('Required')).toHaveLength(7);
+    expect(screen.getByText('Must be greater than 0')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  it('asks for the business details first, since they are the receiver', async () => {
+    setUpInvoiceApi({ taxDataSet: false });
+    await openInvoiceForm();
+
+    expect(await screen.findByText(/Add your business details before entering received invoices/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Save invoice' })).not.toBeInTheDocument();
+  });
+
+  it('shows why the invoice could not be saved', async () => {
+    const duplicate = 'Invoice with invoice number F-233 emitted by B07654654 already exists';
+    setUpInvoiceApi({ postInvoice: () => new Response(duplicate, { status: 400 }) });
+    const user = await openInvoiceForm();
+
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
+    await user.click(await screen.findByRole('option', { name: /Sullerica SL/ }));
+    await user.type(screen.getByRole('textbox', { name: /^Invoice number/ }), 'F-233');
+    await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Malt');
+    await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '250');
+    await user.click(screen.getByRole('button', { name: 'Save invoice' }));
+
+    expect(await screen.findByText(`Could not save the invoice: ${duplicate}`)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'New expense' })).toBeInTheDocument();
   });
 });

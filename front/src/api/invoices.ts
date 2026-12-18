@@ -66,6 +66,20 @@ export interface EmitInvoiceInput {
   lines: InvoiceLineInput[];
 }
 
+export interface ReceiveInvoiceInput {
+  provider_name: string;
+  provider_tax_name: string;
+  provider_tax_number: string;
+  provider_tax_address: string;
+  provider_tax_zip_code: string;
+  invoice_number: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** YYYY-MM-DD, null while unpaid */
+  paid_on: string | null;
+  lines: InvoiceLineInput[];
+}
+
 /** API path of one invoice: invoice/{number} */
 const invoicePath = (invoiceNumber: string) => `invoice/${encodeURIComponent(invoiceNumber)}`;
 
@@ -83,6 +97,9 @@ export const updateInvoicePayment = (invoiceNumber: string, paidOn: string | nul
 
 export const emitInvoice = (invoice: EmitInvoiceInput) =>
   requestJson<{ invoice_number: string }>('invoice', { method: 'POST', body: invoice });
+
+export const receiveInvoice = (invoice: ReceiveInvoiceInput) =>
+  request('invoice/receive', { method: 'POST', body: invoice });
 
 export async function getInvoicePdf(invoiceNumber: string): Promise<Blob> {
   const response = await request(`${invoicePath(invoiceNumber)}/pdf`);

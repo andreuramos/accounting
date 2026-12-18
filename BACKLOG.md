@@ -15,9 +15,8 @@ Most important first within each section. Each item: what and why, then open que
     or created) with its lines, each with its VAT percent, plus its expense of the base amount
     (part 2, lines done).
   - The frontend lists the expenses, with the supplier and payment status of the ones with an
-    invoice, and creates expenses without an invoice; received invoices cannot be entered there
-    yet. No file upload anywhere (`LocalFileSaver` only writes the PDFs we
-    render).
+    invoice, and creates expenses with or without a received invoice. No file upload anywhere
+    (`LocalFileSaver` only writes the PDFs we render).
   Proposal, data model:
   - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
     lines, so a received invoice gets the same detail page and line handling as an emitted one.
@@ -46,8 +45,8 @@ Most important first within each section. Each item: what and why, then open que
      expense or received invoice. Stored outside the web root, size limit, type checked from the
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
-  4. **Frontend:** done: a plain expenses list and the form without invoice. Left, in this order:
-     the form with a received invoice, and the rest. All of it: an expenses list (filters: period, supplier, paid or due, with or without
+  4. **Frontend:** done: a plain expenses list, the form without invoice and the form with a
+     received invoice. Left: the list filters and the detail page. All of it: an expenses list (filters: period, supplier, paid or due, with or without
      invoice), a form (without invoice: date, concept, amount, no VAT; with invoice: the full received invoice), and a detail page with the file.
   Decided (2026-12-11):
   - Suppliers from other EU countries charge Spanish VAT, so every received invoice is a domestic
@@ -365,6 +364,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: form for an expense with a received invoice ("With an invoice" on `/expenses/new`):
+  supplier picked from the saved ones or typed in, invoice number, date, payment date if paid,
+  and lines with their VAT, like the emit form. Part 4 of expense tracking, third slice
 - fix: a date typed into a date field (invoice and expense dates) is read as DD/MM/YYYY, as the
   field shows it, instead of month first: "05/12/2026" was saved as May 12
 - feat: form for an expense without an invoice (`/expenses/new`: concept, amount paid, date),

@@ -91,6 +91,8 @@
   "newExpense": {
     "title": "New expense",
     "back": "Back to expenses",
+    "withoutInvoice": "Without an invoice",
+    "withInvoice": "With an invoice",
     "withoutInvoiceHint": "For expenses without an invoice: their VAT cannot be deducted, so enter the whole amount paid.",
     "concept": "Concept",
     "amount": "Amount paid",
@@ -99,6 +101,23 @@
     "save": "Save expense",
     "saved": "Expense saved",
     "failed": "Could not save the expense: {{message}}"
+  },
+  "receivedInvoice": {
+    "supplier": "Supplier",
+    "supplierName": "Name",
+    "supplierTaxName": "Legal name",
+    "supplierTaxNumber": "Tax ID",
+    "supplierAddress": "Address",
+    "supplierZipCode": "ZIP code",
+    "invoice": "Invoice",
+    "number": "Invoice number",
+    "date": "Invoice date",
+    "paidOn": "Paid on",
+    "paidOnHint": "Leave it empty while unpaid",
+    "submit": "Save invoice",
+    "saved": "Invoice {{number}} from {{supplier}} saved",
+    "failed": "Could not save the invoice: {{message}}",
+    "missingTaxData": "Add your business details before entering received invoices: they are the invoice's receiver."
   },
   "newInvoice": {
     "title": "New invoice",

@@ -1,14 +1,27 @@
-import { Alert, Anchor, Button, Group, NumberInput, Paper, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Button,
+  Group,
+  NumberInput,
+  Paper,
+  SegmentedControl,
+  SimpleGrid,
+  Stack,
+  TextInput,
+} from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowLeft, IconInfoCircle } from '@tabler/icons-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { createExpense, type ExpenseInput } from '../api/expenses';
 import { queryKeys } from '../api/queries';
 import { PageHeader } from '../components/PageHeader';
+import { ReceivedInvoiceForm } from '../components/ReceivedInvoiceForm';
 import { eurosToCents } from '../lib/money';
 import { toIsoDate } from '../lib/periods';
 
@@ -27,6 +40,34 @@ const toExpenseInput = (values: FormValues): ExpenseInput => ({
 });
 
 export function NewExpensePage() {
+  const { t } = useTranslation();
+  const [withInvoice, setWithInvoice] = useState(false);
+
+  return (
+    <>
+      <Anchor component={Link} to="/expenses" size="sm" c="dimmed">
+        <Group gap={4} mb="xs">
+          <IconArrowLeft size={14} />
+          {t('newExpense.back')}
+        </Group>
+      </Anchor>
+      <PageHeader title={t('newExpense.title')} />
+
+      <SegmentedControl
+        mb="lg"
+        value={withInvoice ? 'withInvoice' : 'withoutInvoice'}
+        onChange={(value) => setWithInvoice(value === 'withInvoice')}
+        data={[
+          { value: 'withoutInvoice', label: t('newExpense.withoutInvoice') },
+          { value: 'withInvoice', label: t('newExpense.withInvoice') },
+        ]}
+      />
+      {withInvoice ? <ReceivedInvoiceForm /> : <ExpenseWithoutInvoiceForm />}
+    </>
+  );
+}
+
+function ExpenseWithoutInvoiceForm() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -49,14 +90,6 @@ export function NewExpensePage() {
 
   return (
     <form onSubmit={form.onSubmit((values) => mutation.mutate(toExpenseInput(values)))} noValidate>
-      <Anchor component={Link} to="/expenses" size="sm" c="dimmed">
-        <Group gap={4} mb="xs">
-          <IconArrowLeft size={14} />
-          {t('newExpense.back')}
-        </Group>
-      </Anchor>
-      <PageHeader title={t('newExpense.title')} />
-
       <Stack maw={720}>
         <Alert variant="light" icon={<IconInfoCircle size={18} />}>
           {t('newExpense.withoutInvoiceHint')}
@@ -84,6 +117,9 @@ export function NewExpensePage() {
           </Stack>
         </Paper>
         <Group justify="flex-end">
+          <Button component={Link} to="/expenses" variant="default">
+            {t('common.cancel')}
+          </Button>
           <Button type="submit" loading={mutation.isPending}>
             {t('newExpense.save')}
           </Button>

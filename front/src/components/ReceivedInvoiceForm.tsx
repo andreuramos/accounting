@@ -1,0 +1,187 @@
+import { Alert, Button, Group, Paper, SimpleGrid, Stack, TextInput, Title } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+import { useForm } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router-dom';
+import type { Business } from '../api/businesses';
+import { receiveInvoice, type ReceiveInvoiceInput } from '../api/invoices';
+import { queryKeys, useBusinesses, useUser } from '../api/queries';
+import { toIsoDate } from '../lib/periods';
+import {
+  emptyLine,
+  InvoiceLinesEditor,
+  type InvoiceLinesValues,
+  invoiceLinesValidation,
+  toLineInputs,
+} from './InvoiceLinesEditor';
+import { MissingTaxDataAlert } from './MissingTaxDataAlert';
+import { ExistingBusinessAlert, findByTaxNumber, SavedBusinessSelect } from './SavedBusinessSelect';
+
+const noBusinesses: Business[] = [];
+
+interface FormValues extends InvoiceLinesValues {
+  supplierName: string;
+  supplierTaxName: string;
+  supplierTaxNumber: string;
+  supplierAddress: string;
+  supplierZipCode: string;
+  invoiceNumber: string;
+  date: Date | null;
+  paidOn: Date | null;
+}
+
+const toReceiveInvoiceInput = (values: FormValues): ReceiveInvoiceInput => ({
+  provider_name: values.supplierName.trim(),
+  provider_tax_name: values.supplierTaxName.trim(),
+  provider_tax_number: values.supplierTaxNumber.trim(),
+  provider_tax_address: values.supplierAddress.trim(),
+  provider_tax_zip_code: values.supplierZipCode.trim(),
+  invoice_number: values.invoiceNumber.trim(),
+  date: toIsoDate(values.date as Date),
+  paid_on: values.paidOn ? toIsoDate(values.paidOn) : null,
+  lines: toLineInputs(values),
+});
+
+/** A received invoice, saved with its expense. */
+export function ReceivedInvoiceForm() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const user = useUser();
+  const businesses = useBusinesses().data ?? noBusinesses;
+
+  const required = (value: string) => (value.trim() ? null : t('common.required'));
+  const form = useForm<FormValues>({
+    initialValues: {
+      supplierName: '',
+      supplierTaxName: '',
+      supplierTaxNumber: '',
+      supplierAddress: '',
+      supplierZipCode: '',
+      invoiceNumber: '',
+      date: new Date(),
+      paidOn: null,
+      // suppliers charge it only to retailers under that regime
+      equivalenceSurcharge: false,
+      lines: [emptyLine()],
+    },
+    validate: {
+      supplierName: required,
+      supplierTaxName: required,
+      supplierTaxNumber: required,
+      supplierAddress: required,
+      supplierZipCode: required,
+      invoiceNumber: required,
+      date: (value) => (value ? null : t('common.required')),
+      lines: invoiceLinesValidation(t),
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: receiveInvoice,
+    onSuccess: async (_response, invoice) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.expenses }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.allInvoices }),
+        // a new supplier is saved with its first invoice
+        queryClient.invalidateQueries({ queryKey: queryKeys.businesses }),
+      ]);
+      notifications.show({
+        color: 'green',
+        message: t('receivedInvoice.saved', { number: invoice.invoice_number, supplier: invoice.provider_name }),
+      });
+      navigate('/expenses');
+    },
+  });
+
+  if (user.isSuccess && !user.data.tax_data) {
+    return <MissingTaxDataAlert message={t('receivedInvoice.missingTaxData')} />;
+  }
+  if (!user.isSuccess) return null;
+
+  const existingBusiness = findByTaxNumber(businesses, form.values.supplierTaxNumber);
+  const fillSupplier = (business: Business) =>
+    form.setValues({
+      supplierName: business.name,
+      supplierTaxName: business.tax_name,
+      supplierTaxNumber: business.tax_number,
+      supplierAddress: business.tax_address,
+      supplierZipCode: business.tax_zip_code,
+    });
+
+  return (
+    <form onSubmit={form.onSubmit((values) => mutation.mutate(toReceiveInvoiceInput(values)))} noValidate>
+      <Stack gap="lg" maw={960}>
+        {mutation.isError && (
+          <Alert color="red">{t('receivedInvoice.failed', { message: mutation.error.message })}</Alert>
+        )}
+
+        <Paper withBorder radius="md" p="lg">
+          <Group justify="space-between" align="flex-end" mb="md">
+            <Title order={4}>{t('receivedInvoice.supplier')}</Title>
+            <SavedBusinessSelect businesses={businesses} onPick={fillSupplier} />
+          </Group>
+          <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <TextInput label={t('receivedInvoice.supplierName')} withAsterisk {...form.getInputProps('supplierName')} />
+            <TextInput
+              label={t('receivedInvoice.supplierTaxName')}
+              withAsterisk
+              {...form.getInputProps('supplierTaxName')}
+            />
+            <TextInput
+              label={t('receivedInvoice.supplierTaxNumber')}
+              withAsterisk
+              {...form.getInputProps('supplierTaxNumber')}
+            />
+            <TextInput
+              label={t('receivedInvoice.supplierAddress')}
+              withAsterisk
+              {...form.getInputProps('supplierAddress')}
+            />
+            <TextInput
+              label={t('receivedInvoice.supplierZipCode')}
+              withAsterisk
+              {...form.getInputProps('supplierZipCode')}
+            />
+          </SimpleGrid>
+          {existingBusiness && <ExistingBusinessAlert business={existingBusiness} />}
+        </Paper>
+
+        <Paper withBorder radius="md" p="lg">
+          <Title order={4} mb="md">
+            {t('receivedInvoice.invoice')}
+          </Title>
+          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <TextInput label={t('receivedInvoice.number')} withAsterisk {...form.getInputProps('invoiceNumber')} />
+            <DateInput
+              label={t('receivedInvoice.date')}
+              withAsterisk
+              valueFormat="DD/MM/YYYY"
+              {...form.getInputProps('date')}
+            />
+            <DateInput
+              label={t('receivedInvoice.paidOn')}
+              description={t('receivedInvoice.paidOnHint')}
+              valueFormat="DD/MM/YYYY"
+              clearable
+              {...form.getInputProps('paidOn')}
+            />
+          </SimpleGrid>
+        </Paper>
+
+        <InvoiceLinesEditor form={form} />
+
+        <Group justify="flex-end">
+          <Button component={Link} to="/expenses" variant="default">
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" loading={mutation.isPending}>
+            {t('receivedInvoice.submit')}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
