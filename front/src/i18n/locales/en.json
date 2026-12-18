@@ -104,16 +104,18 @@
     "title": "New invoice",
     "back": "Back to invoices",
     "customer": "Customer",
-    "savedBusiness": "Saved customer or supplier",
-    "savedBusinessPlaceholder": "Pick one to fill in their details",
-    "existingBusiness": "This tax ID belongs to a saved customer or supplier: their saved details will be used on the invoice.",
-    "editBusiness": "Edit their details (opens in a new tab)",
     "customerName": "Name",
     "customerTaxName": "Legal name",
     "customerTaxNumber": "Tax ID",
     "customerAddress": "Address",
     "customerZipCode": "ZIP code",
     "date": "Invoice date",
+    "atLeastOneLine": "Add at least one line",
+    "submit": "Emit invoice",
+    "emitted": "Invoice {{number}} emitted. Its PDF will be ready in a few seconds.",
+    "failed": "Could not emit the invoice: {{message}}"
+  },
+  "invoiceLines": {
     "lines": "Lines",
     "concept": "Concept",
     "quantity": "Qty",
@@ -122,7 +124,6 @@
     "lineTotal": "Amount",
     "addLine": "Add line",
     "removeLine": "Remove line",
-    "atLeastOneLine": "Add at least one line",
     "mustBePositive": "Must be greater than 0",
     "wholeNumber": "Must be a whole number",
     "vatRange": "Between 0 and 100",
@@ -133,10 +134,13 @@
     "surcharge": "Equivalence surcharge",
     "base": "Base",
     "vat": "VAT",
-    "total": "Total",
-    "submit": "Emit invoice",
-    "emitted": "Invoice {{number}} emitted. Its PDF will be ready in a few seconds.",
-    "failed": "Could not emit the invoice: {{message}}"
+    "total": "Total"
+  },
+  "savedBusiness": {
+    "label": "Saved customer or supplier",
+    "placeholder": "Pick one to fill in their details",
+    "existing": "This tax ID belongs to a saved customer or supplier: their saved details will be used on the invoice.",
+    "edit": "Edit their details (opens in a new tab)"
   },
   "businesses": {
     "title": "Customers and suppliers",
