@@ -15,6 +15,7 @@ import { ExpensesPage } from './pages/ExpensesPage';
 import { InvoicePage } from './pages/InvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
+import { NewExpensePage } from './pages/NewExpensePage';
 import { NewInvoicePage } from './pages/NewInvoicePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -43,6 +44,7 @@ export function AppRoutes() {
           <Route path="/invoices/new" element={<NewInvoicePage />} />
           <Route path="/invoices/:number" element={<InvoicePage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
+          <Route path="/expenses/new" element={<NewExpensePage />} />
           <Route path="/businesses" element={<BusinessesPage />} />
           <Route path="/businesses/:id" element={<BusinessPage />} />
           <Route path="/settings" element={<SettingsPage />} />

@@ -1,6 +1,7 @@
-import { Badge, Center, Paper, Skeleton, Stack, Table, Text } from '@mantine/core';
-import { IconReceiptOff } from '@tabler/icons-react';
+import { Badge, Button, Center, Paper, Skeleton, Stack, Table, Text } from '@mantine/core';
+import { IconPlus, IconReceiptOff } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useExpenses } from '../api/queries';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
@@ -14,7 +15,15 @@ export function ExpensesPage() {
 
   return (
     <>
-      <PageHeader title={t('expenses.title')} subtitle={t('expenses.subtitle')} />
+      <PageHeader
+        title={t('expenses.title')}
+        subtitle={t('expenses.subtitle')}
+        actions={
+          <Button component={Link} to="/expenses/new" leftSection={<IconPlus size={16} />}>
+            {t('expenses.new')}
+          </Button>
+        }
+      />
 
       {expenses.isError && <QueryError error={expenses.error} onRetry={() => expenses.refetch()} />}
 

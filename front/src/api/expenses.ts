@@ -18,3 +18,14 @@ export interface Expense {
 }
 
 export const getExpenses = () => requestJson<Expense[]>('expense');
+
+export interface ExpenseInput {
+  /** cents */
+  amount: number;
+  description: string;
+  /** YYYY-MM-DD */
+  date: string;
+}
+
+export const createExpense = (expense: ExpenseInput) =>
+  requestJson<{ id: number }>('expense', { method: 'POST', body: expense });

@@ -15,7 +15,8 @@ Most important first within each section. Each item: what and why, then open que
     or created) with its lines, each with its VAT percent, plus its expense of the base amount
     (part 2, lines done).
   - The frontend lists the expenses, with the supplier and payment status of the ones with an
-    invoice, but cannot create them yet. No file upload anywhere (`LocalFileSaver` only writes the PDFs we
+    invoice, and creates expenses without an invoice; received invoices cannot be entered there
+    yet. No file upload anywhere (`LocalFileSaver` only writes the PDFs we
     render).
   Proposal, data model:
   - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
@@ -50,8 +51,8 @@ Most important first within each section. Each item: what and why, then open que
      expense or received invoice. Stored outside the web root, size limit, type checked from the
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
-  4. **Frontend:** done: a plain expenses list. Left, in this order: the form without invoice, the
-     form with a received invoice, and the rest. All of it: an expenses list (filters: period, supplier, paid or due, with or without
+  4. **Frontend:** done: a plain expenses list and the form without invoice. Left, in this order:
+     the form with a received invoice, and the rest. All of it: an expenses list (filters: period, supplier, paid or due, with or without
      invoice, deductible or not), a form (without invoice: date, concept, amount, no VAT,
      deductible; with invoice: the full received invoice), and a detail page with the file.
   Decided (2026-12-11):
@@ -359,17 +360,19 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: form for an expense without an invoice (`/expenses/new`: concept, amount paid, date),
+  from a "New expense" button on the expenses page. Part 4 of expense tracking, second slice
 - fix: `POST /expense` and `POST /income` answer 400 to an amount that is not a whole number of
   cents greater than 0, a blank description or a date that is not YYYY-MM-DD, instead of saving
   it or failing with a 500
-- feat: expenses page in the frontend: date, concept, supplier, amount and payment status. `GET
+- `b0dc61d7` feat: expenses page in the frontend: date, concept, supplier, amount and payment status. `GET
   /expense` and `GET /income` return the latest first, each with its `invoice` (number,
   counterparty and payment date) or null. Part 4 of expense tracking, first slice
-- feat: received invoices with several lines, each with its VAT percent, instead of one amount
+- `4e038c5e` feat: received invoices with several lines, each with its VAT percent, instead of one amount
   and a VAT amount (`POST /invoice/receive` takes `lines` like `POST /invoice`); the expense is
   the base of all lines, described as "invoice <number> from <supplier>". Part 2 of expense
   tracking
-- refactor: incomes and expenses merged into one `transaction` table with a `direction`, and one
+- `8fb3a20c` refactor: incomes and expenses merged into one `transaction` table with a `direction`, and one
   entity, repository, pair of use cases and pair of controllers instead of two of each; `/income`
   and `/expense` unchanged, except that `POST /expense` now answers the created id like
   `POST /income`. Part 1 of expense tracking

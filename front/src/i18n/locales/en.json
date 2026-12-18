@@ -76,6 +76,7 @@
   "expenses": {
     "title": "Expenses",
     "subtitle": "What the business spends, with or without an invoice",
+    "new": "New expense",
     "date": "Date",
     "concept": "Concept",
     "supplier": "Supplier",
@@ -86,6 +87,18 @@
     "noInvoice": "No invoice",
     "empty": "No expenses yet",
     "emptyHint": "Expenses and received invoices will show up here."
+  },
+  "newExpense": {
+    "title": "New expense",
+    "back": "Back to expenses",
+    "withoutInvoiceHint": "For expenses without an invoice: their VAT cannot be deducted, so enter the whole amount paid.",
+    "concept": "Concept",
+    "amount": "Amount paid",
+    "date": "Date",
+    "mustBePositive": "Must be greater than 0",
+    "save": "Save expense",
+    "saved": "Expense saved",
+    "failed": "Could not save the expense: {{message}}"
   },
   "newInvoice": {
     "title": "New invoice",
