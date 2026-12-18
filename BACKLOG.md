@@ -359,6 +359,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- fix: `POST /expense` and `POST /income` answer 400 to an amount that is not a whole number of
+  cents greater than 0, a blank description or a date that is not YYYY-MM-DD, instead of saving
+  it or failing with a 500
 - feat: expenses page in the frontend: date, concept, supplier, amount and payment status. `GET
   /expense` and `GET /income` return the latest first, each with its `invoice` (number,
   counterparty and payment date) or null. Part 4 of expense tracking, first slice

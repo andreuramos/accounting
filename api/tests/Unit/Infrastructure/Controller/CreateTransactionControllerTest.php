@@ -46,6 +46,46 @@ class CreateTransactionControllerTest extends AuthorizedControllerTest
         ];
     }
 
+    /** @dataProvider invalidBodies */
+    public function test_invalid_parameter_answers_400(array $body, string $error): void
+    {
+        $this->createTransactionUseCase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $response = $this->buildController()($this->buildTransactionRequest($body, TransactionDirection::Expense));
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertEquals(['error' => $error], json_decode($response->getContent(), true));
+    }
+
+    public static function invalidBodies(): array
+    {
+        $valid = ['amount' => 1250, 'description' => 'Hops', 'date' => '2026-12-01'];
+        $positive = 'amount: must be a whole number greater than 0';
+        return [
+            'zero amount' => [['amount' => 0] + $valid, $positive],
+            'negative amount' => [['amount' => -100] + $valid, $positive],
+            'amount in euros' => [['amount' => 12.5] + $valid, $positive],
+            'amount as text' => [['amount' => '1250'] + $valid, $positive],
+            'blank description' => [['description' => '  '] + $valid, 'description: must be a non-empty text'],
+            'date as text' => [['date' => 'yesterday'] + $valid, 'date: must be a date as YYYY-MM-DD'],
+            'impossible date' => [['date' => '2026-02-30'] + $valid, 'date: must be a date as YYYY-MM-DD'],
+        ];
+    }
+
+    public function test_trims_the_description(): void
+    {
+        $this->createTransactionUseCase->__invoke(Argument::that(
+            fn (CreateTransactionCommand $command) => $command->description === 'Hops'
+        ))
+            ->shouldBeCalled()
+            ->willReturn(new Id(23));
+
+        $this->buildController()($this->buildTransactionRequest(
+            ['amount' => 1250, 'description' => ' Hops ', 'date' => '2026-12-01'],
+            TransactionDirection::Expense,
+        ));
+    }
+
     /** @dataProvider directions */
     public function test_creates_a_transaction_of_the_route_direction(TransactionDirection $direction): void
     {

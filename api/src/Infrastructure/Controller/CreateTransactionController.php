@@ -4,11 +4,14 @@ namespace App\Infrastructure\Controller;
 
 use App\Application\UseCase\CreateTransaction\CreateTransactionCommand;
 use App\Application\UseCase\CreateTransaction\CreateTransactionUseCase;
+use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\Repository\UserRepositoryInterface;
 use App\Domain\ValueObject\TransactionDirection;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
+use App\Infrastructure\Validation\RequestValidator;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class CreateTransactionController extends AuthorizedController
 {
@@ -28,13 +31,19 @@ class CreateTransactionController extends AuthorizedController
         $requestContent = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $this->guardMandatoryParameters($requestContent);
 
-        $createdId = ($this->createTransactionUseCase)(new CreateTransactionCommand(
-            $this->authUser->accountId(),
-            TransactionDirection::from($request->attributes->get('direction')),
-            (int) $requestContent['amount'],
-            $requestContent['description'],
-            $requestContent['date'],
-        ));
+        try {
+            $command = new CreateTransactionCommand(
+                $this->authUser->accountId(),
+                TransactionDirection::from($request->attributes->get('direction')),
+                RequestValidator::positiveInteger('amount', $requestContent['amount']),
+                RequestValidator::text('description', $requestContent['description']),
+                RequestValidator::date('date', $requestContent['date'])->format('Y-m-d'),
+            );
+        } catch (InvalidArgumentException $exception) {
+            return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
+        }
+
+        $createdId = ($this->createTransactionUseCase)($command);
 
         return new ApiResponse(['id' => $createdId->getInt()]);
     }

@@ -13,12 +13,31 @@ final class RequestValidator
             return null;
         }
 
+        return self::parseDate($value) ?? throw new InvalidArgumentException(
+            $field,
+            'must be a date as YYYY-MM-DD, or null',
+        );
+    }
+
+    public static function date(string $field, mixed $value): \DateTime
+    {
+        return self::parseDate($value) ?? throw new InvalidArgumentException($field, 'must be a date as YYYY-MM-DD');
+    }
+
+    private static function parseDate(mixed $value): ?\DateTime
+    {
         $date = is_string($value) ? \DateTime::createFromFormat('!Y-m-d', $value) : false;
-        if (false === $date || $date->format('Y-m-d') !== $value) {
-            throw new InvalidArgumentException($field, 'must be a date as YYYY-MM-DD, or null');
+
+        return false === $date || $date->format('Y-m-d') !== $value ? null : $date;
+    }
+
+    public static function positiveInteger(string $field, mixed $value): int
+    {
+        if (!is_int($value) || $value <= 0) {
+            throw new InvalidArgumentException($field, 'must be a whole number greater than 0');
         }
 
-        return $date;
+        return $value;
     }
 
     public static function optionalLanguage(string $field, array $content): ?Language
@@ -47,7 +66,11 @@ final class RequestValidator
             return null;
         }
 
-        $value = $content[$field];
+        return self::text($field, $content[$field]);
+    }
+
+    public static function text(string $field, mixed $value): string
+    {
         if (!is_string($value) || '' === trim($value)) {
             throw new InvalidArgumentException($field, 'must be a non-empty text');
         }

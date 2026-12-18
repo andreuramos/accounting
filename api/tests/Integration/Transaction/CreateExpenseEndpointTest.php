@@ -26,6 +26,27 @@ class CreateExpenseEndpointTest extends EndpointTest
         $this->assertArrayHasKey('id', json_decode($response->getBody(), true));
     }
 
+    public function test_an_expense_without_amount_is_refused(): void
+    {
+        $this->registerUser($this->email, "pass");
+        $this->login($this->email, "pass");
+
+        $response = $this->client->post('expense', [
+            'body' => json_encode([
+                'amount' => 0,
+                'description' => "test_expense_created",
+                'date' => "2023-04-25",
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertEquals(
+            ['error' => 'amount: must be a whole number greater than 0'],
+            json_decode((string) $response->getBody(), true),
+        );
+    }
+
     public function tearDown(): void
     {
         parent::tearDown();
