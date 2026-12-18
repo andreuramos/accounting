@@ -2,6 +2,8 @@ import { MantineProvider } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ApiError } from './api/client';
@@ -20,6 +22,9 @@ import { NewInvoicePage } from './pages/NewInvoicePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { theme } from './theme';
+
+// date inputs show DD/MM/YYYY; without this plugin a typed date is read month first
+dayjs.extend(customParseFormat);
 
 export function createQueryClient() {
   return new QueryClient({

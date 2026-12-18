@@ -365,6 +365,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- fix: a date typed into a date field (invoice and expense dates) is read as DD/MM/YYYY, as the
+  field shows it, instead of month first: "05/12/2026" was saved as May 12
 - feat: form for an expense without an invoice (`/expenses/new`: concept, amount paid, date),
   from a "New expense" button on the expenses page. Part 4 of expense tracking, second slice
 - fix: `POST /expense` and `POST /income` answer 400 to an amount that is not a whole number of

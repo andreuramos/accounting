@@ -80,6 +80,25 @@ describe('NewInvoicePage', () => {
     ]);
   });
 
+  it('reads a typed date as day, month and year', async () => {
+    const calls = setUpApi();
+    renderApp('/invoices/new');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
+    await user.click(await screen.findByRole('option', { name: /Jaume Pons/ }));
+    const date = screen.getByRole('textbox', { name: /^Invoice date/ });
+    await user.clear(date);
+    await user.type(date, '05/12/2026');
+    await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Capsa');
+    await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '10');
+    await user.click(screen.getByRole('button', { name: 'Emit invoice' }));
+
+    await screen.findByRole('heading', { name: 'Invoices' });
+    const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
+    expect((post.body as { date: string }).date).toBe('2026-12-05');
+  });
+
   it('charges the equivalence surcharge that goes with each line VAT', async () => {
     const calls = setUpApi();
     renderApp('/invoices/new');
