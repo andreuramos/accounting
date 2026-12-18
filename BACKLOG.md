@@ -252,6 +252,19 @@ Most important first within each section. Each item: what and why, then open que
   endpoint).
 - **"All years" in the invoice list.** The customer filter only searches the selected period
   (default: current quarter), so finding an old price means switching years.
+- **Received invoice data read from its PDF.** Size: medium to large. Received invoices often
+  have many lines, all in a PDF (or a photo of a ticket); typing them is slow. Read the supplier's
+  tax ID and name, the invoice number and date, and the lines or the base and VAT per rate from the
+  file, and pre-fill the received invoice form with them, always for review: nothing is saved
+  without the user checking it. Two ways: the PDF's text with rules (private and cheap, but each
+  supplier's layout differs, so it breaks easily), or an AI model that reads PDFs and pictures
+  (e.g. the Claude API; any layout, photos too, a small cost per invoice). First step, before any
+  interface: a CLI command that reads one PDF and prints the extracted data, run on a handful of
+  real invoices to see how often it gets everything right. Shares the upload with part 3 of
+  expense tracking (attachments).
+  Open questions: whether sending supplier invoices to an outside service is acceptable; the API
+  key (who provides it, kept in `api/.env`); lines as on the invoice or one per VAT rate (see the
+  totals by VAT rate idea).
 - **Received invoices: their own detail page.** `/invoice/{number}` only finds emitted invoices.
   Received invoice numbers are chosen by each supplier and can collide, so they need another
   identifier (supplier + number, or an id). With it, a received invoice can be marked paid or
@@ -359,19 +372,25 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
   doing for the whole API at once.
 - **`vat_percent` is serialized as `21.0`.** Fine for the frontend; integers would be cleaner for
   other clients.
+- **Received invoice by totals per VAT rate.** A mode of the received invoice form for invoices
+  with many lines: one overall concept and a base for each rate (21%, 10%, 4%, 0%), saved as one
+  line per rate. No model change: form 303 and the received invoices record book need base and
+  VAT per rate, not the supplier's lines. Caveat: VAT is computed from the base, so it can differ
+  by a cent or two from a supplier that rounds per line. Kept as an idea for now: lines are
+  entered one by one (decided 2026-12-18).
 - **Makefile tidy-up.** `make help` prints a placeholder, and `make render/<number>` has account id
   22 hard-coded. Question: is 22 your own account on purpose?
 
 ## Done
 
-- feat: form for an expense with a received invoice ("With an invoice" on `/expenses/new`):
+- `0643a1a5` feat: form for an expense with a received invoice ("With an invoice" on `/expenses/new`):
   supplier picked from the saved ones or typed in, invoice number, date, payment date if paid,
   and lines with their VAT, like the emit form. Part 4 of expense tracking, third slice
-- fix: a date typed into a date field (invoice and expense dates) is read as DD/MM/YYYY, as the
+- `ceb378a8` fix: a date typed into a date field (invoice and expense dates) is read as DD/MM/YYYY, as the
   field shows it, instead of month first: "05/12/2026" was saved as May 12
-- feat: form for an expense without an invoice (`/expenses/new`: concept, amount paid, date),
+- `6e81ed20` feat: form for an expense without an invoice (`/expenses/new`: concept, amount paid, date),
   from a "New expense" button on the expenses page. Part 4 of expense tracking, second slice
-- fix: `POST /expense` and `POST /income` answer 400 to an amount that is not a whole number of
+- `a4b56978` fix: `POST /expense` and `POST /income` answer 400 to an amount that is not a whole number of
   cents greater than 0, a blank description or a date that is not YYYY-MM-DD, instead of saving
   it or failing with a 500
 - `b0dc61d7` feat: expenses page in the frontend: date, concept, supplier, amount and payment status. `GET
