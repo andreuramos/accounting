@@ -32,19 +32,14 @@ Most important first within each section. Each item: what and why, then open que
   - An expense without an invoice has no VAT: VAT is only deductible with an invoice. A ticket
     showing the account's tax number and the VAT amount is a simplified invoice, and deductible:
     it is recorded as a received invoice with its supplier.
-  - Left to form 130, the only one that needs it (decided 2026-12-15): deductible for income tax,
-    yes or no, per expense: a flag on the transaction, chosen by the
-    user, not derived. Defaults: deductible with an invoice, not deductible without one; editable
-    either way, with an optional reason ("no invoice", "personal vehicle"). Non-deductible
-    expenses are listed and count for the real profit, but tax form totals leave them out; the
-    app can show both the real profit (all expenses) and the taxable one (deductible only).
-    Examples: gas for the personal vehicle used for deliveries, a fair fee paid to an association
-    that sends no invoice. VAT needs no flag: only received invoices carry it.
+  - Deductible for income tax or not: its own item, the deductible flag of expenses, built with
+    form 130, the only one that needs it (decided 2026-12-15). VAT needs no flag: only received
+    invoices carry it.
   Proposed parts:
   1. Done: **merge income and expense into `transaction`**.
   2. **Received invoices like emitted ones:** done: several lines, a VAT percent per line (as in
      the emit form), validated and built by the same code as emitted invoices. The
-     deductible flag (see above) is left to form 130 and capital goods (bienes de inversión) to form
+     deductible flag is left to form 130 and capital goods (bienes de inversión) to form
      303, the only ones that need them. Picking the supplier from previous ones is the frontend's (part 4). The withholding
      of a professional's invoice comes with the withholding item.
   3. **Attachments:** upload a PDF or a picture (JPEG, PNG, and HEIC, which iPhones use) to an
@@ -53,8 +48,7 @@ Most important first within each section. Each item: what and why, then open que
      downloaded.
   4. **Frontend:** done: a plain expenses list and the form without invoice. Left, in this order:
      the form with a received invoice, and the rest. All of it: an expenses list (filters: period, supplier, paid or due, with or without
-     invoice, deductible or not), a form (without invoice: date, concept, amount, no VAT,
-     deductible; with invoice: the full received invoice), and a detail page with the file.
+     invoice), a form (without invoice: date, concept, amount, no VAT; with invoice: the full received invoice), and a detail page with the file.
   Decided (2026-12-11):
   - Suppliers from other EU countries charge Spanish VAT, so every received invoice is a domestic
     one: no VAT regime per invoice (EU acquisitions, imports, reverse charge) and no form 349. If a
@@ -63,7 +57,7 @@ Most important first within each section. Each item: what and why, then open que
     pro rata). Fuel for a vehicle used both privately and for the business would be the
     exception (usually presumed 50% deductible for VAT); not relevant while it is recorded as not
     deductible.
-  - Some expenses are recorded but not deductible: see the deductible flag above. To check with
+  - Some expenses are recorded but not deductible: see the deductible flag item. To check with
     the tax advisor: an association that charges no VAT generally still has to issue an invoice
     (or a receipt with its tax number), which could make the fair fee deductible for income tax.
   Open questions:
@@ -320,12 +314,23 @@ Open questions for all of them:
 - **Form 390: annual VAT summary.** Size: medium, once 303 exists. The four quarters of 303 added
   up, by rate, plus the year's total operations. Mostly the 303 totals for the whole year. Open:
   check whether this taxpayer is exempt from filing it.
+- **Deductible flag of expenses.** Size: small to medium. Built with form 130, the only form
+  that needs it (decided 2026-12-15). Deductible for income tax, yes or no, per expense: a flag on
+  the transaction, chosen by the user, not derived. Defaults: deductible with an invoice, not
+  deductible without one; editable either way, with an optional reason ("no invoice", "personal
+  vehicle"). Non-deductible expenses are listed and count for the real profit, but tax form
+  totals leave them out; the app can show both the real profit (all expenses) and the taxable one
+  (deductible only). Examples: gas for the personal vehicle used for deliveries, a fair fee paid
+  to an association that sends no invoice. VAT needs no flag: only received invoices carry it.
+  Needs: the flag and its reason on `transaction` (a migration; expenses recorded before it get
+  the default and will need a review), set when creating an expense or receiving an invoice and
+  editable afterwards; shown in the expenses list, with a deductible or not filter, and in both
+  expense forms. Open: whether incomes need anything similar (likely not).
 - **Form 130: quarterly income tax prepayment (self-employed).** Size: medium. Year-to-date income
   minus deductible expenses, 20% of the result, minus income tax withheld by customers, minus the
   previous quarters' payments. Needs: deductible expenses (expenses item, likely with categories),
-  income tax withholding on emitted invoices (see below). Filed quarterly today. Only deductible expenses count (the
-  deductible flag of the expenses item), so the flag is built with this form; expenses recorded
-  before it exists get the default and will need a review.
+  income tax withholding on emitted invoices (see below). Filed quarterly today. Only deductible expenses count, so the
+  deductible flag of expenses (item above) is built with this form.
 - **Form 111: quarterly income tax withheld from others.** Size: medium to large. Income tax the
   business withheld when paying professionals (their invoices carry a withholding, e.g. 15%) and
   employees' wages, to be paid to the Tax Agency. Needs: withholding on received invoices; payroll
