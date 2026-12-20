@@ -4,7 +4,7 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Expense tracking, with or without a received invoice.** Size: large, best split in four.
+- **Expense tracking, with or without a received invoice.** Size: large, split in six parts.
   Record what the business spends: a list with filters, a creation form, a detail page for each
   expense or received invoice, the invoice file (PDF or photo) and its payment status.
   Today:
@@ -31,23 +31,44 @@ Most important first within each section. Each item: what and why, then open que
   - An expense without an invoice has no VAT: VAT is only deductible with an invoice. A ticket
     showing the account's tax number and the VAT amount is a simplified invoice, and deductible:
     it is recorded as a received invoice with its supplier.
-  - Deductible for income tax or not: its own item, the deductible flag of expenses, built with
-    form 130, the only one that needs it (decided 2026-12-15). VAT needs no flag: only received
-    invoices carry it.
+  - Deductible for income tax or not: a flag per expense, part 6 (decided 2026-12-19, instead of
+    building it with form 130). VAT needs no flag: only received invoices carry it.
   Proposed parts:
   1. Done: **merge income and expense into `transaction`**.
   2. **Received invoices like emitted ones:** done: several lines, a VAT percent per line (as in
      the emit form), validated and built by the same code as emitted invoices. The
-     deductible flag is left to form 130 and capital goods (bienes de inversión) to form
-     303, the only ones that need them. Picking the supplier from previous ones is the frontend's (part 4). The withholding
+     deductible flag is part 6, and capital goods (bienes de inversión) are left to form 303,
+     the only one that needs them. Picking the supplier from previous ones is the frontend's (part 4). The withholding
      of a professional's invoice comes with the withholding item.
   3. **Attachments:** upload a PDF or a picture (JPEG, PNG, and HEIC, which iPhones use) to an
      expense or received invoice. Stored outside the web root, size limit, type checked from the
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
   4. **Frontend:** done: a plain expenses list, the form without invoice and the form with a
-     received invoice. Left: the list filters and the detail page. All of it: an expenses list (filters: period, supplier, paid or due, with or without
+     received invoice. Left, after parts 5 and 6: the list filters (with category and deductible
+     or not) and the detail page. All of it: an expenses list (filters: period, supplier, paid or due, with or without
      invoice), a form (without invoice: date, concept, amount, no VAT; with invoice: the full received invoice), and a detail page with the file.
+  5. **Categories:** every expense has one, required (decided 2026-12-19):
+     - Production: production costs, which scale with sales volume (malt, hops, bottles).
+     - Fixed: costs that do not scale at all (rent, insurance, fees).
+     - Material: things like banners, or tools like a forklift truck.
+     - Research & Innovation: e.g. ingredients for recipe development, not for sale.
+     One category per expense, so one per received invoice: an invoice that mixes categories takes
+     the one of most of its amount (per line, if ever needed, is new work). Asked by both expense
+     forms; expenses recorded before show as uncategorized and are set from the expenses list
+     (`PATCH /expense/{id}`). Incomes have none. These are categories for running the business,
+     not tax ones: a forklift is Material here, and also a capital good for form 303 and a fixed
+     asset depreciated over years for income tax, which are separate flags.
+  6. **Deductible flag:** deductible for income tax, yes or no, per expense: a flag on the
+     transaction, chosen by the user, not derived. Defaults: deductible with an invoice, not
+     deductible without one; editable either way, with an optional reason ("no invoice",
+     "personal vehicle"). Non-deductible expenses are listed and count for the real profit, but
+     tax form totals leave them out; the app can show both the real profit (all expenses) and the
+     taxable one (deductible only). Examples: gas for the personal vehicle used for deliveries, a
+     fair fee paid to an association that sends no invoice. Needs: the flag and its reason on
+     `transaction` (expenses recorded before it get the default and will need a review), set in
+     both expense forms and editable afterwards, shown in the expenses list. Open: whether
+     incomes need anything similar (likely not).
   Decided (2026-12-11):
   - Suppliers from other EU countries charge Spanish VAT, so every received invoice is a domestic
     one: no VAT regime per invoice (EU acquisitions, imports, reverse charge) and no form 349. If a
@@ -56,17 +77,13 @@ Most important first within each section. Each item: what and why, then open que
     pro rata). Fuel for a vehicle used both privately and for the business would be the
     exception (usually presumed 50% deductible for VAT); not relevant while it is recorded as not
     deductible.
-  - Some expenses are recorded but not deductible: see the deductible flag item. To check with
+  - Some expenses are recorded but not deductible: see the deductible flag (part 6). To check with
     the tax advisor: an association that charges no VAT generally still has to issue an invoice
     (or a receipt with its tax number), which could make the fair fee deductible for income tax.
   Open questions:
-  - Categories (rent, supplies, travel, materials…) for reports and the income tax return, or not
-    for now?
   - Suppliers are businesses of the account, like customers (`GET /business`): a supplier page can reuse the customer one.
   - Is the expense amount always VAT-excluded, as incomes are now, with VAT in the invoice? (It is
     today, keep it.)
-  - Should a received invoice file be read automatically (amounts, supplier, date filled in from
-    the PDF or photo)? Large on its own; an idea for later.
 
 - **Incomes without an invoice to a customer.** Size: medium.
   Record sales that have no invoice with customer data: sales to end customers, or sales at
@@ -167,6 +184,14 @@ Most important first within each section. Each item: what and why, then open que
   installing nginx and PHP-FPM and downloading this file from GitHub as nginx's default site.
   Open question: is that setup still wanted? If not, delete both files instead of fixing the
   config.
+
+- **Income categories (B2B, B2C, events, …).** Size: medium. To see how each area of sales grows,
+  like expense categories do for costs (expense tracking, part 5). The list is not settled yet.
+  Plan: an `IncomeCategory` enum next to `ExpenseCategory`, in the same `category` column (values
+  unique across both); `Transaction` takes either and checks it matches its direction (today it
+  refuses any category on an income); `PATCH /income/{id}` like the expense one; `GET /income`
+  already returns `category`.
+  Open question: required, with older incomes shown as uncategorized like expenses?
 
 - **Orders and their delivery.** Size: large. Split off the payment status item: delivery belongs
   to what the customer ordered, not to the invoice. Record customer orders (customer, products,
@@ -326,23 +351,11 @@ Open questions for all of them:
 - **Form 390: annual VAT summary.** Size: medium, once 303 exists. The four quarters of 303 added
   up, by rate, plus the year's total operations. Mostly the 303 totals for the whole year. Open:
   check whether this taxpayer is exempt from filing it.
-- **Deductible flag of expenses.** Size: small to medium. Built with form 130, the only form
-  that needs it (decided 2026-12-15). Deductible for income tax, yes or no, per expense: a flag on
-  the transaction, chosen by the user, not derived. Defaults: deductible with an invoice, not
-  deductible without one; editable either way, with an optional reason ("no invoice", "personal
-  vehicle"). Non-deductible expenses are listed and count for the real profit, but tax form
-  totals leave them out; the app can show both the real profit (all expenses) and the taxable one
-  (deductible only). Examples: gas for the personal vehicle used for deliveries, a fair fee paid
-  to an association that sends no invoice. VAT needs no flag: only received invoices carry it.
-  Needs: the flag and its reason on `transaction` (a migration; expenses recorded before it get
-  the default and will need a review), set when creating an expense or receiving an invoice and
-  editable afterwards; shown in the expenses list, with a deductible or not filter, and in both
-  expense forms. Open: whether incomes need anything similar (likely not).
 - **Form 130: quarterly income tax prepayment (self-employed).** Size: medium. Year-to-date income
   minus deductible expenses, 20% of the result, minus income tax withheld by customers, minus the
   previous quarters' payments. Needs: deductible expenses (expenses item, likely with categories),
-  income tax withholding on emitted invoices (see below). Filed quarterly today. Only deductible expenses count, so the
-  deductible flag of expenses (item above) is built with this form.
+  income tax withholding on emitted invoices (see below). Filed quarterly today. Only deductible expenses count: the
+  deductible flag of expenses (expense tracking, part 6).
 - **Form 111: quarterly income tax withheld from others.** Size: medium to large. Income tax the
   business withheld when paying professionals (their invoices carry a withholding, e.g. 15%) and
   employees' wages, to be paid to the Tax Agency. Needs: withholding on received invoices; payroll
