@@ -16,6 +16,7 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         'lines' => [
             ['concept' => "Lot 3 cervesa moixa", 'quantity' => 1, 'amount' => 3000_00, 'vat_percent' => 21],
         ],
+        'category' => 'production',
     ];
 
     public function test_unauthorized_fails(): void
@@ -62,7 +63,7 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         $this->deleteInvoice('20230000233');
     }
 
-    public function test_keeps_each_line_with_its_vat_rate_and_the_expense_is_the_base(): void
+    public function test_keeps_each_line_with_its_vat_rate_and_the_expense_is_the_base_in_its_category(): void
     {
         $this->registerUser($this->email, "");
         $this->login($this->email, "");
@@ -91,11 +92,17 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
             ['product' => "Labels", 'quantity' => 1, 'amount_cents' => 50_00, 'vat_percent' => 21],
         ], $lines);
         $expense = $this->pdo->query(
-            'SELECT transaction.direction, transaction.amount, transaction.description FROM transaction ' .
+            'SELECT transaction.direction, transaction.amount, transaction.description, transaction.category ' .
+            'FROM transaction ' .
             'JOIN invoice ON invoice.id = transaction.invoice_id WHERE invoice.number = "20230000235"'
         )->fetch(\PDO::FETCH_ASSOC);
         self::assertEquals(
-            ['direction' => 'expense', 'amount' => 250_00, 'description' => "invoice 20230000235 from SULLERICA"],
+            [
+                'direction' => 'expense',
+                'amount' => 250_00,
+                'description' => "invoice 20230000235 from SULLERICA",
+                'category' => 'production',
+            ],
             $expense,
         );
         $this->deleteInvoice('20230000235');
@@ -114,6 +121,25 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         ]);
 
         self::assertEquals(400, $response->getStatusCode());
+    }
+
+    public function test_an_invoice_without_category_returns_400(): void
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $request = array_diff_key(self::BASE_REQUEST, ['category' => null]) + ['invoice_number' => '20230000237'];
+        $response = $this->client->post('invoice/receive', [
+            'body' => json_encode($request),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        self::assertEquals(400, $response->getStatusCode());
+        self::assertEquals(
+            ['error' => 'category: must be one of production, fixed, material, research_innovation'],
+            json_decode((string) $response->getBody(), true),
+        );
     }
 
     public function test_repeated_invoice_returns_400(): void

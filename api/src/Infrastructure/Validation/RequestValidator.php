@@ -3,6 +3,7 @@
 namespace App\Infrastructure\Validation;
 
 use App\Domain\Exception\InvalidArgumentException;
+use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Language;
 
 final class RequestValidator
@@ -38,6 +39,17 @@ final class RequestValidator
         }
 
         return $value;
+    }
+
+    public static function expenseCategory(string $field, mixed $value): ExpenseCategory
+    {
+        $category = is_string($value) ? ExpenseCategory::tryFrom($value) : null;
+        if (null === $category) {
+            $values = array_column(ExpenseCategory::cases(), 'value');
+            throw new InvalidArgumentException($field, 'must be one of ' . implode(', ', $values));
+        }
+
+        return $category;
     }
 
     public static function optionalLanguage(string $field, array $content): ?Language

@@ -43,7 +43,8 @@ class GetIncomesEndpointTest extends EndpointTest
                 'body' => json_encode([
                     'amount' => 100,
                     'description' => "test_returns_only_$direction",
-                    'date' => '2026-12-01'
+                    'date' => '2026-12-01',
+                    'category' => 'fixed',
                 ], JSON_THROW_ON_ERROR),
                 'headers' => ['Authorization' => 'Bearer ' . $this->authToken]
             ]);

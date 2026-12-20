@@ -31,13 +31,17 @@ class CreateTransactionController extends AuthorizedController
         $requestContent = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $this->guardMandatoryParameters($requestContent);
 
+        $direction = TransactionDirection::from($request->attributes->get('direction'));
         try {
             $command = new CreateTransactionCommand(
                 $this->authUser->accountId(),
-                TransactionDirection::from($request->attributes->get('direction')),
+                $direction,
                 RequestValidator::positiveInteger('amount', $requestContent['amount']),
                 RequestValidator::text('description', $requestContent['description']),
                 RequestValidator::date('date', $requestContent['date'])->format('Y-m-d'),
+                TransactionDirection::Expense === $direction
+                    ? RequestValidator::expenseCategory('category', $requestContent['category'] ?? null)
+                    : null,
             );
         } catch (InvalidArgumentException $exception) {
             return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);

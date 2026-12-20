@@ -23,6 +23,7 @@ class CreateTransactionUseCase
             new Money($command->amountCents),
             $command->description,
             new \DateTime($command->date),
+            category: $command->category,
         ));
     }
 }

@@ -7,6 +7,7 @@ use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceUseCase;
 use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\Exception\InvalidCredentialsException;
 use App\Domain\Exception\MissingMandatoryParameterException;
+use App\Domain\ValueObject\ExpenseCategory;
 use App\Infrastructure\Controller\ReceiveInvoiceController;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -27,6 +28,7 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
         'lines' => [
             ['concept' => "Lot 3 cervesa moixa", 'quantity' => 1, 'amount' => 3000_00, 'vat_percent' => 21],
         ],
+        'category' => 'production',
     ];
 
     private $useCase;
@@ -85,6 +87,7 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
         $request = $this->buildAuthorizedRequest(self::REQUEST);
         $this->useCase->__invoke(Argument::that(
             fn (ReceiveInvoiceCommand $command) => $command->lines === self::REQUEST['lines']
+                && $command->category === ExpenseCategory::Production
         ))->shouldBeCalled();
 
         $response = $this->getController()($request);
@@ -102,6 +105,28 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
         $response = $this->getController()($request);
 
         self::assertEquals(201, $response->getStatusCode());
+    }
+
+    /** @dataProvider invalidCategories */
+    public function test_rejects_a_missing_or_unknown_category(array $request): void
+    {
+        $this->useCase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $response = $this->getController()($this->buildAuthorizedRequest($request));
+
+        self::assertEquals(400, $response->getStatusCode());
+        self::assertSame(
+            ['error' => 'category: must be one of production, fixed, material, research_innovation'],
+            json_decode($response->getContent(), true),
+        );
+    }
+
+    public static function invalidCategories(): array
+    {
+        return [
+            'missing' => [array_diff_key(self::REQUEST, ['category' => null])],
+            'unknown' => [['category' => 'beer'] + self::REQUEST],
+        ];
     }
 
     public function test_rejects_an_invalid_paid_date(): void

@@ -25,6 +25,7 @@ use App\Infrastructure\Controller\SharedDomainController;
 use App\Infrastructure\Controller\StatusCheckController;
 use App\Infrastructure\Controller\UpdateAccountController;
 use App\Infrastructure\Controller\UpdateBusinessController;
+use App\Infrastructure\Controller\UpdateExpenseController;
 use App\Infrastructure\Controller\UpdateInvoiceController;
 use App\Infrastructure\Controller\UploadAccountLogoController;
 use Symfony\Component\Routing\Route;
@@ -77,6 +78,10 @@ $routes = [
         'controller' => CreateTransactionController::class,
         'method' => 'POST',
         'defaults' => ['direction' => TransactionDirection::Expense->value],
+    ], [
+        'path' => '/expense/{id<\d+>}',
+        'controller' => UpdateExpenseController::class,
+        'method' => 'PATCH',
     ], [
         'path' => '/form/303',
         'controller' => Manual303FormController::class,

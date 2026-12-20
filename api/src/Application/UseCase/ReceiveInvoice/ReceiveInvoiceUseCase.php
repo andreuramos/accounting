@@ -61,6 +61,7 @@ class ReceiveInvoiceUseCase
             "invoice " . $invoice->invoiceNumber . " from " . $command->provider_name,
             new \DateTime($command->date),
             $invoice_id,
+            category: $command->category,
         );
         $this->transactionRepository->save($expense);
     }

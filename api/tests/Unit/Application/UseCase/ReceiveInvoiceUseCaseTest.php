@@ -17,6 +17,7 @@ use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Email;
+use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
@@ -60,6 +61,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             "20230000232",
             "2024-01-06",
             self::LINES,
+            ExpenseCategory::Production,
         );
     }
 
@@ -175,6 +177,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             "20230000232",
             "2024-01-06",
             self::LINES,
+            ExpenseCategory::Production,
             new \DateTime('2024-01-10'),
         );
         $this->invoiceAggregateRepository->findByEmitterTaxNumberAndInvoiceNumber(Argument::cetera())
@@ -193,7 +196,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $this->buildUseCase()($command);
     }
 
-    public function test_creates_an_expense_of_the_base_amount(): void
+    public function test_creates_an_expense_of_the_base_amount_in_its_category(): void
     {
         $receiver = $this->buildTaxIdentity("43186322G");
         $this->invoiceAggregateRepository
@@ -215,6 +218,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
                     && $transaction->amount == new Money(250_00)
                     && $transaction->description === "invoice 20230000232 from Brewery"
                     && $transaction->invoiceId == new Id(23)
+                    && $transaction->category === ExpenseCategory::Production
             ))
             ->shouldBeCalled();
         $useCase = $this->buildUseCase();

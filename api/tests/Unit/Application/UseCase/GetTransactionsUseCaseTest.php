@@ -63,6 +63,7 @@ class GetTransactionsUseCaseTest extends TestCase
                 'counterparty_name' => 'Atomic Garden',
                 'paid_on' => '2026-12-05',
             ],
+            'category' => null,
         ], [
             'id' => 122,
             'account_id' => 2,
@@ -71,6 +72,7 @@ class GetTransactionsUseCaseTest extends TestCase
             'description' => "Fair sales",
             'date' => '2026-11-30',
             'invoice' => null,
+            'category' => null,
         ]], $transactions);
     }
 }

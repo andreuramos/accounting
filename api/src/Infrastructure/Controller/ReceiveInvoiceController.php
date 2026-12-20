@@ -58,6 +58,7 @@ class ReceiveInvoiceController extends AuthorizedController
             $requestContent['invoice_number'],
             $requestContent['date'],
             $requestContent['lines'],
+            RequestValidator::expenseCategory('category', $requestContent['category'] ?? null),
             RequestValidator::nullableDate('paid_on', $requestContent['paid_on'] ?? null),
         );
         ($this->useCase)($command);

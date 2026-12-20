@@ -17,6 +17,7 @@ class ExposableTransaction
             'description' => $transaction->description,
             'date' => $transaction->date->format('Y-m-d'),
             'invoice' => null === $transaction->invoice ? null : self::invoice($transaction->invoice),
+            'category' => $transaction->category?->value,
         ];
     }
 

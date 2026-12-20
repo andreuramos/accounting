@@ -31,7 +31,8 @@ class GetExpensesEndpointTest extends EndpointTest
             'body' => json_encode([
                 'amount' => 100,
                 'description' => "test_returns_created_expense",
-                'date' => '2023-05-01'
+                'date' => '2023-05-01',
+                'category' => 'research_innovation',
             ], JSON_THROW_ON_ERROR),
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken]
         ]);
@@ -46,6 +47,7 @@ class GetExpensesEndpointTest extends EndpointTest
         $this->assertEquals(100, $returnedExpense['amount_cents']);
         $this->assertEquals('test_returns_created_expense', $returnedExpense['description']);
         $this->assertEquals('2023-05-01', $returnedExpense['date']);
+        $this->assertEquals('research_innovation', $returnedExpense['category']);
     }
 
     public function test_returns_logged_user_only_expenses()
@@ -57,6 +59,7 @@ class GetExpensesEndpointTest extends EndpointTest
                 'amount' => 10,
                 'description' => 'should not be listed',
                 'date' => '2023-06-10',
+                'category' => 'fixed',
             ], JSON_THROW_ON_ERROR),
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken]
         ]);
@@ -68,7 +71,8 @@ class GetExpensesEndpointTest extends EndpointTest
             'body' => json_encode([
                 'amount' => 100,
                 'description' => "expense from logged user",
-                'date' => '2023-05-01'
+                'date' => '2023-05-01',
+                'category' => 'fixed',
             ], JSON_THROW_ON_ERROR),
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken]
         ]);
@@ -94,7 +98,8 @@ class GetExpensesEndpointTest extends EndpointTest
                 'body' => json_encode([
                     'amount' => 100,
                     'description' => "test_returns_only_$direction",
-                    'date' => '2026-12-01'
+                    'date' => '2026-12-01',
+                    'category' => 'fixed',
                 ], JSON_THROW_ON_ERROR),
                 'headers' => ['Authorization' => 'Bearer ' . $this->authToken]
             ]);
@@ -133,6 +138,7 @@ class GetExpensesEndpointTest extends EndpointTest
                 'date' => '2026-12-02',
                 'paid_on' => '2026-12-04',
                 'lines' => [['concept' => "Malt", 'quantity' => 1, 'amount' => 5000, 'vat_percent' => 21]],
+                'category' => 'production',
             ], JSON_THROW_ON_ERROR),
             'headers' => $headers,
         ]);
@@ -143,6 +149,7 @@ class GetExpensesEndpointTest extends EndpointTest
                     'amount' => 100,
                     'description' => "test_returns_created_expense",
                     'date' => $date,
+                    'category' => 'fixed',
                 ], JSON_THROW_ON_ERROR),
                 'headers' => $headers,
             ]);
@@ -161,6 +168,7 @@ class GetExpensesEndpointTest extends EndpointTest
             ],
             null,
         ], array_column($expenses, 'invoice'));
+        $this->assertEquals(['fixed', 'production', 'fixed'], array_column($expenses, 'category'));
     }
 
     public function tearDown(): void
