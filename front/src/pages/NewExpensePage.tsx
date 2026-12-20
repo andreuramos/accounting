@@ -18,8 +18,9 @@ import { IconArrowLeft, IconInfoCircle } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { createExpense, type ExpenseInput } from '../api/expenses';
+import { createExpense, type ExpenseCategory, type ExpenseInput } from '../api/expenses';
 import { queryKeys } from '../api/queries';
+import { ExpenseCategorySelect } from '../components/ExpenseCategorySelect';
 import { PageHeader } from '../components/PageHeader';
 import { ReceivedInvoiceForm } from '../components/ReceivedInvoiceForm';
 import { eurosToCents } from '../lib/money';
@@ -29,6 +30,7 @@ interface FormValues {
   description: string;
   amount: number | string;
   date: Date | null;
+  category: ExpenseCategory | null;
 }
 
 const toCents = (euros: number | string) => (euros === '' ? NaN : eurosToCents(Number(euros)));
@@ -37,6 +39,7 @@ const toExpenseInput = (values: FormValues): ExpenseInput => ({
   description: values.description.trim(),
   amount: toCents(values.amount),
   date: toIsoDate(values.date as Date),
+  category: values.category as ExpenseCategory,
 });
 
 export function NewExpensePage() {
@@ -72,11 +75,12 @@ function ExpenseWithoutInvoiceForm() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const form = useForm<FormValues>({
-    initialValues: { description: '', amount: '', date: new Date() },
+    initialValues: { description: '', amount: '', date: new Date(), category: null },
     validate: {
       description: (value) => (value.trim() ? null : t('common.required')),
       amount: (value) => (toCents(value) > 0 ? null : t('newExpense.mustBePositive')),
       date: (value) => (value ? null : t('common.required')),
+      category: (value) => (value ? null : t('common.required')),
     },
   });
   const mutation = useMutation({
@@ -98,6 +102,12 @@ function ExpenseWithoutInvoiceForm() {
         <Paper withBorder radius="md" p="lg">
           <Stack>
             <TextInput label={t('newExpense.concept')} withAsterisk {...form.getInputProps('description')} />
+            <ExpenseCategorySelect
+              withAsterisk
+              value={form.values.category}
+              onChange={(category) => form.setFieldValue('category', category)}
+              error={form.errors.category}
+            />
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <NumberInput
                 label={t('newExpense.amount')}

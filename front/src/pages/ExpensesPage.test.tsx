@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Expense } from '../api/expenses';
@@ -10,6 +10,7 @@ const expense = (overrides: Partial<Expense> = {}): Expense => ({
   description: 'Fair fee',
   date: '2026-12-03',
   invoice: null,
+  category: 'fixed',
   ...overrides,
 });
 
@@ -19,10 +20,13 @@ const invoiced = (paidOn: string | null) => ({
   paid_on: paidOn,
 });
 
-function setUpApi(getExpenses: () => Response) {
-  mockApi({
+const savedCategory = (body: unknown) => json({ ...expense(), ...(body as object) });
+
+function setUpApi(getExpenses: () => Response, patchExpense: (body: unknown) => Response = savedCategory) {
+  return mockApi({
     'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
     'GET expense': getExpenses,
+    'PATCH expense/1': ({ body }) => patchExpense(body),
   });
 }
 
@@ -65,6 +69,49 @@ describe('ExpensesPage', () => {
     expect(within(rows[1]).getByText('Dec 5, 2026')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Unpaid')).toBeInTheDocument();
     expect(within(rows[3]).queryByText(/paid/i)).not.toBeInTheDocument();
+  });
+
+  it('shows the category of each expense, and the ones without it as uncategorized', async () => {
+    setUpApi(() =>
+      json([expense({ id: 2, description: 'Malt', category: 'production' }), expense({ category: null })]),
+    );
+    renderApp('/expenses');
+
+    await screen.findByText('Malt');
+    const categories = screen.getAllByRole('textbox', { name: 'Category' });
+    expect(categories[0]).toHaveValue('Production');
+    expect(categories[1]).toHaveValue('');
+    expect(categories[1]).toHaveAttribute('placeholder', 'Uncategorized');
+  });
+
+  it('sets the category of an expense from the list', async () => {
+    const calls = setUpApi(() => json([expense({ category: null })]));
+    renderApp('/expenses');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('textbox', { name: 'Category' }));
+    await user.click(await screen.findByRole('option', { name: /^Research & Innovation/ }));
+
+    const category = screen.getByRole('textbox', { name: 'Category' });
+    await waitFor(() => expect(category).toHaveValue('Research & Innovation'));
+    const patch = calls.find((c) => c.method === 'PATCH');
+    expect(patch?.path).toBe('expense/1');
+    expect(patch?.body).toEqual({ category: 'research_innovation' });
+  });
+
+  it('shows why a category could not be saved', async () => {
+    setUpApi(
+      () => json([expense({ category: null })]),
+      () => json({ error: 'Expense 1 not found' }, 404),
+    );
+    renderApp('/expenses');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('textbox', { name: 'Category' }));
+    await user.click(await screen.findByRole('option', { name: /^Material/ }));
+
+    expect(await screen.findByText('Could not save the category: Expense 1 not found')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Category' })).toHaveValue('');
   });
 
   it('shows an empty state', async () => {

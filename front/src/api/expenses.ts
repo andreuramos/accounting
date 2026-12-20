@@ -1,5 +1,8 @@
 import { requestJson } from './client';
 
+export const EXPENSE_CATEGORIES = ['production', 'fixed', 'material', 'research_innovation'] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
 export interface ExpenseInvoice {
   invoice_number: string;
   counterparty_name: string;
@@ -15,6 +18,8 @@ export interface Expense {
   /** YYYY-MM-DD */
   date: string;
   invoice: ExpenseInvoice | null;
+  /** null: recorded before categories existed */
+  category: ExpenseCategory | null;
 }
 
 export const getExpenses = () => requestJson<Expense[]>('expense');
@@ -25,7 +30,11 @@ export interface ExpenseInput {
   description: string;
   /** YYYY-MM-DD */
   date: string;
+  category: ExpenseCategory;
 }
 
 export const createExpense = (expense: ExpenseInput) =>
   requestJson<{ id: number }>('expense', { method: 'POST', body: expense });
+
+export const updateExpense = (id: number, changes: { category: ExpenseCategory }) =>
+  requestJson<Expense>(`expense/${id}`, { method: 'PATCH', body: changes });

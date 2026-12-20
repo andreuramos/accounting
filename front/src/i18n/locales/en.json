@@ -81,12 +81,34 @@
     "concept": "Concept",
     "supplier": "Supplier",
     "amount": "Amount (excl. VAT)",
+    "category": "Category",
+    "uncategorized": "Uncategorized",
+    "categoryFailed": "Could not save the category: {{message}}",
     "status": "Status",
     "paid": "Paid",
     "unpaid": "Unpaid",
     "noInvoice": "No invoice",
     "empty": "No expenses yet",
     "emptyHint": "Expenses and received invoices will show up here."
+  },
+  "expenseCategories": {
+    "label": "Category",
+    "production": {
+      "label": "Production",
+      "hint": "Production costs, which scale with sales volume"
+    },
+    "fixed": {
+      "label": "Fixed",
+      "hint": "Costs that don't scale with sales at all"
+    },
+    "material": {
+      "label": "Material",
+      "hint": "Things like banners, or tools like a forklift truck"
+    },
+    "research_innovation": {
+      "label": "Research & Innovation",
+      "hint": "For example, ingredients for recipe development, not for sale"
+    }
   },
   "newExpense": {
     "title": "New expense",
@@ -114,6 +136,7 @@
     "date": "Invoice date",
     "paidOn": "Paid on",
     "paidOnHint": "Leave it empty while unpaid",
+    "categoryHint": "Of the whole invoice: if it mixes several, the one of most of its amount",
     "submit": "Save invoice",
     "saved": "Invoice {{number}} from {{supplier}} saved",
     "failed": "Could not save the invoice: {{message}}",

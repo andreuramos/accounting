@@ -15,7 +15,8 @@ Most important first within each section. Each item: what and why, then open que
     or created) with its lines, each with its VAT percent, plus its expense of the base amount
     (part 2, lines done).
   - The frontend lists the expenses, with the supplier and payment status of the ones with an
-    invoice, and creates expenses with or without a received invoice. No file upload anywhere
+    invoice, and creates expenses with or without a received invoice, each with its category.
+    No file upload anywhere
     (`LocalFileSaver` only writes the PDFs we render).
   Proposal, data model:
   - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
@@ -48,7 +49,7 @@ Most important first within each section. Each item: what and why, then open que
      received invoice. Left, after parts 5 and 6: the list filters (with category and deductible
      or not) and the detail page. All of it: an expenses list (filters: period, supplier, paid or due, with or without
      invoice), a form (without invoice: date, concept, amount, no VAT; with invoice: the full received invoice), and a detail page with the file.
-  5. **Categories:** every expense has one, required (decided 2026-12-19):
+  5. **Categories:** done: every expense has one, required (decided 2026-12-19):
      - Production: production costs, which scale with sales volume (malt, hops, bottles).
      - Fixed: costs that do not scale at all (rent, insurance, fees).
      - Material: things like banners, or tools like a forklift truck.
@@ -396,6 +397,10 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: expense categories (Production, Fixed, Material, Research & Innovation), required by
+  `POST /expense`, `POST /invoice/receive` and both expense forms, returned by `GET /expense`
+  (null for older expenses and for incomes), and set from the expenses list with
+  `PATCH /expense/{id}`. Part 5 of expense tracking
 - `0643a1a5` feat: form for an expense with a received invoice ("With an invoice" on `/expenses/new`):
   supplier picked from the saved ones or typed in, invoice number, date, payment date if paid,
   and lines with their VAT, like the emit form. Part 4 of expense tracking, third slice

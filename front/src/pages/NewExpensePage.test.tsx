@@ -1,8 +1,14 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '../lib/periods';
 import { business, json, mockApi, renderApp, taxData } from '../test/utils';
+
+async function pickCategory(user: UserEvent, category: RegExp) {
+  await user.click(screen.getByRole('textbox', { name: /^Category/ }));
+  await user.click(await screen.findByRole('option', { name: category }));
+}
 
 function setUpApi({ postExpense = () => json({ id: 7 }) } = {}) {
   return mockApi({
@@ -21,16 +27,22 @@ describe('NewExpensePage', () => {
     await user.click(await screen.findByRole('link', { name: 'New expense' }));
     await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), ' Fair fee ');
     await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40.5');
+    await pickCategory(user, /^Fixed/);
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
 
     await screen.findByRole('heading', { name: 'Expenses' });
     const post = calls.find((c) => c.method === 'POST' && c.path === 'expense');
-    expect(post?.body).toEqual({ description: 'Fair fee', amount: 4050, date: toIsoDate(new Date()) });
+    expect(post?.body).toEqual({
+      description: 'Fair fee',
+      amount: 4050,
+      date: toIsoDate(new Date()),
+      category: 'fixed',
+    });
     expect(await screen.findByText('Expense saved')).toBeInTheDocument();
     expect(calls.filter((c) => c.method === 'GET' && c.path === 'expense')).toHaveLength(2);
   });
 
-  it('asks for a concept and an amount greater than 0', async () => {
+  it('asks for a concept, a category and an amount greater than 0', async () => {
     const calls = setUpApi();
     renderApp('/expenses/new');
     const user = userEvent.setup({ delay: null });
@@ -38,7 +50,7 @@ describe('NewExpensePage', () => {
     await user.type(await screen.findByRole('textbox', { name: /^Amount paid/ }), '0');
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
 
-    expect(screen.getByText('Required')).toBeInTheDocument();
+    expect(screen.getAllByText('Required')).toHaveLength(2);
     expect(screen.getByText('Must be greater than 0')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
@@ -50,6 +62,7 @@ describe('NewExpensePage', () => {
 
     await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), 'Fair fee');
     await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40');
+    await pickCategory(user, /^Fixed/);
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
 
     expect(
@@ -90,6 +103,7 @@ describe('NewExpensePage with an invoice', () => {
     await user.type(screen.getByRole('textbox', { name: /^Paid on/ }), '05/12/2026');
     await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Malt');
     await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '250');
+    await pickCategory(user, /^Production/);
     await user.click(screen.getByRole('button', { name: 'Save invoice' }));
 
     await screen.findByRole('heading', { name: 'Expenses' });
@@ -104,6 +118,7 @@ describe('NewExpensePage with an invoice', () => {
       date: toIsoDate(new Date()),
       paid_on: '2026-12-05',
       lines: [{ concept: 'Malt', quantity: 1, amount: 25000, vat_percent: 21, equivalence_surcharge_percent: 0 }],
+      category: 'production',
     });
     expect(await screen.findByText('Invoice F-233 from Sullerica saved')).toBeInTheDocument();
   });
@@ -137,6 +152,7 @@ describe('NewExpensePage with an invoice', () => {
     expect(screen.getByText('€66.00')).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: /Equivalence surcharge/ })).not.toBeInTheDocument();
 
+    await pickCategory(user, /^Material/);
     await user.click(screen.getByRole('button', { name: 'Save invoice' }));
 
     await screen.findByRole('heading', { name: 'Expenses' });
@@ -150,6 +166,7 @@ describe('NewExpensePage with an invoice', () => {
       invoice_number: '2026/118',
       paid_on: null,
       lines: [{ concept: 'Labels', quantity: 2, amount: 3000, vat_percent: 10, equivalence_surcharge_percent: 0 }],
+      category: 'material',
     });
   });
 
@@ -162,14 +179,14 @@ describe('NewExpensePage with an invoice', () => {
     expect(screen.getByText(/their saved details will be used/)).toBeInTheDocument();
   });
 
-  it('asks for the supplier, the invoice number and the lines', async () => {
+  it('asks for the supplier, the invoice number, the category and the lines', async () => {
     const calls = setUpInvoiceApi();
     const user = await openInvoiceForm();
 
     await user.click(await screen.findByRole('button', { name: 'Save invoice' }));
 
-    // 5 supplier fields, invoice number and line concept
-    expect(screen.getAllByText('Required')).toHaveLength(7);
+    // 5 supplier fields, invoice number, category and line concept
+    expect(screen.getAllByText('Required')).toHaveLength(8);
     expect(screen.getByText('Must be greater than 0')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
@@ -192,6 +209,7 @@ describe('NewExpensePage with an invoice', () => {
     await user.type(screen.getByRole('textbox', { name: /^Invoice number/ }), 'F-233');
     await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Malt');
     await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '250');
+    await pickCategory(user, /^Production/);
     await user.click(screen.getByRole('button', { name: 'Save invoice' }));
 
     expect(await screen.findByText(`Could not save the invoice: ${duplicate}`)).toBeInTheDocument();

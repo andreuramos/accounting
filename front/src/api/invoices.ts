@@ -1,4 +1,5 @@
 import type { Language } from './account';
+import type { ExpenseCategory } from './expenses';
 import { request, requestJson } from './client';
 
 export interface Invoice {
@@ -78,6 +79,8 @@ export interface ReceiveInvoiceInput {
   /** YYYY-MM-DD, null while unpaid */
   paid_on: string | null;
   lines: InvoiceLineInput[];
+  /** of its expense */
+  category: ExpenseCategory;
 }
 
 /** API path of one invoice: invoice/{number} */

@@ -6,9 +6,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Business } from '../api/businesses';
+import type { ExpenseCategory } from '../api/expenses';
 import { receiveInvoice, type ReceiveInvoiceInput } from '../api/invoices';
 import { queryKeys, useBusinesses, useUser } from '../api/queries';
 import { toIsoDate } from '../lib/periods';
+import { ExpenseCategorySelect } from './ExpenseCategorySelect';
 import {
   emptyLine,
   InvoiceLinesEditor,
@@ -30,6 +32,7 @@ interface FormValues extends InvoiceLinesValues {
   invoiceNumber: string;
   date: Date | null;
   paidOn: Date | null;
+  category: ExpenseCategory | null;
 }
 
 const toReceiveInvoiceInput = (values: FormValues): ReceiveInvoiceInput => ({
@@ -42,6 +45,7 @@ const toReceiveInvoiceInput = (values: FormValues): ReceiveInvoiceInput => ({
   date: toIsoDate(values.date as Date),
   paid_on: values.paidOn ? toIsoDate(values.paidOn) : null,
   lines: toLineInputs(values),
+  category: values.category as ExpenseCategory,
 });
 
 /** A received invoice, saved with its expense. */
@@ -63,6 +67,7 @@ export function ReceivedInvoiceForm() {
       invoiceNumber: '',
       date: new Date(),
       paidOn: null,
+      category: null,
       // suppliers charge it only to retailers under that regime
       equivalenceSurcharge: false,
       lines: [emptyLine()],
@@ -75,6 +80,7 @@ export function ReceivedInvoiceForm() {
       supplierZipCode: required,
       invoiceNumber: required,
       date: (value) => (value ? null : t('common.required')),
+      category: (value) => (value ? null : t('common.required')),
       lines: invoiceLinesValidation(t),
     },
   });
@@ -153,7 +159,7 @@ export function ReceivedInvoiceForm() {
           <Title order={4} mb="md">
             {t('receivedInvoice.invoice')}
           </Title>
-          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+          <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <TextInput label={t('receivedInvoice.number')} withAsterisk {...form.getInputProps('invoiceNumber')} />
             <DateInput
               label={t('receivedInvoice.date')}
@@ -167,6 +173,13 @@ export function ReceivedInvoiceForm() {
               valueFormat="DD/MM/YYYY"
               clearable
               {...form.getInputProps('paidOn')}
+            />
+            <ExpenseCategorySelect
+              description={t('receivedInvoice.categoryHint')}
+              withAsterisk
+              value={form.values.category}
+              onChange={(category) => form.setFieldValue('category', category)}
+              error={form.errors.category}
             />
           </SimpleGrid>
         </Paper>
