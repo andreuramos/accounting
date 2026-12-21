@@ -37,9 +37,49 @@ describe('NewExpensePage', () => {
       amount: 4050,
       date: toIsoDate(new Date()),
       category: 'fixed',
+      deductible: false,
+      non_deductible_reason: null,
     });
     expect(await screen.findByText('Expense saved')).toBeInTheDocument();
     expect(calls.filter((c) => c.method === 'GET' && c.path === 'expense')).toHaveLength(2);
+  });
+
+  it('saves an expense without an invoice not deductible by default, with the reason given', async () => {
+    const calls = setUpApi();
+    renderApp('/expenses/new');
+    const user = userEvent.setup({ delay: null });
+
+    await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), 'Fair fee');
+    await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40');
+    await pickCategory(user, /^Fixed/);
+    expect(screen.getByRole('switch', { name: /^Deductible for income tax/ })).not.toBeChecked();
+    await user.type(screen.getByRole('textbox', { name: 'Why not deductible' }), 'Association, no invoice');
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+
+    await screen.findByRole('heading', { name: 'Expenses' });
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      deductible: false,
+      non_deductible_reason: 'Association, no invoice',
+    });
+  });
+
+  it('saves an expense without an invoice as deductible when told so', async () => {
+    const calls = setUpApi();
+    renderApp('/expenses/new');
+    const user = userEvent.setup({ delay: null });
+
+    await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), 'Fair fee');
+    await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40');
+    await pickCategory(user, /^Fixed/);
+    await user.type(screen.getByRole('textbox', { name: 'Why not deductible' }), 'No invoice');
+    await user.click(screen.getByRole('switch', { name: /^Deductible for income tax/ }));
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+
+    await screen.findByRole('heading', { name: 'Expenses' });
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      deductible: true,
+      non_deductible_reason: null,
+    });
   });
 
   it('asks for a concept, a category and an amount greater than 0', async () => {
@@ -119,11 +159,13 @@ describe('NewExpensePage with an invoice', () => {
       paid_on: '2026-12-05',
       lines: [{ concept: 'Malt', quantity: 1, amount: 25000, vat_percent: 21, equivalence_surcharge_percent: 0 }],
       category: 'production',
+      deductible: true,
+      non_deductible_reason: null,
     });
     expect(await screen.findByText('Invoice F-233 from Sullerica saved')).toBeInTheDocument();
   });
 
-  it('saves the invoice of a new supplier, unpaid', async () => {
+  it('saves the invoice of a new supplier, unpaid and not deductible', async () => {
     const calls = setUpInvoiceApi();
     const user = await openInvoiceForm();
     const fill = async (name: RegExp, text: string) => {
@@ -153,6 +195,8 @@ describe('NewExpensePage with an invoice', () => {
     expect(screen.queryByRole('switch', { name: /Equivalence surcharge/ })).not.toBeInTheDocument();
 
     await pickCategory(user, /^Material/);
+    await user.click(screen.getByRole('switch', { name: /^Deductible for income tax/ }));
+    await fill(/^Why not deductible/, 'Personal use');
     await user.click(screen.getByRole('button', { name: 'Save invoice' }));
 
     await screen.findByRole('heading', { name: 'Expenses' });
@@ -167,6 +211,8 @@ describe('NewExpensePage with an invoice', () => {
       paid_on: null,
       lines: [{ concept: 'Labels', quantity: 2, amount: 3000, vat_percent: 10, equivalence_surcharge_percent: 0 }],
       category: 'material',
+      deductible: false,
+      non_deductible_reason: 'Personal use',
     });
   });
 

@@ -10,6 +10,7 @@ import type { ExpenseCategory } from '../api/expenses';
 import { receiveInvoice, type ReceiveInvoiceInput } from '../api/invoices';
 import { queryKeys, useBusinesses, useUser } from '../api/queries';
 import { toIsoDate } from '../lib/periods';
+import { DeductibilityFields, type DeductibilityValues, toDeductibility } from './DeductibilityFields';
 import { ExpenseCategorySelect } from './ExpenseCategorySelect';
 import {
   emptyLine,
@@ -23,7 +24,7 @@ import { ExistingBusinessAlert, findByTaxNumber, SavedBusinessSelect } from './S
 
 const noBusinesses: Business[] = [];
 
-interface FormValues extends InvoiceLinesValues {
+interface FormValues extends InvoiceLinesValues, DeductibilityValues {
   supplierName: string;
   supplierTaxName: string;
   supplierTaxNumber: string;
@@ -46,6 +47,7 @@ const toReceiveInvoiceInput = (values: FormValues): ReceiveInvoiceInput => ({
   paid_on: values.paidOn ? toIsoDate(values.paidOn) : null,
   lines: toLineInputs(values),
   category: values.category as ExpenseCategory,
+  ...toDeductibility(values),
 });
 
 /** A received invoice, saved with its expense. */
@@ -68,6 +70,8 @@ export function ReceivedInvoiceForm() {
       date: new Date(),
       paidOn: null,
       category: null,
+      deductible: true,
+      nonDeductibleReason: '',
       // suppliers charge it only to retailers under that regime
       equivalenceSurcharge: false,
       lines: [emptyLine()],
@@ -182,6 +186,12 @@ export function ReceivedInvoiceForm() {
               error={form.errors.category}
             />
           </SimpleGrid>
+          <Stack mt="md">
+            <DeductibilityFields
+              value={form.values}
+              onChange={({ deductible, nonDeductibleReason }) => form.setValues({ deductible, nonDeductibleReason })}
+            />
+          </Stack>
         </Paper>
 
         <InvoiceLinesEditor form={form} />

@@ -1,5 +1,5 @@
 import type { Language } from './account';
-import type { ExpenseCategory } from './expenses';
+import type { Deductibility, ExpenseCategory } from './expenses';
 import { request, requestJson } from './client';
 
 export interface Invoice {
@@ -67,7 +67,7 @@ export interface EmitInvoiceInput {
   lines: InvoiceLineInput[];
 }
 
-export interface ReceiveInvoiceInput {
+export interface ReceiveInvoiceInput extends Deductibility {
   provider_name: string;
   provider_tax_name: string;
   provider_tax_number: string;

@@ -20,13 +20,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { createExpense, type ExpenseCategory, type ExpenseInput } from '../api/expenses';
 import { queryKeys } from '../api/queries';
+import { DeductibilityFields, type DeductibilityValues, toDeductibility } from '../components/DeductibilityFields';
 import { ExpenseCategorySelect } from '../components/ExpenseCategorySelect';
 import { PageHeader } from '../components/PageHeader';
 import { ReceivedInvoiceForm } from '../components/ReceivedInvoiceForm';
 import { eurosToCents } from '../lib/money';
 import { toIsoDate } from '../lib/periods';
 
-interface FormValues {
+interface FormValues extends DeductibilityValues {
   description: string;
   amount: number | string;
   date: Date | null;
@@ -40,6 +41,7 @@ const toExpenseInput = (values: FormValues): ExpenseInput => ({
   amount: toCents(values.amount),
   date: toIsoDate(values.date as Date),
   category: values.category as ExpenseCategory,
+  ...toDeductibility(values),
 });
 
 export function NewExpensePage() {
@@ -75,7 +77,14 @@ function ExpenseWithoutInvoiceForm() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const form = useForm<FormValues>({
-    initialValues: { description: '', amount: '', date: new Date(), category: null },
+    initialValues: {
+      description: '',
+      amount: '',
+      date: new Date(),
+      category: null,
+      deductible: false,
+      nonDeductibleReason: '',
+    },
     validate: {
       description: (value) => (value.trim() ? null : t('common.required')),
       amount: (value) => (toCents(value) > 0 ? null : t('newExpense.mustBePositive')),
@@ -124,6 +133,10 @@ function ExpenseWithoutInvoiceForm() {
                 {...form.getInputProps('date')}
               />
             </SimpleGrid>
+            <DeductibilityFields
+              value={form.values}
+              onChange={({ deductible, nonDeductibleReason }) => form.setValues({ deductible, nonDeductibleReason })}
+            />
           </Stack>
         </Paper>
         <Group justify="flex-end">

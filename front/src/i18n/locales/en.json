@@ -84,6 +84,8 @@
     "category": "Category",
     "uncategorized": "Uncategorized",
     "categoryFailed": "Could not save the category: {{message}}",
+    "deductible": "Income tax",
+    "deductibleFailed": "Could not save whether it is deductible: {{message}}",
     "status": "Status",
     "paid": "Paid",
     "unpaid": "Unpaid",
@@ -109,6 +111,15 @@
       "label": "Research & Innovation",
       "hint": "For example, ingredients for recipe development, not for sale"
     }
+  },
+  "deductibility": {
+    "label": "Deductible for income tax",
+    "hint": "Counts as a cost in the income tax forms. Usually yes with an invoice, and no without one.",
+    "reason": "Why not deductible",
+    "reasonPlaceholder": "E.g. personal vehicle, no invoice",
+    "deductible": "Deductible",
+    "notDeductible": "Not deductible",
+    "change": "Change whether it is deductible"
   },
   "newExpense": {
     "title": "New expense",

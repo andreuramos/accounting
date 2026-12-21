@@ -1,11 +1,18 @@
-import { Badge, Button, Center, Paper, Skeleton, Stack, Table, Text } from '@mantine/core';
+import { Badge, Button, Center, Group, Paper, Popover, Skeleton, Stack, Table, Text, UnstyledButton } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconPlus, IconReceiptOff } from '@tabler/icons-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { type Expense, type ExpenseCategory, updateExpense } from '../api/expenses';
+import { type Deductibility, type Expense, type ExpenseCategory, updateExpense } from '../api/expenses';
 import { queryKeys, useExpenses } from '../api/queries';
+import {
+  DeductibilityFields,
+  type DeductibilityValues,
+  fromDeductibility,
+  toDeductibility,
+} from '../components/DeductibilityFields';
 import { ExpenseCategorySelect } from '../components/ExpenseCategorySelect';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
@@ -32,7 +39,7 @@ export function ExpensesPage() {
       {expenses.isError && <QueryError error={expenses.error} onRetry={() => expenses.refetch()} />}
 
       <Paper withBorder radius="md">
-        <Table.ScrollContainer minWidth={840}>
+        <Table.ScrollContainer minWidth={960}>
           <Table verticalSpacing="sm">
             <Table.Thead>
               <Table.Tr>
@@ -40,6 +47,7 @@ export function ExpensesPage() {
                 <Table.Th>{t('expenses.concept')}</Table.Th>
                 <Table.Th>{t('expenses.supplier')}</Table.Th>
                 <Table.Th>{t('expenses.category')}</Table.Th>
+                <Table.Th>{t('expenses.deductible')}</Table.Th>
                 <Table.Th ta="right">{t('expenses.amount')}</Table.Th>
                 <Table.Th>{t('expenses.status')}</Table.Th>
               </Table.Tr>
@@ -48,7 +56,7 @@ export function ExpensesPage() {
               {expenses.isPending &&
                 [0, 1, 2].map((i) => (
                   <Table.Tr key={i}>
-                    <Table.Td colSpan={6}>
+                    <Table.Td colSpan={7}>
                       <Skeleton h={20} />
                     </Table.Td>
                   </Table.Tr>
@@ -75,6 +83,9 @@ export function ExpensesPage() {
                     </Table.Td>
                     <Table.Td>
                       <CategoryCell expense={expense} />
+                    </Table.Td>
+                    <Table.Td>
+                      <DeductibilityCell expense={expense} />
                     </Table.Td>
                     <Table.Td ta="right" fw={500}>
                       {formatCents(amount_cents)}
@@ -119,19 +130,30 @@ export function ExpensesPage() {
   );
 }
 
+/** Saves a change to one expense and puts the saved expense in the list, without reloading it. */
+function useUpdateExpense<Change extends Parameters<typeof updateExpense>[1]>(
+  expense: Expense,
+  failedMessageKey: string,
+  onSaved?: () => void,
+) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (change: Change) => updateExpense(expense.id, change),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<Expense[]>(queryKeys.expenses, (expenses) =>
+        expenses?.map((e) => (e.id === updated.id ? updated : e)),
+      );
+      onSaved?.();
+    },
+    onError: (error) => notifications.show({ color: 'red', message: t(failedMessageKey, { message: error.message }) }),
+  });
+}
+
 /** The category of an expense, set or changed right from the list. */
 function CategoryCell({ expense }: { expense: Expense }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: (category: ExpenseCategory) => updateExpense(expense.id, { category }),
-    onSuccess: (updated) =>
-      queryClient.setQueryData<Expense[]>(queryKeys.expenses, (expenses) =>
-        expenses?.map((e) => (e.id === updated.id ? updated : e)),
-      ),
-    onError: (error) =>
-      notifications.show({ color: 'red', message: t('expenses.categoryFailed', { message: error.message }) }),
-  });
+  const mutation = useUpdateExpense<{ category: ExpenseCategory }>(expense, 'expenses.categoryFailed');
 
   return (
     <ExpenseCategorySelect
@@ -141,10 +163,57 @@ function CategoryCell({ expense }: { expense: Expense }) {
       size="xs"
       w={190}
       error={expense.category === null}
-      value={mutation.isPending ? mutation.variables : expense.category}
-      onChange={(category) => mutation.mutate(category)}
+      value={mutation.isPending ? mutation.variables.category : expense.category}
+      onChange={(category) => mutation.mutate({ category })}
       disabled={mutation.isPending}
       comboboxProps={{ width: 280, position: 'bottom-start' }}
     />
+  );
+}
+
+/** Whether an expense is deductible, and why not, changed right from the list. */
+function DeductibilityCell({ expense }: { expense: Expense }) {
+  const { t } = useTranslation();
+  const [opened, setOpened] = useState(false);
+  const [values, setValues] = useState<DeductibilityValues>(() => fromDeductibility(expense));
+  const mutation = useUpdateExpense<Deductibility>(expense, 'expenses.deductibleFailed', () => setOpened(false));
+  const open = () => {
+    setValues(fromDeductibility(expense));
+    setOpened(true);
+  };
+
+  return (
+    <Popover opened={opened} onChange={setOpened} position="bottom-start" width={320} withArrow trapFocus>
+      <Popover.Target>
+        <UnstyledButton
+          aria-label={t('deductibility.change')}
+          onClick={() => (opened ? setOpened(false) : open())}
+        >
+          <Stack gap={0} align="flex-start">
+            <Badge color={expense.deductible ? 'green' : 'gray'} variant="light">
+              {t(expense.deductible ? 'deductibility.deductible' : 'deductibility.notDeductible')}
+            </Badge>
+            {expense.non_deductible_reason && (
+              <Text size="xs" c="dimmed" maw={160} truncate>
+                {expense.non_deductible_reason}
+              </Text>
+            )}
+          </Stack>
+        </UnstyledButton>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Stack>
+          <DeductibilityFields value={values} onChange={setValues} />
+          <Group justify="flex-end">
+            <Button variant="default" size="xs" onClick={() => setOpened(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button size="xs" loading={mutation.isPending} onClick={() => mutation.mutate(toDeductibility(values))}>
+              {t('common.save')}
+            </Button>
+          </Group>
+        </Stack>
+      </Popover.Dropdown>
+    </Popover>
   );
 }

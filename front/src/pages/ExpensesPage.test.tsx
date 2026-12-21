@@ -11,6 +11,8 @@ const expense = (overrides: Partial<Expense> = {}): Expense => ({
   date: '2026-12-03',
   invoice: null,
   category: 'fixed',
+  deductible: false,
+  non_deductible_reason: null,
   ...overrides,
 });
 
@@ -20,9 +22,9 @@ const invoiced = (paidOn: string | null) => ({
   paid_on: paidOn,
 });
 
-const savedCategory = (body: unknown) => json({ ...expense(), ...(body as object) });
+const saved = (body: unknown) => json({ ...expense(), ...(body as object) });
 
-function setUpApi(getExpenses: () => Response, patchExpense: (body: unknown) => Response = savedCategory) {
+function setUpApi(getExpenses: () => Response, patchExpense: (body: unknown) => Response = saved) {
   return mockApi({
     'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
     'GET expense': getExpenses,
@@ -112,6 +114,73 @@ describe('ExpensesPage', () => {
 
     expect(await screen.findByText('Could not save the category: Expense 1 not found')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Category' })).toHaveValue('');
+  });
+
+  it('shows whether each expense is deductible, and why not', async () => {
+    setUpApi(() =>
+      json([
+        expense({ id: 2, description: 'Malt', deductible: true }),
+        expense({ non_deductible_reason: 'Paid to an association, no invoice' }),
+      ]),
+    );
+    renderApp('/expenses');
+
+    await screen.findByText('Malt');
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]).getByText('Deductible')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('Not deductible')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('Paid to an association, no invoice')).toBeInTheDocument();
+  });
+
+  it('changes whether an expense is deductible from the list, with the reason', async () => {
+    const calls = setUpApi(() => json([expense({ deductible: true })]));
+    renderApp('/expenses');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: 'Change whether it is deductible' }));
+    await user.click(await screen.findByRole('switch', { name: /^Deductible for income tax/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Why not deductible' }), ' Personal vehicle ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Not deductible')).toBeInTheDocument();
+    expect(screen.getByText('Personal vehicle')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('switch')).not.toBeInTheDocument());
+    const patch = calls.find((c) => c.method === 'PATCH');
+    expect(patch?.path).toBe('expense/1');
+    expect(patch?.body).toEqual({ deductible: false, non_deductible_reason: 'Personal vehicle' });
+  });
+
+  it('drops the reason when an expense becomes deductible', async () => {
+    const calls = setUpApi(() => json([expense({ non_deductible_reason: 'No invoice' })]));
+    renderApp('/expenses');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: 'Change whether it is deductible' }));
+    expect(await screen.findByRole('textbox', { name: 'Why not deductible' })).toHaveValue('No invoice');
+    await user.click(screen.getByRole('switch', { name: /^Deductible for income tax/ }));
+    expect(screen.queryByRole('textbox', { name: 'Why not deductible' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Deductible')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ deductible: true, non_deductible_reason: null });
+  });
+
+  it('shows why it could not save whether an expense is deductible', async () => {
+    setUpApi(
+      () => json([expense()]),
+      () => json({ error: 'Expense 1 not found' }, 404),
+    );
+    renderApp('/expenses');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: 'Change whether it is deductible' }));
+    await user.click(await screen.findByRole('switch', { name: /^Deductible for income tax/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Could not save whether it is deductible: Expense 1 not found'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Not deductible')).toBeInTheDocument();
   });
 
   it('shows an empty state', async () => {

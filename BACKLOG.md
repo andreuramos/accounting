@@ -15,7 +15,8 @@ Most important first within each section. Each item: what and why, then open que
     or created) with its lines, each with its VAT percent, plus its expense of the base amount
     (part 2, lines done).
   - The frontend lists the expenses, with the supplier and payment status of the ones with an
-    invoice, and creates expenses with or without a received invoice, each with its category.
+    invoice, and creates expenses with or without a received invoice, each with its category and
+    whether it is deductible for income tax.
     No file upload anywhere
     (`LocalFileSaver` only writes the PDFs we render).
   Proposal, data model:
@@ -46,7 +47,7 @@ Most important first within each section. Each item: what and why, then open que
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
   4. **Frontend:** done: a plain expenses list, the form without invoice and the form with a
-     received invoice. Left, after parts 5 and 6: the list filters (with category and deductible
+     received invoice. Left: the list filters (with category and deductible
      or not) and the detail page. All of it: an expenses list (filters: period, supplier, paid or due, with or without
      invoice), a form (without invoice: date, concept, amount, no VAT; with invoice: the full received invoice), and a detail page with the file.
   5. **Categories:** done: every expense has one, required (decided 2026-12-19):
@@ -60,7 +61,11 @@ Most important first within each section. Each item: what and why, then open que
      (`PATCH /expense/{id}`). Incomes have none. These are categories for running the business,
      not tax ones: a forklift is Material here, and also a capital good for form 303 and a fixed
      asset depreciated over years for income tax, which are separate flags.
-  6. **Deductible flag:** deductible for income tax, yes or no, per expense: a flag on the
+  6. **Deductible flag:** done: `deductible` and an optional free-text `non_deductible_reason`
+     (decided 2026-12-20, instead of a list of reasons) on `transaction`, null for incomes; set in
+     both expense forms and changed from the expenses list (`PATCH /expense/{id}`). Tax form totals
+     leave non-deductible expenses out once they read expenses (form 130); 303 only reads VAT.
+     Deductible for income tax, yes or no, per expense: a flag on the
      transaction, chosen by the user, not derived. Defaults: deductible with an invoice, not
      deductible without one; editable either way, with an optional reason ("no invoice",
      "personal vehicle"). Non-deductible expenses are listed and count for the real profit, but
@@ -397,7 +402,12 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: expense categories (Production, Fixed, Material, Research & Innovation), required by
+- feat: deductible flag of expenses for income tax, with an optional reason when not deductible:
+  deductible by default with an invoice and not without one (also for the expenses recorded
+  before, which need a review), accepted by `POST /expense`, `POST /invoice/receive` and
+  `PATCH /expense/{id}`, asked by both expense forms and changed from the expenses list. Part 6 of
+  expense tracking
+- `e3e0112e` feat: expense categories (Production, Fixed, Material, Research & Innovation), required by
   `POST /expense`, `POST /invoice/receive` and both expense forms, returned by `GET /expense`
   (null for older expenses and for incomes), and set from the expenses list with
   `PATCH /expense/{id}`. Part 5 of expense tracking

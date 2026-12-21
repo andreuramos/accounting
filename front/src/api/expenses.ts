@@ -3,6 +3,13 @@ import { requestJson } from './client';
 export const EXPENSE_CATEGORIES = ['production', 'fixed', 'material', 'research_innovation'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
+/** For income tax: whether the expense counts, and why not when it does not. */
+export interface Deductibility {
+  deductible: boolean;
+  /** only when not deductible, and optional then */
+  non_deductible_reason: string | null;
+}
+
 export interface ExpenseInvoice {
   invoice_number: string;
   counterparty_name: string;
@@ -10,7 +17,7 @@ export interface ExpenseInvoice {
   paid_on: string | null;
 }
 
-export interface Expense {
+export interface Expense extends Deductibility {
   id: number;
   /** VAT excluded */
   amount_cents: number;
@@ -24,7 +31,7 @@ export interface Expense {
 
 export const getExpenses = () => requestJson<Expense[]>('expense');
 
-export interface ExpenseInput {
+export interface ExpenseInput extends Deductibility {
   /** cents */
   amount: number;
   description: string;
@@ -36,5 +43,5 @@ export interface ExpenseInput {
 export const createExpense = (expense: ExpenseInput) =>
   requestJson<{ id: number }>('expense', { method: 'POST', body: expense });
 
-export const updateExpense = (id: number, changes: { category: ExpenseCategory }) =>
+export const updateExpense = (id: number, changes: { category: ExpenseCategory } | Deductibility) =>
   requestJson<Expense>(`expense/${id}`, { method: 'PATCH', body: changes });
