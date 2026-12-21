@@ -3,6 +3,7 @@
 namespace Test\Unit\Infrastructure\Validation;
 
 use App\Domain\Exception\InvalidArgumentException;
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\Language;
 use App\Infrastructure\Validation\RequestValidator;
 use PHPUnit\Framework\TestCase;
@@ -96,5 +97,52 @@ class RequestValidatorTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         RequestValidator::optionalLanguage('language', ['language' => null]);
+    }
+
+    public function test_no_deductibility_when_neither_field_is_given(): void
+    {
+        $this->assertNull(RequestValidator::optionalDeductibility(['category' => 'fixed']));
+    }
+
+    public function test_reads_the_flag_and_the_trimmed_reason(): void
+    {
+        $this->assertEquals(new Deductibility(true), RequestValidator::optionalDeductibility(['deductible' => true]));
+        $this->assertEquals(
+            new Deductibility(false, 'Personal vehicle'),
+            RequestValidator::optionalDeductibility(['deductible' => false, 'non_deductible_reason' => ' Personal vehicle ']),
+        );
+        $this->assertEquals(
+            new Deductibility(false),
+            RequestValidator::optionalDeductibility(['deductible' => false, 'non_deductible_reason' => null]),
+        );
+    }
+
+    /** @dataProvider invalidDeductibilities */
+    public function test_rejects_an_invalid_deductibility(array $content, string $error): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($error);
+
+        RequestValidator::optionalDeductibility($content);
+    }
+
+    public static function invalidDeductibilities(): array
+    {
+        return [
+            'flag as text' => [['deductible' => 'no'], 'deductible: must be true or false'],
+            'flag null' => [['deductible' => null], 'deductible: must be true or false'],
+            'reason alone' => [
+                ['non_deductible_reason' => 'No invoice'],
+                'non_deductible_reason: goes with deductible set to false',
+            ],
+            'reason of a deductible expense' => [
+                ['deductible' => true, 'non_deductible_reason' => 'No invoice'],
+                'non_deductible_reason: only a non-deductible expense has one',
+            ],
+            'blank reason' => [
+                ['deductible' => false, 'non_deductible_reason' => ' '],
+                'non_deductible_reason: must be a non-empty text',
+            ],
+        ];
     }
 }

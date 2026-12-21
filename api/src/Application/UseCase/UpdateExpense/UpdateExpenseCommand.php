@@ -2,6 +2,7 @@
 
 namespace App\Application\UseCase\UpdateExpense;
 
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
 
@@ -12,6 +13,7 @@ class UpdateExpenseCommand
         public readonly Id $accountId,
         public readonly Id $expenseId,
         public readonly ?ExpenseCategory $category = null,
+        public readonly ?Deductibility $deductibility = null,
     ) {
     }
 }

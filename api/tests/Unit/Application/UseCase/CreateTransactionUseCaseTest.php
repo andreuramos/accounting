@@ -6,6 +6,7 @@ use App\Application\UseCase\CreateTransaction\CreateTransactionCommand;
 use App\Application\UseCase\CreateTransaction\CreateTransactionUseCase;
 use App\Domain\Entities\Transaction;
 use App\Domain\Repository\TransactionRepositoryInterface;
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\Money;
@@ -28,6 +29,7 @@ class CreateTransactionUseCaseTest extends TestCase
             "Hops",
             new \DateTime('2026-12-01'),
             category: ExpenseCategory::Production,
+            deductibility: new Deductibility(false, 'No invoice'),
         ))
             ->shouldBeCalled()
             ->willReturn(new Id(7));
@@ -40,6 +42,7 @@ class CreateTransactionUseCaseTest extends TestCase
             "Hops",
             '2026-12-01',
             ExpenseCategory::Production,
+            new Deductibility(false, 'No invoice'),
         ));
 
         $this->assertEquals(new Id(7), $id);

@@ -18,6 +18,8 @@ class ExposableTransaction
             'date' => $transaction->date->format('Y-m-d'),
             'invoice' => null === $transaction->invoice ? null : self::invoice($transaction->invoice),
             'category' => $transaction->category?->value,
+            'deductible' => $transaction->deductibility?->deductible,
+            'non_deductible_reason' => $transaction->deductibility?->nonDeductibleReason,
         ];
     }
 

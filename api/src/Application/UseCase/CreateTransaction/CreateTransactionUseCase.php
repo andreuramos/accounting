@@ -24,6 +24,7 @@ class CreateTransactionUseCase
             $command->description,
             new \DateTime($command->date),
             category: $command->category,
+            deductibility: $command->deductibility,
         ));
     }
 }

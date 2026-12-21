@@ -92,7 +92,8 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
             ['product' => "Labels", 'quantity' => 1, 'amount_cents' => 50_00, 'vat_percent' => 21],
         ], $lines);
         $expense = $this->pdo->query(
-            'SELECT transaction.direction, transaction.amount, transaction.description, transaction.category ' .
+            'SELECT transaction.direction, transaction.amount, transaction.description, transaction.category, ' .
+            'transaction.deductible, transaction.non_deductible_reason ' .
             'FROM transaction ' .
             'JOIN invoice ON invoice.id = transaction.invoice_id WHERE invoice.number = "20230000235"'
         )->fetch(\PDO::FETCH_ASSOC);
@@ -102,10 +103,37 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
                 'amount' => 250_00,
                 'description' => "invoice 20230000235 from SULLERICA",
                 'category' => 'production',
+                'deductible' => 1,
+                'non_deductible_reason' => null,
             ],
             $expense,
         );
         $this->deleteInvoice('20230000235');
+    }
+
+    public function test_records_the_expense_not_deductible_with_its_reason(): void
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $request = self::BASE_REQUEST + [
+            'invoice_number' => '20230000238',
+            'deductible' => false,
+            'non_deductible_reason' => 'Personal use',
+        ];
+        $response = $this->client->post('invoice/receive', [
+            'body' => json_encode($request),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        self::assertEquals(201, $response->getStatusCode(), (string) $response->getBody());
+        $expense = $this->pdo->query(
+            'SELECT transaction.deductible, transaction.non_deductible_reason FROM transaction ' .
+            'JOIN invoice ON invoice.id = transaction.invoice_id WHERE invoice.number = "20230000238"'
+        )->fetch(\PDO::FETCH_ASSOC);
+        self::assertEquals(['deductible' => 0, 'non_deductible_reason' => 'Personal use'], $expense);
+        $this->deleteInvoice('20230000238');
     }
 
     public function test_an_invoice_without_lines_returns_400(): void

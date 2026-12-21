@@ -4,6 +4,7 @@ namespace App\Infrastructure\Repository;
 
 use App\Domain\Entities\Transaction;
 use App\Domain\Repository\TransactionRepositoryInterface;
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceNumber;
@@ -38,11 +39,15 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
             'date' => $transaction->date->format('Y-m-d'),
             'invoice_id' => $transaction->invoiceId?->getInt(),
             'category' => $transaction->category?->value,
+            // cast: PDO would send false as '', which MySQL refuses for an integer column
+            'deductible' => null === $transaction->deductibility ? null : (int) $transaction->deductibility->deductible,
+            'non_deductible_reason' => $transaction->deductibility?->nonDeductibleReason,
         ];
         if (null !== $transaction->id->getInt()) {
             $this->pdo->prepare(
                 'UPDATE transaction SET direction = :direction, amount = :amount, description = :description, ' .
-                'date = :date, invoice_id = :invoice_id, category = :category ' .
+                'date = :date, invoice_id = :invoice_id, category = :category, deductible = :deductible, ' .
+                'non_deductible_reason = :non_deductible_reason ' .
                 'WHERE id = :id AND account_id = :account_id'
             )->execute($values + ['id' => $transaction->id->getInt()]);
 
@@ -50,8 +55,10 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
         }
 
         $this->pdo->prepare(
-            'INSERT INTO transaction (account_id, direction, amount, description, date, invoice_id, category) ' .
-            'VALUES (:account_id, :direction, :amount, :description, :date, :invoice_id, :category)'
+            'INSERT INTO transaction (account_id, direction, amount, description, date, invoice_id, category, ' .
+            'deductible, non_deductible_reason) ' .
+            'VALUES (:account_id, :direction, :amount, :description, :date, :invoice_id, :category, ' .
+            ':deductible, :non_deductible_reason)'
         )->execute($values);
 
         return new Id((int) $this->pdo->lastInsertId());
@@ -96,6 +103,9 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
             $row['invoice_id'] === null ? null : new Id((int) $row['invoice_id']),
             $row['invoice_number'] === null ? null : $this->toInvoice($row),
             $row['category'] === null ? null : ExpenseCategory::from($row['category']),
+            $row['deductible'] === null
+                ? null
+                : new Deductibility((bool) $row['deductible'], $row['non_deductible_reason']),
         );
     }
 

@@ -169,6 +169,8 @@ class GetExpensesEndpointTest extends EndpointTest
             null,
         ], array_column($expenses, 'invoice'));
         $this->assertEquals(['fixed', 'production', 'fixed'], array_column($expenses, 'category'));
+        $this->assertSame([false, true, false], array_column($expenses, 'deductible'), 'by default, by invoice');
+        $this->assertSame([null, null, null], array_column($expenses, 'non_deductible_reason'));
     }
 
     public function tearDown(): void

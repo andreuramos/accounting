@@ -3,6 +3,7 @@
 namespace App\Application\UseCase\ReceiveInvoice;
 
 use App\Domain\Entities\User;
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\ExpenseCategory;
 
 class ReceiveInvoiceCommand
@@ -19,6 +20,7 @@ class ReceiveInvoiceCommand
         public readonly array $lines,
         public readonly ExpenseCategory $category,
         public readonly ?\DateTime $paid_on = null,
+        public readonly ?Deductibility $deductibility = null,
     ) {
     }
 }

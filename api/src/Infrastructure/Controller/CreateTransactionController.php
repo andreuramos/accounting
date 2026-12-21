@@ -42,6 +42,9 @@ class CreateTransactionController extends AuthorizedController
                 TransactionDirection::Expense === $direction
                     ? RequestValidator::expenseCategory('category', $requestContent['category'] ?? null)
                     : null,
+                TransactionDirection::Expense === $direction
+                    ? RequestValidator::optionalDeductibility($requestContent)
+                    : null,
             );
         } catch (InvalidArgumentException $exception) {
             return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);

@@ -45,6 +45,7 @@ class GetIncomesEndpointTest extends EndpointTest
                     'description' => "test_returns_only_$direction",
                     'date' => '2026-12-01',
                     'category' => 'fixed',
+                    'deductible' => true,
                 ], JSON_THROW_ON_ERROR),
                 'headers' => ['Authorization' => 'Bearer ' . $this->authToken]
             ]);
@@ -56,6 +57,9 @@ class GetIncomesEndpointTest extends EndpointTest
 
         $returnedIncomes = json_decode($response->getBody(), true);
         $this->assertEquals(['test_returns_only_income'], array_column($returnedIncomes, 'description'));
+        $this->assertNull($returnedIncomes[0]['category']);
+        $this->assertNull($returnedIncomes[0]['deductible']);
+        $this->assertNull($returnedIncomes[0]['non_deductible_reason']);
     }
 
     public function test_returns_the_latest_first_with_their_invoice(): void

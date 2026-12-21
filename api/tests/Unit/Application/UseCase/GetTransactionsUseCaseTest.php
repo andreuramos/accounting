@@ -64,6 +64,8 @@ class GetTransactionsUseCaseTest extends TestCase
                 'paid_on' => '2026-12-05',
             ],
             'category' => null,
+            'deductible' => null,
+            'non_deductible_reason' => null,
         ], [
             'id' => 122,
             'account_id' => 2,
@@ -73,6 +75,8 @@ class GetTransactionsUseCaseTest extends TestCase
             'date' => '2026-11-30',
             'invoice' => null,
             'category' => null,
+            'deductible' => null,
+            'non_deductible_reason' => null,
         ]], $transactions);
     }
 }

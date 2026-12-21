@@ -3,6 +3,7 @@
 namespace App\Infrastructure\Validation;
 
 use App\Domain\Exception\InvalidArgumentException;
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Language;
 
@@ -50,6 +51,26 @@ final class RequestValidator
         }
 
         return $category;
+    }
+
+    // a reason alone is refused: it only makes sense next to the flag it explains
+    public static function optionalDeductibility(array $content): ?Deductibility
+    {
+        $reason = isset($content['non_deductible_reason'])
+            ? self::text('non_deductible_reason', $content['non_deductible_reason'])
+            : null;
+        if (!array_key_exists('deductible', $content)) {
+            if (null !== $reason) {
+                throw new InvalidArgumentException('non_deductible_reason', 'goes with deductible set to false');
+            }
+
+            return null;
+        }
+        if (!is_bool($content['deductible'])) {
+            throw new InvalidArgumentException('deductible', 'must be true or false');
+        }
+
+        return new Deductibility($content['deductible'], $reason);
     }
 
     public static function optionalLanguage(string $field, array $content): ?Language

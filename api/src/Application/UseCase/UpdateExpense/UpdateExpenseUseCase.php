@@ -23,6 +23,7 @@ class UpdateExpenseUseCase
         }
 
         $updated = null === $command->category ? $expense : $expense->withCategory($command->category);
+        $updated = null === $command->deductibility ? $updated : $updated->withDeductibility($command->deductibility);
         $this->transactionRepository->save($updated);
 
         return ExposableTransaction::from($updated);

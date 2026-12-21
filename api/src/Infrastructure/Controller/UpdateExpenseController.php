@@ -39,6 +39,7 @@ class UpdateExpenseController extends AuthorizedController
                 array_key_exists('category', $content)
                     ? RequestValidator::expenseCategory('category', $content['category'])
                     : null,
+                RequestValidator::optionalDeductibility($content),
             ));
         } catch (InvalidArgumentException $exception) {
             return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);

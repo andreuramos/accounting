@@ -22,6 +22,39 @@ class UpdateExpenseEndpointTest extends EndpointTest
         $this->assertSame(['research_innovation'], array_column($listed, 'category'));
     }
 
+    public function test_sets_whether_an_expense_is_deductible_and_why_not(): void
+    {
+        $this->registerUser($this->email, "pass");
+        $this->login($this->email, "pass");
+        $id = $this->create('expense');
+
+        $notDeductible = $this->patch($id, ['deductible' => false, 'non_deductible_reason' => 'Personal vehicle']);
+        $deductible = $this->patch($id, ['deductible' => true]);
+
+        $this->assertEquals(200, $notDeductible->getStatusCode(), (string) $notDeductible->getBody());
+        $this->assertSame('Personal vehicle', json_decode((string) $notDeductible->getBody(), true)['non_deductible_reason']);
+        $this->assertEquals(200, $deductible->getStatusCode(), (string) $deductible->getBody());
+        $listed = json_decode((string) $this->client->get('expense', ['headers' => $this->headers()])->getBody(), true);
+        $this->assertSame([true], array_column($listed, 'deductible'));
+        $this->assertSame([null], array_column($listed, 'non_deductible_reason'));
+        $this->assertSame(['production'], array_column($listed, 'category'));
+    }
+
+    public function test_a_reason_on_a_deductible_expense_returns_400(): void
+    {
+        $this->registerUser($this->email, "pass");
+        $this->login($this->email, "pass");
+        $id = $this->create('expense');
+
+        $response = $this->patch($id, ['deductible' => true, 'non_deductible_reason' => 'No invoice']);
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertEquals(
+            ['error' => 'non_deductible_reason: only a non-deductible expense has one'],
+            json_decode((string) $response->getBody(), true),
+        );
+    }
+
     public function test_an_unknown_category_returns_400(): void
     {
         $this->registerUser($this->email, "pass");
@@ -83,8 +116,13 @@ class UpdateExpenseEndpointTest extends EndpointTest
 
     private function patchCategory(int $id, string $category)
     {
+        return $this->patch($id, ['category' => $category]);
+    }
+
+    private function patch(int $id, array $changes)
+    {
         return $this->client->patch("expense/$id", [
-            'body' => json_encode(['category' => $category], JSON_THROW_ON_ERROR),
+            'body' => json_encode($changes, JSON_THROW_ON_ERROR),
             'headers' => $this->headers(),
         ]);
     }

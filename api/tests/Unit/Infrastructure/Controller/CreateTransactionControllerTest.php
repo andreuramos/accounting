@@ -6,6 +6,7 @@ use App\Application\UseCase\CreateTransaction\CreateTransactionCommand;
 use App\Application\UseCase\CreateTransaction\CreateTransactionUseCase;
 use App\Domain\Exception\InvalidCredentialsException;
 use App\Domain\Exception\MissingMandatoryParameterException;
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\TransactionDirection;
@@ -73,6 +74,7 @@ class CreateTransactionControllerTest extends AuthorizedControllerTest
             'impossible date' => [['date' => '2026-02-30'] + $valid, 'date: must be a date as YYYY-MM-DD'],
             'no category' => [array_diff_key($valid, ['category' => null]), $category],
             'unknown category' => [['category' => 'beer'] + $valid, $category],
+            'deductible as text' => [['deductible' => 'no'] + $valid, 'deductible: must be true or false'],
         ];
     }
 
@@ -94,6 +96,7 @@ class CreateTransactionControllerTest extends AuthorizedControllerTest
     public function test_creates_a_transaction_of_the_route_direction(
         TransactionDirection $direction,
         ?ExpenseCategory $category,
+        ?Deductibility $deductibility,
     ): void {
         $this->createTransactionUseCase->__invoke(Argument::that(
             fn (CreateTransactionCommand $command) => $command->direction === $direction
@@ -102,12 +105,20 @@ class CreateTransactionControllerTest extends AuthorizedControllerTest
                 && $command->description === 'Hops'
                 && $command->date === '2026-12-01'
                 && $command->category === $category
+                && $command->deductibility == $deductibility
         ))
             ->shouldBeCalled()
             ->willReturn(new Id(23));
 
         $response = $this->buildController()($this->buildTransactionRequest(
-            ['amount' => 1250, 'description' => 'Hops', 'date' => '2026-12-01', 'category' => 'material'],
+            [
+                'amount' => 1250,
+                'description' => 'Hops',
+                'date' => '2026-12-01',
+                'category' => 'material',
+                'deductible' => false,
+                'non_deductible_reason' => 'No invoice',
+            ],
             $direction,
         ));
 
@@ -118,8 +129,12 @@ class CreateTransactionControllerTest extends AuthorizedControllerTest
     public static function directions(): array
     {
         return [
-            'income, which has no category' => [TransactionDirection::Income, null],
-            'expense' => [TransactionDirection::Expense, ExpenseCategory::Material],
+            'income, which has neither' => [TransactionDirection::Income, null, null],
+            'expense' => [
+                TransactionDirection::Expense,
+                ExpenseCategory::Material,
+                new Deductibility(false, 'No invoice'),
+            ],
         ];
     }
 

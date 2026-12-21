@@ -62,6 +62,7 @@ class ReceiveInvoiceUseCase
             new \DateTime($command->date),
             $invoice_id,
             category: $command->category,
+            deductibility: $command->deductibility,
         );
         $this->transactionRepository->save($expense);
     }

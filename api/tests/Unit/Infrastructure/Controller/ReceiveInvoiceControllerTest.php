@@ -7,6 +7,7 @@ use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceUseCase;
 use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\Exception\InvalidCredentialsException;
 use App\Domain\Exception\MissingMandatoryParameterException;
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Infrastructure\Controller\ReceiveInvoiceController;
 use Prophecy\Argument;
@@ -88,6 +89,7 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
         $this->useCase->__invoke(Argument::that(
             fn (ReceiveInvoiceCommand $command) => $command->lines === self::REQUEST['lines']
                 && $command->category === ExpenseCategory::Production
+                && null === $command->deductibility
         ))->shouldBeCalled();
 
         $response = $this->getController()($request);
@@ -105,6 +107,30 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
         $response = $this->getController()($request);
 
         self::assertEquals(201, $response->getStatusCode());
+    }
+
+    public function test_passes_whether_it_is_deductible_to_the_usecase(): void
+    {
+        $request = $this->buildAuthorizedRequest(
+            self::REQUEST + ['deductible' => false, 'non_deductible_reason' => 'Personal use']
+        );
+        $this->useCase->__invoke(Argument::that(
+            fn (ReceiveInvoiceCommand $command) => $command->deductibility == new Deductibility(false, 'Personal use')
+        ))->shouldBeCalled();
+
+        $response = $this->getController()($request);
+
+        self::assertEquals(201, $response->getStatusCode());
+    }
+
+    public function test_rejects_an_invalid_deductibility(): void
+    {
+        $this->useCase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $response = $this->getController()($this->buildAuthorizedRequest(self::REQUEST + ['deductible' => 'yes']));
+
+        self::assertEquals(400, $response->getStatusCode());
+        self::assertSame(['error' => 'deductible: must be true or false'], json_decode($response->getContent(), true));
     }
 
     /** @dataProvider invalidCategories */

@@ -16,6 +16,7 @@ use App\Domain\Exception\TaxIdentityNotFoundException;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
+use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\Email;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
@@ -198,6 +199,48 @@ class ReceiveInvoiceUseCaseTest extends TestCase
 
     public function test_creates_an_expense_of_the_base_amount_in_its_category(): void
     {
+        $this->givenTheInvoiceIsSavedWithId(23);
+        $this->transactionRepository
+            ->save(Argument::that(
+                fn (Transaction $transaction) => $transaction->direction === TransactionDirection::Expense
+                    && $transaction->amount == new Money(250_00)
+                    && $transaction->description === "invoice 20230000232 from Brewery"
+                    && $transaction->invoiceId == new Id(23)
+                    && $transaction->category === ExpenseCategory::Production
+                    && $transaction->deductibility == new Deductibility(true)
+            ))
+            ->shouldBeCalled();
+
+        $this->buildUseCase()($this->command);
+    }
+
+    public function test_the_expense_is_deductible_or_not_as_given(): void
+    {
+        $this->givenTheInvoiceIsSavedWithId(23);
+        $this->transactionRepository
+            ->save(Argument::that(
+                fn (Transaction $transaction) => $transaction->deductibility == new Deductibility(false, 'Personal use')
+            ))
+            ->shouldBeCalled();
+        $command = new ReceiveInvoiceCommand(
+            $this->user,
+            "Brewery",
+            "Brewery SK",
+            "B076546546",
+            "Camp Llarg 20",
+            "07130",
+            "20230000232",
+            "2024-01-06",
+            self::LINES,
+            ExpenseCategory::Production,
+            deductibility: new Deductibility(false, 'Personal use'),
+        );
+
+        $this->buildUseCase()($command);
+    }
+
+    private function givenTheInvoiceIsSavedWithId(int $id): void
+    {
         $receiver = $this->buildTaxIdentity("43186322G");
         $this->invoiceAggregateRepository
             ->findByEmitterTaxNumberAndInvoiceNumber(Argument::cetera())
@@ -211,19 +254,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             ->willReturn($emitter);
         $this->invoiceAggregateRepository
             ->save(Argument::any())
-            ->willReturn(new Id(23));
-        $this->transactionRepository
-            ->save(Argument::that(
-                fn (Transaction $transaction) => $transaction->direction === TransactionDirection::Expense
-                    && $transaction->amount == new Money(250_00)
-                    && $transaction->description === "invoice 20230000232 from Brewery"
-                    && $transaction->invoiceId == new Id(23)
-                    && $transaction->category === ExpenseCategory::Production
-            ))
-            ->shouldBeCalled();
-        $useCase = $this->buildUseCase();
-
-        $useCase($this->command);
+            ->willReturn(new Id($id));
     }
     
     private function buildUseCase(): ReceiveInvoiceUseCase
