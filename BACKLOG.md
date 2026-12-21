@@ -413,7 +413,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: expenses list columns in the order of the invoices list: date, supplier, concept,
+- feat: the new expense page opens on "With an invoice", the usual case. Part 7 of expense
+  tracking
+- `413fa87a` feat: expenses list columns in the order of the invoices list: date, supplier, concept,
   category, deductible, amount and status. Part 7 of expense tracking
 - `3d2bddc9` feat: deductible flag of expenses for income tax, with an optional reason when not
   deductible: deductible by default with an invoice and not without one (also for the expenses

@@ -46,7 +46,7 @@ const toExpenseInput = (values: FormValues): ExpenseInput => ({
 
 export function NewExpensePage() {
   const { t } = useTranslation();
-  const [withInvoice, setWithInvoice] = useState(false);
+  const [withInvoice, setWithInvoice] = useState(true);
 
   return (
     <>

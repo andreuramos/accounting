@@ -10,9 +10,14 @@ async function pickCategory(user: UserEvent, category: RegExp) {
   await user.click(await screen.findByRole('option', { name: category }));
 }
 
+async function openWithoutInvoice(user: UserEvent) {
+  await user.click(await screen.findByRole('radio', { name: 'Without an invoice' }));
+}
+
 function setUpApi({ postExpense = () => json({ id: 7 }) } = {}) {
   return mockApi({
     'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+    'GET business': () => json([]),
     'GET expense': () => json([]),
     'POST expense': postExpense,
   });
@@ -25,6 +30,7 @@ describe('NewExpensePage', () => {
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('link', { name: 'New expense' }));
+    await openWithoutInvoice(user);
     await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), ' Fair fee ');
     await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40.5');
     await pickCategory(user, /^Fixed/);
@@ -48,6 +54,7 @@ describe('NewExpensePage', () => {
     const calls = setUpApi();
     renderApp('/expenses/new');
     const user = userEvent.setup({ delay: null });
+    await openWithoutInvoice(user);
 
     await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), 'Fair fee');
     await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40');
@@ -67,6 +74,7 @@ describe('NewExpensePage', () => {
     const calls = setUpApi();
     renderApp('/expenses/new');
     const user = userEvent.setup({ delay: null });
+    await openWithoutInvoice(user);
 
     await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), 'Fair fee');
     await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40');
@@ -86,6 +94,7 @@ describe('NewExpensePage', () => {
     const calls = setUpApi();
     renderApp('/expenses/new');
     const user = userEvent.setup({ delay: null });
+    await openWithoutInvoice(user);
 
     await user.type(await screen.findByRole('textbox', { name: /^Amount paid/ }), '0');
     await user.click(screen.getByRole('button', { name: 'Save expense' }));
@@ -99,6 +108,7 @@ describe('NewExpensePage', () => {
     setUpApi({ postExpense: () => json({ error: 'date: must be a date as YYYY-MM-DD' }, 400) });
     renderApp('/expenses/new');
     const user = userEvent.setup({ delay: null });
+    await openWithoutInvoice(user);
 
     await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), 'Fair fee');
     await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40');
@@ -128,10 +138,17 @@ describe('NewExpensePage with an invoice', () => {
 
   async function openInvoiceForm() {
     renderApp('/expenses/new');
-    const user = userEvent.setup({ delay: null });
-    await user.click(await screen.findByRole('radio', { name: 'With an invoice' }));
-    return user;
+    await screen.findByRole('radio', { name: 'With an invoice' });
+    return userEvent.setup({ delay: null });
   }
+
+  it('is the form the page opens on, since most expenses come with an invoice', async () => {
+    setUpInvoiceApi();
+    renderApp('/expenses/new');
+
+    expect(await screen.findByRole('radio', { name: 'With an invoice' })).toBeChecked();
+    expect(await screen.findByRole('textbox', { name: /^Invoice number/ })).toBeInTheDocument();
+  });
 
   it('saves a received invoice from a saved supplier, with its lines and payment date', async () => {
     const calls = setUpInvoiceApi();
