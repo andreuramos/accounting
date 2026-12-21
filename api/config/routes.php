@@ -10,6 +10,7 @@ use App\Infrastructure\Controller\GetAccountController;
 use App\Infrastructure\Controller\GetAccountLogoController;
 use App\Infrastructure\Controller\GetBusinessController;
 use App\Infrastructure\Controller\GetBusinessesController;
+use App\Infrastructure\Controller\GetExpenseController;
 use App\Infrastructure\Controller\GetInvoiceController;
 use App\Infrastructure\Controller\GetInvoicePdfController;
 use App\Infrastructure\Controller\GetInvoicesController;
@@ -78,6 +79,10 @@ $routes = [
         'controller' => CreateTransactionController::class,
         'method' => 'POST',
         'defaults' => ['direction' => TransactionDirection::Expense->value],
+    ], [
+        'path' => '/expense/{id<\d+>}',
+        'controller' => GetExpenseController::class,
+        'method' => 'GET',
     ], [
         'path' => '/expense/{id<\d+>}',
         'controller' => UpdateExpenseController::class,
