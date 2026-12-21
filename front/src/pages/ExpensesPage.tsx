@@ -44,8 +44,8 @@ export function ExpensesPage() {
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t('expenses.date')}</Table.Th>
-                <Table.Th>{t('expenses.concept')}</Table.Th>
                 <Table.Th>{t('expenses.supplier')}</Table.Th>
+                <Table.Th>{t('expenses.concept')}</Table.Th>
                 <Table.Th>{t('expenses.category')}</Table.Th>
                 <Table.Th>{t('expenses.deductible')}</Table.Th>
                 <Table.Th ta="right">{t('expenses.amount')}</Table.Th>
@@ -66,7 +66,6 @@ export function ExpensesPage() {
                 return (
                   <Table.Tr key={id}>
                     <Table.Td>{formatDate(date)}</Table.Td>
-                    <Table.Td>{description}</Table.Td>
                     <Table.Td>
                       {invoice ? (
                         <>
@@ -81,6 +80,7 @@ export function ExpensesPage() {
                         </Text>
                       )}
                     </Table.Td>
+                    <Table.Td>{description}</Table.Td>
                     <Table.Td>
                       <CategoryCell expense={expense} />
                     </Table.Td>

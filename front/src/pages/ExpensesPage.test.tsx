@@ -45,6 +45,15 @@ describe('ExpensesPage', () => {
     await userEvent.setup({ delay: null }).click(screen.getByRole('link', { name: 'Expenses' }));
 
     await screen.findByText('Malt');
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Date',
+      'Supplier',
+      'Concept',
+      'Category',
+      'Income tax',
+      'Amount (excl. VAT)',
+      'Status',
+    ]);
     const rows = screen.getAllByRole('row');
     expect(rows).toHaveLength(3);
     expect(within(rows[1]).getByText('Dec 10, 2026')).toBeInTheDocument();
