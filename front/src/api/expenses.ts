@@ -31,6 +31,8 @@ export interface Expense extends Deductibility {
 
 export const getExpenses = () => requestJson<Expense[]>('expense');
 
+export const getExpense = (id: string) => requestJson<Expense>(`expense/${id}`);
+
 export interface ExpenseInput extends Deductibility {
   /** cents */
   amount: number;

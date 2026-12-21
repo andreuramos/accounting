@@ -1,19 +1,30 @@
-import { Badge, Button, Center, Group, Paper, Popover, Skeleton, Stack, Table, Text, UnstyledButton } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Anchor,
+  Badge,
+  Button,
+  Center,
+  Group,
+  Paper,
+  Popover,
+  Skeleton,
+  Stack,
+  Table,
+  Text,
+  UnstyledButton,
+} from '@mantine/core';
 import { IconPlus, IconReceiptOff } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { type Deductibility, type Expense, type ExpenseCategory, updateExpense } from '../api/expenses';
-import { queryKeys, useExpenses } from '../api/queries';
+import { Link, useNavigate } from 'react-router-dom';
+import type { Deductibility, Expense } from '../api/expenses';
+import { useExpenses } from '../api/queries';
+import { useUpdateExpense } from '../api/useUpdateExpense';
 import {
   DeductibilityFields,
   type DeductibilityValues,
   fromDeductibility,
   toDeductibility,
 } from '../components/DeductibilityFields';
-import { ExpenseCategorySelect } from '../components/ExpenseCategorySelect';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
 import { formatCents } from '../lib/money';
@@ -21,6 +32,7 @@ import { formatCents } from '../lib/money';
 export function ExpensesPage() {
   const { t, i18n } = useTranslation();
   const expenses = useExpenses();
+  const navigate = useNavigate();
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
   const formatDate = (date: string) => dateFormat.format(new Date(`${date}T00:00:00`));
 
@@ -64,7 +76,7 @@ export function ExpensesPage() {
               {expenses.data?.map((expense) => {
                 const { id, date, description, amount_cents, invoice } = expense;
                 return (
-                  <Table.Tr key={id}>
+                  <Table.Tr key={id} onClick={() => navigate(`/expenses/${id}`)} style={{ cursor: 'pointer' }}>
                     <Table.Td>{formatDate(date)}</Table.Td>
                     <Table.Td>
                       {invoice ? (
@@ -80,11 +92,21 @@ export function ExpensesPage() {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>{description}</Table.Td>
+                    <Table.Td>
+                      <Anchor
+                        component={Link}
+                        to={`/expenses/${id}`}
+                        onClick={(event) => event.stopPropagation()}
+                        size="sm"
+                      >
+                        {description}
+                      </Anchor>
+                    </Table.Td>
                     <Table.Td>
                       <CategoryCell expense={expense} />
                     </Table.Td>
-                    <Table.Td>
+                    {/* its popover is rendered in a portal, but React still bubbles its clicks up to the row */}
+                    <Table.Td onClick={(event) => event.stopPropagation()} style={{ cursor: 'auto' }}>
                       <DeductibilityCell expense={expense} />
                     </Table.Td>
                     <Table.Td ta="right" fw={500}>
@@ -130,44 +152,16 @@ export function ExpensesPage() {
   );
 }
 
-/** Saves a change to one expense and puts the saved expense in the list, without reloading it. */
-function useUpdateExpense<Change extends Parameters<typeof updateExpense>[1]>(
-  expense: Expense,
-  failedMessageKey: string,
-  onSaved?: () => void,
-) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (change: Change) => updateExpense(expense.id, change),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<Expense[]>(queryKeys.expenses, (expenses) =>
-        expenses?.map((e) => (e.id === updated.id ? updated : e)),
-      );
-      onSaved?.();
-    },
-    onError: (error) => notifications.show({ color: 'red', message: t(failedMessageKey, { message: error.message }) }),
-  });
-}
-
-/** The category of an expense, set or changed right from the list. */
+/** The category of an expense, in red while it has none, to be set on the expense's page. */
 function CategoryCell({ expense }: { expense: Expense }) {
   const { t } = useTranslation();
-  const mutation = useUpdateExpense<{ category: ExpenseCategory }>(expense, 'expenses.categoryFailed');
 
-  return (
-    <ExpenseCategorySelect
-      label={undefined}
-      aria-label={t('expenses.category')}
-      placeholder={t('expenses.uncategorized')}
-      size="xs"
-      w={190}
-      error={expense.category === null}
-      value={mutation.isPending ? mutation.variables.category : expense.category}
-      onChange={(category) => mutation.mutate({ category })}
-      disabled={mutation.isPending}
-      comboboxProps={{ width: 280, position: 'bottom-start' }}
-    />
+  return expense.category ? (
+    <Text size="sm">{t(`expenseCategories.${expense.category}.label`)}</Text>
+  ) : (
+    <Text size="sm" c="red">
+      {t('expenses.uncategorized')}
+    </Text>
   );
 }
 

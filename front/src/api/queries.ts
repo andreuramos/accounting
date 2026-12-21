@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getAccount, getLogo } from './account';
 import { getBusiness, getBusinesses } from './businesses';
 import { ApiError } from './client';
-import { getExpenses } from './expenses';
+import { getExpense, getExpenses } from './expenses';
 import { getInvoice, getInvoices, type InvoiceFilters } from './invoices';
 import { getUser } from './user';
 
@@ -13,6 +13,7 @@ export const queryKeys = {
   businesses: ['businesses'] as const,
   business: (id: string) => ['businesses', 'detail', id] as const,
   expenses: ['expenses'] as const,
+  expense: (id: string) => ['expenses', 'detail', id] as const,
   invoices: (filters: InvoiceFilters) => ['invoices', 'list', filters] as const,
   invoiceLists: ['invoices', 'list'] as const,
   allInvoices: ['invoices'] as const,
@@ -32,6 +33,15 @@ export const useBusiness = (id: string) =>
   useQuery({ queryKey: queryKeys.business(id), queryFn: () => getBusiness(id) });
 
 export const useExpenses = () => useQuery({ queryKey: queryKeys.expenses, queryFn: getExpenses });
+
+/** One expense of the account. A missing expense (404) is not retried. */
+export function useExpense(id: string) {
+  return useQuery({
+    queryKey: queryKeys.expense(id),
+    queryFn: () => getExpense(id),
+    retry: (failureCount, error) => !(error instanceof ApiError && error.status === 404) && failureCount < 3,
+  });
+}
 
 /** Invoices emitted by the user's business, whatever its tax data were at the time. */
 export function useEmittedInvoices(filters: Omit<InvoiceFilters, 'direction'>, { enabled }: { enabled: boolean }) {

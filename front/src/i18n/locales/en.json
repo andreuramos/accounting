@@ -93,6 +93,14 @@
     "empty": "No expenses yet",
     "emptyHint": "Expenses and received invoices will show up here."
   },
+  "expense": {
+    "back": "Back to expenses",
+    "title": "Expense",
+    "notFound": "This expense does not exist, or it is not one of yours.",
+    "invoiceNumber": "Invoice {{number}}",
+    "paidOn": "Paid on {{date}}",
+    "categoryHint": "It rarely changes: fix it here if it was set wrong"
+  },
   "expenseCategories": {
     "label": "Category",
     "production": {

@@ -13,6 +13,7 @@ import { AppLayout } from './components/AppLayout';
 import i18n from './i18n';
 import { BusinessesPage } from './pages/BusinessesPage';
 import { BusinessPage } from './pages/BusinessPage';
+import { ExpensePage } from './pages/ExpensePage';
 import { ExpensesPage } from './pages/ExpensesPage';
 import { InvoicePage } from './pages/InvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
@@ -50,6 +51,7 @@ export function AppRoutes() {
           <Route path="/invoices/:number" element={<InvoicePage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/expenses/new" element={<NewExpensePage />} />
+          <Route path="/expenses/:id" element={<ExpensePage />} />
           <Route path="/businesses" element={<BusinessesPage />} />
           <Route path="/businesses/:id" element={<BusinessPage />} />
           <Route path="/settings" element={<SettingsPage />} />

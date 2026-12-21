@@ -16,7 +16,8 @@ Most important first within each section. Each item: what and why, then open que
     (part 2, lines done).
   - The frontend lists the expenses, with the supplier and payment status of the ones with an
     invoice, and creates expenses with or without a received invoice, each with its category and
-    whether it is deductible for income tax.
+    whether it is deductible for income tax. Each expense has a page, where its category is
+    changed.
     No file upload anywhere
     (`LocalFileSaver` only writes the PDFs we render).
   Proposal, data model:
@@ -47,8 +48,9 @@ Most important first within each section. Each item: what and why, then open que
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
   4. **Frontend:** done: a plain expenses list, the form without invoice and the form with a
-     received invoice. Left: the list filters (with category, deductible or not,
-     and a search by concept) and the detail page. All of it: an expenses list (filters: period, supplier, paid or due, with or without
+     received invoice, and a detail page (`GET /expense/{id}`) where the category is changed.
+     Left: the list filters (with category, deductible or not, and a search by concept), and the
+     file on the detail page (part 3). All of it: an expenses list (filters: period, supplier, paid or due, with or without
      invoice), a form (without invoice: date, concept, amount, no VAT; with invoice: the full received invoice), and a detail page with the file.
   5. **Categories:** done: every expense has one, required (decided 2026-12-19):
      - Production: production costs, which scale with sales volume (malt, hops, bottles).
@@ -57,8 +59,9 @@ Most important first within each section. Each item: what and why, then open que
      - Research & Innovation: e.g. ingredients for recipe development, not for sale.
      One category per expense, so one per received invoice: an invoice that mixes categories takes
      the one of most of its amount (per line, if ever needed, is new work). Asked by both expense
-     forms; expenses recorded before show as uncategorized and are set from the expenses list
-     (`PATCH /expense/{id}`). Incomes have none. These are categories for running the business,
+     forms; expenses recorded before show as uncategorized (in red) in the list and are set on
+     the expense's page (`PATCH /expense/{id}`), not from the list: a category rarely changes
+     (decided 2026-12-21). Incomes have none. These are categories for running the business,
      not tax ones: a forklift is Material here, and also a capital good for form 303 and a fixed
      asset depreciated over years for income tax, which are separate flags.
   6. **Deductible flag:** done: `deductible` and an optional free-text `non_deductible_reason`
@@ -407,7 +410,11 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: a concept of its own for an expense with a received invoice, required by
+- feat: a page for each expense, opened from its concept in the expenses list, with its supplier
+  and invoice number, amount, payment status and deductibility, where the category is changed
+  (`GET /expense/{id}`). The list shows the category as text, uncategorized in red. Part 4 of
+  expense tracking
+- `5c3054f5` feat: a concept of its own for an expense with a received invoice, required by
   `POST /invoice/receive` and the received invoice form, and saved as the expense's description
   instead of the generated "invoice <number> from <supplier>". Part 7 of expense tracking
 - `cb88899b` feat: the new expense page opens on "With an invoice", the usual case. Part 7 of
