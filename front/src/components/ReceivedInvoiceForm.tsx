@@ -33,6 +33,7 @@ interface FormValues extends InvoiceLinesValues, DeductibilityValues {
   invoiceNumber: string;
   date: Date | null;
   paidOn: Date | null;
+  concept: string;
   category: ExpenseCategory | null;
 }
 
@@ -47,6 +48,7 @@ const toReceiveInvoiceInput = (values: FormValues): ReceiveInvoiceInput => ({
   paid_on: values.paidOn ? toIsoDate(values.paidOn) : null,
   lines: toLineInputs(values),
   category: values.category as ExpenseCategory,
+  concept: values.concept.trim(),
   ...toDeductibility(values),
 });
 
@@ -69,6 +71,7 @@ export function ReceivedInvoiceForm() {
       invoiceNumber: '',
       date: new Date(),
       paidOn: null,
+      concept: '',
       category: null,
       deductible: true,
       nonDeductibleReason: '',
@@ -83,6 +86,7 @@ export function ReceivedInvoiceForm() {
       supplierAddress: required,
       supplierZipCode: required,
       invoiceNumber: required,
+      concept: required,
       date: (value) => (value ? null : t('common.required')),
       category: (value) => (value ? null : t('common.required')),
       lines: invoiceLinesValidation(t),
@@ -163,6 +167,13 @@ export function ReceivedInvoiceForm() {
           <Title order={4} mb="md">
             {t('receivedInvoice.invoice')}
           </Title>
+          <TextInput
+            mb="md"
+            label={t('receivedInvoice.concept')}
+            description={t('receivedInvoice.conceptHint')}
+            withAsterisk
+            {...form.getInputProps('concept')}
+          />
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <TextInput label={t('receivedInvoice.number')} withAsterisk {...form.getInputProps('invoiceNumber')} />
             <DateInput

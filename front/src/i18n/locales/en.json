@@ -147,6 +147,8 @@
     "date": "Invoice date",
     "paidOn": "Paid on",
     "paidOnHint": "Leave it empty while unpaid",
+    "concept": "Expense concept",
+    "conceptHint": "What it was for, as the expenses list shows it. Only on the expense, not on the invoice.",
     "categoryHint": "Of the whole invoice: if it mixes several, the one of most of its amount",
     "submit": "Save invoice",
     "saved": "Invoice {{number}} from {{supplier}} saved",

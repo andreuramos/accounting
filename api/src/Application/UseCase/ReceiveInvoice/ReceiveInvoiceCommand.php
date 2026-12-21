@@ -19,6 +19,7 @@ class ReceiveInvoiceCommand
         public readonly string $date,
         public readonly array $lines,
         public readonly ExpenseCategory $category,
+        public readonly string $concept,
         public readonly ?\DateTime $paid_on = null,
         public readonly ?Deductibility $deductibility = null,
     ) {

@@ -30,6 +30,7 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
             ['concept' => "Lot 3 cervesa moixa", 'quantity' => 1, 'amount' => 3000_00, 'vat_percent' => 21],
         ],
         'category' => 'production',
+        'concept' => ' Lot 3 bottling ',
     ];
 
     private $useCase;
@@ -89,6 +90,7 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
         $this->useCase->__invoke(Argument::that(
             fn (ReceiveInvoiceCommand $command) => $command->lines === self::REQUEST['lines']
                 && $command->category === ExpenseCategory::Production
+                && $command->concept === 'Lot 3 bottling'
                 && null === $command->deductibility
         ))->shouldBeCalled();
 
@@ -131,6 +133,25 @@ class ReceiveInvoiceControllerTest extends AuthorizedControllerTest
 
         self::assertEquals(400, $response->getStatusCode());
         self::assertSame(['error' => 'deductible: must be true or false'], json_decode($response->getContent(), true));
+    }
+
+    /** @dataProvider invalidConcepts */
+    public function test_rejects_a_missing_or_blank_concept(array $request): void
+    {
+        $this->useCase->__invoke(Argument::any())->shouldNotBeCalled();
+
+        $response = $this->getController()($this->buildAuthorizedRequest($request));
+
+        self::assertEquals(400, $response->getStatusCode());
+        self::assertSame(['error' => 'concept: must be a non-empty text'], json_decode($response->getContent(), true));
+    }
+
+    public static function invalidConcepts(): array
+    {
+        return [
+            'missing' => [array_diff_key(self::REQUEST, ['concept' => null])],
+            'blank' => [['concept' => '  '] + self::REQUEST],
+        ];
     }
 
     /** @dataProvider invalidCategories */

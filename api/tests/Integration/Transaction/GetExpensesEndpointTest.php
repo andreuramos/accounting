@@ -139,6 +139,7 @@ class GetExpensesEndpointTest extends EndpointTest
                 'paid_on' => '2026-12-04',
                 'lines' => [['concept' => "Malt", 'quantity' => 1, 'amount' => 5000, 'vat_percent' => 21]],
                 'category' => 'production',
+                'concept' => 'Malt for batch 12',
             ], JSON_THROW_ON_ERROR),
             'headers' => $headers,
         ]);
@@ -168,6 +169,10 @@ class GetExpensesEndpointTest extends EndpointTest
             ],
             null,
         ], array_column($expenses, 'invoice'));
+        $this->assertEquals(
+            ['test_returns_created_expense', 'Malt for batch 12', 'test_returns_created_expense'],
+            array_column($expenses, 'description'),
+        );
         $this->assertEquals(['fixed', 'production', 'fixed'], array_column($expenses, 'category'));
         $this->assertSame([false, true, false], array_column($expenses, 'deductible'), 'by default, by invoice');
         $this->assertSame([null, null, null], array_column($expenses, 'non_deductible_reason'));

@@ -58,7 +58,7 @@ class ReceiveInvoiceUseCase
             $command->user->accountId(),
             TransactionDirection::Expense,
             $invoiceAggregate->baseAmount(),
-            "invoice " . $invoice->invoiceNumber . " from " . $command->provider_name,
+            $command->concept,
             new \DateTime($command->date),
             $invoice_id,
             category: $command->category,

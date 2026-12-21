@@ -17,6 +17,7 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
             ['concept' => "Lot 3 cervesa moixa", 'quantity' => 1, 'amount' => 3000_00, 'vat_percent' => 21],
         ],
         'category' => 'production',
+        'concept' => 'Malt for batch 12',
     ];
 
     public function test_unauthorized_fails(): void
@@ -63,7 +64,7 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         $this->deleteInvoice('20230000233');
     }
 
-    public function test_keeps_each_line_with_its_vat_rate_and_the_expense_is_the_base_in_its_category(): void
+    public function test_keeps_each_line_with_its_vat_rate_and_the_expense_is_the_base_with_its_concept(): void
     {
         $this->registerUser($this->email, "");
         $this->login($this->email, "");
@@ -101,7 +102,7 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
             [
                 'direction' => 'expense',
                 'amount' => 250_00,
-                'description' => "invoice 20230000235 from SULLERICA",
+                'description' => 'Malt for batch 12',
                 'category' => 'production',
                 'deductible' => 1,
                 'non_deductible_reason' => null,
@@ -166,6 +167,25 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         self::assertEquals(400, $response->getStatusCode());
         self::assertEquals(
             ['error' => 'category: must be one of production, fixed, material, research_innovation'],
+            json_decode((string) $response->getBody(), true),
+        );
+    }
+
+    public function test_an_invoice_without_concept_returns_400(): void
+    {
+        $this->registerUser($this->email, "");
+        $this->login($this->email, "");
+        $this->setBusinessData();
+
+        $request = array_diff_key(self::BASE_REQUEST, ['concept' => null]) + ['invoice_number' => '20230000239'];
+        $response = $this->client->post('invoice/receive', [
+            'body' => json_encode($request),
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        self::assertEquals(400, $response->getStatusCode());
+        self::assertEquals(
+            ['error' => 'concept: must be a non-empty text'],
             json_decode((string) $response->getBody(), true),
         );
     }

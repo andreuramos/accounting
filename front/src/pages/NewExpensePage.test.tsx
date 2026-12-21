@@ -160,6 +160,7 @@ describe('NewExpensePage with an invoice', () => {
     await user.type(screen.getByRole('textbox', { name: /^Paid on/ }), '05/12/2026');
     await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Malt');
     await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '250');
+    await user.type(screen.getByRole('textbox', { name: /^Expense concept/ }), ' Malt for batch 12 ');
     await pickCategory(user, /^Production/);
     await user.click(screen.getByRole('button', { name: 'Save invoice' }));
 
@@ -176,6 +177,7 @@ describe('NewExpensePage with an invoice', () => {
       paid_on: '2026-12-05',
       lines: [{ concept: 'Malt', quantity: 1, amount: 25000, vat_percent: 21, equivalence_surcharge_percent: 0 }],
       category: 'production',
+      concept: 'Malt for batch 12',
       deductible: true,
       non_deductible_reason: null,
     });
@@ -211,6 +213,7 @@ describe('NewExpensePage with an invoice', () => {
     expect(screen.getByText('€66.00')).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: /Equivalence surcharge/ })).not.toBeInTheDocument();
 
+    await fill(/^Expense concept/, 'Labels for the Christmas beer');
     await pickCategory(user, /^Material/);
     await user.click(screen.getByRole('switch', { name: /^Deductible for income tax/ }));
     await fill(/^Why not deductible/, 'Personal use');
@@ -228,6 +231,7 @@ describe('NewExpensePage with an invoice', () => {
       paid_on: null,
       lines: [{ concept: 'Labels', quantity: 2, amount: 3000, vat_percent: 10, equivalence_surcharge_percent: 0 }],
       category: 'material',
+      concept: 'Labels for the Christmas beer',
       deductible: false,
       non_deductible_reason: 'Personal use',
     });
@@ -242,14 +246,14 @@ describe('NewExpensePage with an invoice', () => {
     expect(screen.getByText(/their saved details will be used/)).toBeInTheDocument();
   });
 
-  it('asks for the supplier, the invoice number, the category and the lines', async () => {
+  it('asks for the supplier, the invoice number, the concept, the category and the lines', async () => {
     const calls = setUpInvoiceApi();
     const user = await openInvoiceForm();
 
     await user.click(await screen.findByRole('button', { name: 'Save invoice' }));
 
-    // 5 supplier fields, invoice number, category and line concept
-    expect(screen.getAllByText('Required')).toHaveLength(8);
+    // 5 supplier fields, invoice number, expense concept, category and line concept
+    expect(screen.getAllByText('Required')).toHaveLength(9);
     expect(screen.getByText('Must be greater than 0')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
@@ -272,6 +276,7 @@ describe('NewExpensePage with an invoice', () => {
     await user.type(screen.getByRole('textbox', { name: /^Invoice number/ }), 'F-233');
     await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Malt');
     await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '250');
+    await user.type(screen.getByRole('textbox', { name: /^Expense concept/ }), ' Malt for batch 12 ');
     await pickCategory(user, /^Production/);
     await user.click(screen.getByRole('button', { name: 'Save invoice' }));
 

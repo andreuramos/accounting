@@ -81,6 +81,8 @@ export interface ReceiveInvoiceInput extends Deductibility {
   lines: InvoiceLineInput[];
   /** of its expense */
   category: ExpenseCategory;
+  /** the description of its expense, not part of the invoice */
+  concept: string;
 }
 
 /** API path of one invoice: invoice/{number} */

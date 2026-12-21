@@ -63,6 +63,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             "2024-01-06",
             self::LINES,
             ExpenseCategory::Production,
+            "Malt and labels for batch 12",
         );
     }
 
@@ -179,6 +180,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             "2024-01-06",
             self::LINES,
             ExpenseCategory::Production,
+            "Malt and labels for batch 12",
             new \DateTime('2024-01-10'),
         );
         $this->invoiceAggregateRepository->findByEmitterTaxNumberAndInvoiceNumber(Argument::cetera())
@@ -197,14 +199,14 @@ class ReceiveInvoiceUseCaseTest extends TestCase
         $this->buildUseCase()($command);
     }
 
-    public function test_creates_an_expense_of_the_base_amount_in_its_category(): void
+    public function test_creates_an_expense_of_the_base_amount_with_its_concept_and_category(): void
     {
         $this->givenTheInvoiceIsSavedWithId(23);
         $this->transactionRepository
             ->save(Argument::that(
                 fn (Transaction $transaction) => $transaction->direction === TransactionDirection::Expense
                     && $transaction->amount == new Money(250_00)
-                    && $transaction->description === "invoice 20230000232 from Brewery"
+                    && $transaction->description === "Malt and labels for batch 12"
                     && $transaction->invoiceId == new Id(23)
                     && $transaction->category === ExpenseCategory::Production
                     && $transaction->deductibility == new Deductibility(true)
@@ -233,6 +235,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             "2024-01-06",
             self::LINES,
             ExpenseCategory::Production,
+            "Malt and labels for batch 12",
             deductibility: new Deductibility(false, 'Personal use'),
         );
 

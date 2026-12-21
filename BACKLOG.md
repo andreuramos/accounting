@@ -47,8 +47,8 @@ Most important first within each section. Each item: what and why, then open que
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
   4. **Frontend:** done: a plain expenses list, the form without invoice and the form with a
-     received invoice. Left: the list filters (with category and deductible
-     or not) and the detail page. All of it: an expenses list (filters: period, supplier, paid or due, with or without
+     received invoice. Left: the list filters (with category, deductible or not,
+     and a search by concept) and the detail page. All of it: an expenses list (filters: period, supplier, paid or due, with or without
      invoice), a form (without invoice: date, concept, amount, no VAT; with invoice: the full received invoice), and a detail page with the file.
   5. **Categories:** done: every expense has one, required (decided 2026-12-19):
      - Production: production costs, which scale with sales volume (malt, hops, bottles).
@@ -75,17 +75,11 @@ Most important first within each section. Each item: what and why, then open que
      `transaction` (expenses recorded before it get the default and will need a review), set in
      both expense forms and editable afterwards, shown in the expenses list. Open: whether
      incomes need anything similar (likely not).
-  7. **Usability fixes** (asked 2026-12-21), small, each its own commit:
-     - Expenses list columns in the order of the invoices list: date, supplier, concept, category,
-       and at the right end, deductible and amount. The status column stays after the amount.
-     - `/expenses/new` opens on "With an invoice", the usual case.
-     - A concept of its own for an expense with a received invoice: typed in the received invoice
-       form and saved as the expense's description, instead of today's generated
-       "invoice F-233 from Sullerica". Descriptive, so the expenses list can be searched by it (see
-       the list filters, part 4). Only on the expense, not on the invoice. `POST /invoice/receive`
-       takes a `concept`.
-       Open: required in the form (proposal: yes, like the category)? Expenses recorded before
-       keep the generated text: is editing the concept from the list needed for them?
+  7. **Usability fixes:** done (asked 2026-12-21): the expenses list columns in the order of the
+     invoices list, `/expenses/new` opening on "With an invoice", and a concept of its own for an
+     expense with a received invoice, required (decided 2026-12-21), saved as the expense's
+     description and not on the invoice. Expenses recorded before keep the generated
+     "invoice F-233 from Sullerica"; editing a description from the list is new work, if needed.
   Decided (2026-12-11):
   - Suppliers from other EU countries charge Spanish VAT, so every received invoice is a domestic
     one: no VAT regime per invoice (EU acquisitions, imports, reverse charge) and no form 349. If a
@@ -413,8 +407,11 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: the new expense page opens on "With an invoice", the usual case. Part 7 of expense
-  tracking
+- feat: a concept of its own for an expense with a received invoice, required by
+  `POST /invoice/receive` and the received invoice form, and saved as the expense's description
+  instead of the generated "invoice <number> from <supplier>". Part 7 of expense tracking
+- `cb88899b` feat: the new expense page opens on "With an invoice", the usual case. Part 7 of
+  expense tracking
 - `413fa87a` feat: expenses list columns in the order of the invoices list: date, supplier, concept,
   category, deductible, amount and status. Part 7 of expense tracking
 - `3d2bddc9` feat: deductible flag of expenses for income tax, with an optional reason when not

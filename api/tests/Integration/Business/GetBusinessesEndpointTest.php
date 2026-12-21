@@ -185,6 +185,7 @@ class GetBusinessesEndpointTest extends EndpointTest
                     ['concept' => "Malt", 'quantity' => 1, 'amount' => 10000, 'vat_percent' => 21],
                 ],
                 'category' => 'production',
+                'concept' => 'Malt for batch 12',
             ], JSON_THROW_ON_ERROR),
             'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
         ]);
