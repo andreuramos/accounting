@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getAccount, getLogo } from './account';
 import { getBusiness, getBusinesses } from './businesses';
 import { ApiError } from './client';
-import { getExpense, getExpenses } from './expenses';
+import { type ExpenseFilters, getExpense, getExpenses } from './expenses';
 import { getInvoice, getInvoices, type InvoiceFilters } from './invoices';
 import { getUser } from './user';
 
@@ -13,6 +13,8 @@ export const queryKeys = {
   businesses: ['businesses'] as const,
   business: (id: string) => ['businesses', 'detail', id] as const,
   expenses: ['expenses'] as const,
+  expenseList: (filters: ExpenseFilters) => ['expenses', 'list', filters] as const,
+  expenseLists: ['expenses', 'list'] as const,
   expense: (id: string) => ['expenses', 'detail', id] as const,
   invoices: (filters: InvoiceFilters) => ['invoices', 'list', filters] as const,
   invoiceLists: ['invoices', 'list'] as const,
@@ -32,7 +34,8 @@ export const useBusinesses = () => useQuery({ queryKey: queryKeys.businesses, qu
 export const useBusiness = (id: string) =>
   useQuery({ queryKey: queryKeys.business(id), queryFn: () => getBusiness(id) });
 
-export const useExpenses = () => useQuery({ queryKey: queryKeys.expenses, queryFn: getExpenses });
+export const useExpenses = (filters: ExpenseFilters) =>
+  useQuery({ queryKey: queryKeys.expenseList(filters), queryFn: () => getExpenses(filters) });
 
 /** One expense of the account. A missing expense (404) is not retried. */
 export function useExpense(id: string) {

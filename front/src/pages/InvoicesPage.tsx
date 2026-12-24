@@ -8,7 +8,6 @@ import {
   Group,
   Paper,
   SegmentedControl,
-  Select,
   Skeleton,
   Stack,
   Table,
@@ -23,14 +22,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { type Invoice } from '../api/invoices';
 import { useEmittedInvoices, useUser } from '../api/queries';
 import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
+import { PeriodFilter } from '../components/PeriodFilter';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
 import { downloadInvoicePdf } from '../lib/downloadInvoicePdf';
 import { formatCents } from '../lib/money';
 import { matchesQuery } from '../lib/search';
-import { currentQuarter, periodRange, type Period, type Quarter } from '../lib/periods';
-
-const YEARS_SHOWN = 6;
+import { currentQuarter, periodRange, type Period } from '../lib/periods';
 
 const invoicePath = (invoiceNumber: string) => `/invoices/${encodeURIComponent(invoiceNumber)}`;
 
@@ -71,7 +69,6 @@ export function InvoicesPage() {
   );
   const hasSurcharge = totals.surcharge > 0;
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
-  const years = Array.from({ length: YEARS_SHOWN }, (_, i) => String(now.getFullYear() - i));
   const hasNoTaxData = user.isSuccess && !user.data.tax_data;
   const [emptyMessage, emptyHint] = isFiltered
     ? [t('invoices.noMatches', { query: customerQuery.trim() }), t('invoices.noMatchesHint')]
@@ -96,24 +93,7 @@ export function InvoicesPage() {
       {hasNoTaxData && <MissingTaxDataAlert />}
 
       <Group mb="md" gap="sm">
-        <Select
-          aria-label={t('periods.year')}
-          data={years}
-          value={String(period.year)}
-          onChange={(year) => year && setPeriod((p) => ({ ...p, year: Number(year) }))}
-          allowDeselect={false}
-          w={110}
-        />
-        <SegmentedControl
-          value={period.quarter === null ? 'year' : String(period.quarter)}
-          onChange={(value) =>
-            setPeriod((p) => ({ ...p, quarter: value === 'year' ? null : (Number(value) as Quarter) }))
-          }
-          data={[
-            { value: 'year', label: t('periods.wholeYear') },
-            ...[1, 2, 3, 4].map((q) => ({ value: String(q), label: t('periods.quarter', { quarter: q }) })),
-          ]}
-        />
+        <PeriodFilter value={period} onChange={setPeriod} />
         <TextInput
           aria-label={t('invoices.customerFilter')}
           placeholder={t('invoices.customerFilter')}

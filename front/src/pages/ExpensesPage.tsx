@@ -3,20 +3,24 @@ import {
   Badge,
   Button,
   Center,
+  CloseButton,
   Group,
   Paper,
   Popover,
+  SegmentedControl,
+  Select,
   Skeleton,
   Stack,
   Table,
   Text,
+  TextInput,
   UnstyledButton,
 } from '@mantine/core';
-import { IconPlus, IconReceiptOff } from '@tabler/icons-react';
-import { useState } from 'react';
+import { IconPlus, IconReceiptOff, IconSearch } from '@tabler/icons-react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import type { Deductibility, Expense } from '../api/expenses';
+import { type Deductibility, EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from '../api/expenses';
 import { useExpenses } from '../api/queries';
 import { useUpdateExpense } from '../api/useUpdateExpense';
 import {
@@ -26,13 +30,50 @@ import {
   toDeductibility,
 } from '../components/DeductibilityFields';
 import { PageHeader } from '../components/PageHeader';
+import { PeriodFilter } from '../components/PeriodFilter';
 import { QueryError } from '../components/QueryError';
 import { formatCents } from '../lib/money';
+import { currentQuarter, type Period, periodRange } from '../lib/periods';
+import { matchesQuery } from '../lib/search';
+
+const UNCATEGORIZED = 'uncategorized';
+type DeductibleFilter = 'all' | 'deductible' | 'notDeductible';
+
+/** Narrow the expenses of a period down; null and 'all' keep everything. */
+interface Filters {
+  supplier: string | null;
+  category: ExpenseCategory | typeof UNCATEGORIZED | null;
+  deductible: DeductibleFilter;
+  concept: string;
+}
+
+const NO_FILTERS: Filters = { supplier: null, category: null, deductible: 'all', concept: '' };
+
+const matches = (expense: Expense, { supplier, category, deductible, concept }: Filters) =>
+  (supplier === null || expense.invoice?.counterparty_name === supplier) &&
+  (category === null || (expense.category ?? UNCATEGORIZED) === category) &&
+  (deductible === 'all' || expense.deductible === (deductible === 'deductible')) &&
+  matchesQuery(concept, [expense.description]);
 
 export function ExpensesPage() {
   const { t, i18n } = useTranslation();
-  const expenses = useExpenses();
+  const now = new Date();
+  const [period, setPeriod] = useState<Period>({ year: now.getFullYear(), quarter: currentQuarter(now) });
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const expenses = useExpenses(periodRange(period));
   const navigate = useNavigate();
+  const rows = useMemo(() => (expenses.data ?? []).filter((e) => matches(e, filters)), [expenses.data, filters]);
+  const suppliers = useMemo(() => {
+    const names = (expenses.data ?? []).flatMap((e) => (e.invoice ? [e.invoice.counterparty_name] : []));
+    return [...new Set(names)].sort();
+  }, [expenses.data]);
+  const isFiltered =
+    filters.supplier !== null ||
+    filters.category !== null ||
+    filters.deductible !== 'all' ||
+    filters.concept.trim() !== '';
+  const setFilter = <Key extends keyof Filters>(key: Key, value: Filters[Key]) =>
+    setFilters((current) => ({ ...current, [key]: value }));
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
   const formatDate = (date: string) => dateFormat.format(new Date(`${date}T00:00:00`));
 
@@ -47,6 +88,63 @@ export function ExpensesPage() {
           </Button>
         }
       />
+
+      <Group mb="md" gap="sm">
+        <PeriodFilter value={period} onChange={setPeriod} />
+        <TextInput
+          aria-label={t('expenses.conceptFilter')}
+          placeholder={t('expenses.conceptFilter')}
+          leftSection={<IconSearch size={16} />}
+          rightSection={
+            filters.concept && (
+              <CloseButton aria-label={t('expenses.clearConcept')} onClick={() => setFilter('concept', '')} size="sm" />
+            )
+          }
+          value={filters.concept}
+          onChange={(event) => setFilter('concept', event.currentTarget.value)}
+          w={{ base: '100%', sm: 240 }}
+        />
+        <Select
+          aria-label={t('expenses.supplierFilter')}
+          placeholder={t('expenses.allSuppliers')}
+          data={suppliers}
+          value={filters.supplier}
+          onChange={(supplier) => setFilter('supplier', supplier)}
+          searchable
+          clearable
+          w={200}
+        />
+        <Select
+          aria-label={t('expenses.categoryFilter')}
+          placeholder={t('expenses.allCategories')}
+          data={[
+            ...EXPENSE_CATEGORIES.map((category) => ({
+              value: category,
+              label: t(`expenseCategories.${category}.label`),
+            })),
+            { value: UNCATEGORIZED, label: t('expenses.uncategorized') },
+          ]}
+          value={filters.category}
+          onChange={(category) => setFilter('category', category as Filters['category'])}
+          clearable
+          w={200}
+        />
+        <SegmentedControl
+          aria-label={t('expenses.deductibleFilter')}
+          value={filters.deductible}
+          onChange={(deductible) => setFilter('deductible', deductible as DeductibleFilter)}
+          data={[
+            { value: 'all', label: t('expenses.allDeductibility') },
+            { value: 'deductible', label: t('deductibility.deductible') },
+            { value: 'notDeductible', label: t('deductibility.notDeductible') },
+          ]}
+        />
+        {isFiltered && (
+          <Button variant="subtle" onClick={() => setFilters(NO_FILTERS)}>
+            {t('expenses.clearFilters')}
+          </Button>
+        )}
+      </Group>
 
       {expenses.isError && <QueryError error={expenses.error} onRetry={() => expenses.refetch()} />}
 
@@ -73,7 +171,7 @@ export function ExpensesPage() {
                     </Table.Td>
                   </Table.Tr>
                 ))}
-              {expenses.data?.map((expense) => {
+              {rows.map((expense) => {
                 const { id, date, description, amount_cents, invoice } = expense;
                 return (
                   <Table.Tr key={id} onClick={() => navigate(`/expenses/${id}`)} style={{ cursor: 'pointer' }}>
@@ -136,13 +234,13 @@ export function ExpensesPage() {
           </Table>
         </Table.ScrollContainer>
 
-        {expenses.isSuccess && expenses.data.length === 0 && (
+        {expenses.isSuccess && rows.length === 0 && (
           <Center py={48}>
             <Stack align="center" gap={4}>
               <IconReceiptOff size={32} color="var(--mantine-color-gray-5)" />
-              <Text fw={500}>{t('expenses.empty')}</Text>
+              <Text fw={500}>{t(isFiltered ? 'expenses.noMatches' : 'expenses.empty')}</Text>
               <Text size="sm" c="dimmed">
-                {t('expenses.emptyHint')}
+                {t(isFiltered ? 'expenses.noMatchesHint' : 'expenses.emptyHint')}
               </Text>
             </Stack>
           </Center>

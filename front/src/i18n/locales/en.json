@@ -90,8 +90,19 @@
     "paid": "Paid",
     "unpaid": "Unpaid",
     "noInvoice": "No invoice",
-    "empty": "No expenses yet",
-    "emptyHint": "Expenses and received invoices will show up here."
+    "empty": "No expenses in this period",
+    "emptyHint": "Pick another period, or record a new expense.",
+    "conceptFilter": "Search by concept",
+    "clearConcept": "Clear the search",
+    "supplierFilter": "Filter by supplier",
+    "allSuppliers": "All suppliers",
+    "categoryFilter": "Filter by category",
+    "deductibleFilter": "Filter by income tax",
+    "allCategories": "All categories",
+    "allDeductibility": "All",
+    "clearFilters": "Clear filters",
+    "noMatches": "No expenses match the filters in this period",
+    "noMatchesHint": "Clear a filter, or pick another period."
   },
   "expense": {
     "back": "Back to expenses",

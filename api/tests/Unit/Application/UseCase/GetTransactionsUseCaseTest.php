@@ -21,7 +21,7 @@ class GetTransactionsUseCaseTest extends TestCase
     public function test_returns_the_account_transactions_of_the_direction(): void
     {
         $transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
-        $transactionRepository->findByAccount(new Id(2), TransactionDirection::Income)
+        $transactionRepository->findByAccount(new Id(2), TransactionDirection::Income, null, null)
             ->shouldBeCalled()
             ->willReturn([
                 new Transaction(
@@ -78,5 +78,20 @@ class GetTransactionsUseCaseTest extends TestCase
             'deductible' => null,
             'non_deductible_reason' => null,
         ]], $transactions);
+    }
+
+    public function test_returns_the_transactions_of_the_period(): void
+    {
+        $from = new \DateTime('2026-10-01');
+        $to = new \DateTime('2026-12-31');
+        $transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
+        $transactionRepository->findByAccount(new Id(2), TransactionDirection::Expense, $from, $to)
+            ->shouldBeCalled()
+            ->willReturn([]);
+        $useCase = new GetTransactionsUseCase($transactionRepository->reveal());
+
+        $transactions = $useCase(new GetTransactionsCommand(new Id(2), TransactionDirection::Expense, $from, $to));
+
+        $this->assertSame([], $transactions);
     }
 }

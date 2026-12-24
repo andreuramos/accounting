@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { type Expense, updateExpense } from './expenses';
 import { queryKeys } from './queries';
 
-/** Saves a change to one expense and puts the saved expense in the cached list and page, without reloading them. */
+/** Saves a change to one expense and puts the saved expense in the cached lists and page, without reloading them. */
 export function useUpdateExpense<Change extends Parameters<typeof updateExpense>[1]>(
   expense: Expense,
   failedMessageKey: string,
@@ -15,7 +15,7 @@ export function useUpdateExpense<Change extends Parameters<typeof updateExpense>
   return useMutation({
     mutationFn: (change: Change) => updateExpense(expense.id, change),
     onSuccess: (updated) => {
-      queryClient.setQueryData<Expense[]>(queryKeys.expenses, (expenses) =>
+      queryClient.setQueriesData<Expense[]>({ queryKey: queryKeys.expenseLists }, (expenses) =>
         expenses?.map((e) => (e.id === updated.id ? updated : e)),
       );
       queryClient.setQueryData(queryKeys.expense(String(updated.id)), updated);

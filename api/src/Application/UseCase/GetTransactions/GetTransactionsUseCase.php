@@ -16,7 +16,12 @@ class GetTransactionsUseCase
     {
         return array_map(
             ExposableTransaction::from(...),
-            $this->transactionRepository->findByAccount($command->accountId, $command->direction),
+            $this->transactionRepository->findByAccount(
+                $command->accountId,
+                $command->direction,
+                $command->from,
+                $command->to,
+            ),
         );
     }
 }

@@ -76,17 +76,28 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
         return false === $row ? null : $this->toTransaction($row);
     }
 
-    public function findByAccount(Id $accountId, TransactionDirection $direction): array
-    {
+    public function findByAccount(
+        Id $accountId,
+        TransactionDirection $direction,
+        ?\DateTime $from = null,
+        ?\DateTime $to = null,
+    ): array {
+        $conditions = ['transaction.account_id = :account_id', 'transaction.direction = :direction'];
+        $values = ['account_id' => $accountId->getInt(), 'direction' => $direction->value];
+        if (null !== $from) {
+            $conditions[] = 'transaction.date >= :from';
+            $values['from'] = $from->format('Y-m-d');
+        }
+        if (null !== $to) {
+            $conditions[] = 'transaction.date <= :to';
+            $values['to'] = $to->format('Y-m-d');
+        }
         $stmt = $this->pdo->prepare(
             self::SELECT_WITH_INVOICE .
-            'WHERE transaction.account_id = :account_id AND transaction.direction = :direction ' .
+            'WHERE ' . implode(' AND ', $conditions) . ' ' .
             'ORDER BY transaction.date DESC, transaction.id DESC'
         );
-        $stmt->execute([
-            'account_id' => $accountId->getInt(),
-            'direction' => $direction->value,
-        ]);
+        $stmt->execute($values);
 
         return array_map($this->toTransaction(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
     }

@@ -17,7 +17,8 @@ Most important first within each section. Each item: what and why, then open que
   - The frontend lists the expenses, with the supplier and payment status of the ones with an
     invoice, and creates expenses with or without a received invoice, each with its category and
     whether it is deductible for income tax. Each expense has a page, where its category is
-    changed.
+    changed. The list shows one period at a time and filters it by supplier, category,
+    deductible or not, and a search by concept.
     No file upload anywhere
     (`LocalFileSaver` only writes the PDFs we render).
   Proposal, data model:
@@ -47,11 +48,13 @@ Most important first within each section. Each item: what and why, then open que
      expense or received invoice. Stored outside the web root, size limit, type checked from the
      content and not from the name, served only to its account. Pictures shown on the page, PDFs
      downloaded.
-  4. **Frontend:** done: a plain expenses list, the form without invoice and the form with a
-     received invoice, and a detail page (`GET /expense/{id}`) where the category is changed.
-     Left: the list filters (with category, deductible or not, and a search by concept), and the
-     file on the detail page (part 3). All of it: an expenses list (filters: period, supplier, paid or due, with or without
-     invoice), a form (without invoice: date, concept, amount, no VAT; with invoice: the full received invoice), and a detail page with the file.
+  4. **Frontend:** done: the expenses list with its filters, the form without invoice and the
+     form with a received invoice, and a detail page (`GET /expense/{id}`) where the category is
+     changed. Filters: the period (year and quarter, sent as `from` and `to` to `GET /expense`,
+     current quarter by default), then supplier, category (or uncategorized), deductible or not,
+     and a search by concept ignoring case and accents, applied to the period's expenses in the
+     browser. No paid or due filter, and none for with or without an invoice (decided
+     2026-12-21). Left: the file on the detail page (part 3).
   5. **Categories:** done: every expense has one, required (decided 2026-12-19):
      - Production: production costs, which scale with sales volume (malt, hops, bottles).
      - Fixed: costs that do not scale at all (rent, insurance, fees).
@@ -410,7 +413,10 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: a page for each expense, opened from its concept in the expenses list, with its supplier
+- feat: expenses list filters: the period (year and quarter, sent to `GET /expense` as `from`
+  and `to`, the current quarter by default), supplier, category, deductible or not, and a search
+  by concept. The period picker is shared with the invoices list. Part 4 of expense tracking
+- `d7c419cc` feat: a page for each expense, opened from its row in the expenses list, with its supplier
   and invoice number, amount, payment status and deductibility, where the category is changed
   (`GET /expense/{id}`). The list shows the category as text, uncategorized in red. Part 4 of
   expense tracking

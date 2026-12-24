@@ -29,7 +29,13 @@ export interface Expense extends Deductibility {
   category: ExpenseCategory | null;
 }
 
-export const getExpenses = () => requestJson<Expense[]>('expense');
+/** from and to: YYYY-MM-DD, both inclusive */
+export interface ExpenseFilters {
+  from: string;
+  to: string;
+}
+
+export const getExpenses = ({ from, to }: ExpenseFilters) => requestJson<Expense[]>('expense', { query: { from, to } });
 
 export const getExpense = (id: string) => requestJson<Expense>(`expense/${id}`);
 

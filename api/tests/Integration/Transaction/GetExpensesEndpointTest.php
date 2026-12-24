@@ -178,6 +178,50 @@ class GetExpensesEndpointTest extends EndpointTest
         $this->assertSame([null, null, null], array_column($expenses, 'non_deductible_reason'));
     }
 
+    public function test_returns_only_the_expenses_of_the_period_both_days_included(): void
+    {
+        $this->registerUser($this->email, "124");
+        $this->login($this->email, "124");
+        $headers = ['Authorization' => 'Bearer ' . $this->authToken];
+        foreach (['2026-09-30', '2026-10-01', '2026-12-31', '2027-01-01'] as $date) {
+            $this->client->post('expense', [
+                'body' => json_encode([
+                    'amount' => 100,
+                    'description' => "test_returns_created_expense",
+                    'date' => $date,
+                    'category' => 'fixed',
+                ], JSON_THROW_ON_ERROR),
+                'headers' => $headers,
+            ]);
+        }
+
+        $response = $this->client->get('expense', [
+            'query' => ['from' => '2026-10-01', 'to' => '2026-12-31'],
+            'headers' => $headers,
+        ]);
+
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+        $expenses = json_decode((string) $response->getBody(), true);
+        $this->assertEquals(['2026-12-31', '2026-10-01'], array_column($expenses, 'date'));
+    }
+
+    public function test_a_malformed_date_returns_400(): void
+    {
+        $this->registerUser($this->email, "124");
+        $this->login($this->email, "124");
+
+        $response = $this->client->get('expense', [
+            'query' => ['from' => '01/10/2026'],
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertEquals(
+            ['error' => 'from: must be a date as YYYY-MM-DD'],
+            json_decode((string) $response->getBody(), true),
+        );
+    }
+
     public function tearDown(): void
     {
         parent::tearDown();

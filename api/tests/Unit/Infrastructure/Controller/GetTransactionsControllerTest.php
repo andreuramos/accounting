@@ -45,6 +45,36 @@ class GetTransactionsControllerTest extends AuthorizedControllerTest
         $this->assertEquals([$transaction], json_decode($response->getContent(), true));
     }
 
+    public function test_passes_the_period_on(): void
+    {
+        $this->getTransactionsUseCase->__invoke(Argument::that(
+            fn (GetTransactionsCommand $command) => $command->from == new \DateTime('2026-10-01')
+                && $command->to == new \DateTime('2026-12-31')
+        ))
+            ->shouldBeCalled()
+            ->willReturn([]);
+        $request = $this->buildAuthorizedRequest([]);
+        $request->attributes->set('direction', TransactionDirection::Expense->value);
+        $request->query->add(['from' => '2026-10-01', 'to' => '2026-12-31']);
+
+        $response = $this->buildController()($request);
+
+        $this->assertEquals(200, $response->getStatusCode());
+    }
+
+    public function test_rejects_a_malformed_date(): void
+    {
+        $this->getTransactionsUseCase->__invoke(Argument::any())->shouldNotBeCalled();
+        $request = $this->buildAuthorizedRequest([]);
+        $request->attributes->set('direction', TransactionDirection::Expense->value);
+        $request->query->add(['to' => '2026-13-01']);
+
+        $response = $this->buildController()($request);
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertSame(['error' => 'to: must be a date as YYYY-MM-DD'], json_decode($response->getContent(), true));
+    }
+
     private function buildController(): GetTransactionsController
     {
         return new GetTransactionsController(

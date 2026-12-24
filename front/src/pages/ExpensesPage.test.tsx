@@ -154,8 +154,9 @@ describe('ExpensesPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Why not deductible' }), ' Personal vehicle ');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('Not deductible')).toBeInTheDocument();
-    expect(screen.getByText('Personal vehicle')).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(await within(table).findByText('Not deductible')).toBeInTheDocument();
+    expect(within(table).getByText('Personal vehicle')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('switch')).not.toBeInTheDocument());
     const patch = calls.find((c) => c.method === 'PATCH');
     expect(patch?.path).toBe('expense/1');
@@ -173,7 +174,7 @@ describe('ExpensesPage', () => {
     expect(screen.queryByRole('textbox', { name: 'Why not deductible' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('Deductible')).toBeInTheDocument();
+    expect(await within(screen.getByRole('table')).findByText('Deductible')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ deductible: true, non_deductible_reason: null });
   });
 
@@ -192,14 +193,14 @@ describe('ExpensesPage', () => {
     expect(
       await screen.findByText('Could not save whether it is deductible: Expense 1 not found'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Not deductible')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('Not deductible')).toBeInTheDocument();
   });
 
   it('shows an empty state', async () => {
     setUpApi(() => json([]));
     renderApp('/expenses');
 
-    expect(await screen.findByText('No expenses yet')).toBeInTheDocument();
+    expect(await screen.findByText('No expenses in this period')).toBeInTheDocument();
   });
 
   it('shows why the expenses could not be loaded', async () => {
@@ -207,5 +208,112 @@ describe('ExpensesPage', () => {
     renderApp('/expenses');
 
     expect(await screen.findByText(/Could not load the data/)).toBeInTheDocument();
+  });
+});
+
+describe('ExpensesPage filters', () => {
+  const expenses = [
+    expense({
+      id: 4,
+      description: 'Malta per la cervesa',
+      invoice: invoiced(null),
+      category: 'production',
+      deductible: true,
+    }),
+    expense({
+      id: 3,
+      description: 'Labels',
+      invoice: { ...invoiced(null), counterparty_name: 'Gràfiques Pont' },
+      category: 'material',
+      deductible: true,
+    }),
+    expense({ id: 2, description: 'Old rent', category: null }),
+    expense(),
+  ];
+  const shownConcepts = () =>
+    screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell')[2].textContent);
+
+  async function renderList() {
+    const calls = setUpApi(() => json(expenses));
+    renderApp('/expenses');
+    await screen.findByText('Labels');
+    return { calls, user: userEvent.setup({ delay: null }) };
+  }
+
+  it('asks for the current quarter, and for another period when picked', async () => {
+    const { calls, user } = await renderList();
+
+    const firstCall = calls.find((c) => c.method === 'GET' && c.path === 'expense')!;
+    expect(firstCall.search.get('from')).toMatch(/^\d{4}-(01|04|07|10)-01$/);
+    expect(firstCall.search.get('to')).toMatch(/^\d{4}-(03-31|06-30|09-30|12-31)$/);
+
+    const lastYear = String(new Date().getFullYear() - 1);
+    await user.click(screen.getByRole('textbox', { name: 'Year' }));
+    await user.click(await screen.findByRole('option', { name: lastYear }));
+    await user.click(screen.getByRole('radio', { name: 'Whole year' }));
+
+    await waitFor(() => expect(calls.at(-1)!.search.get('from')).toBe(`${lastYear}-01-01`));
+    expect(calls.at(-1)!.search.get('to')).toBe(`${lastYear}-12-31`);
+  });
+
+  it('searches by concept, ignoring case and accents', async () => {
+    const { user } = await renderList();
+
+    await user.type(screen.getByRole('textbox', { name: 'Search by concept' }), 'MALTÀ');
+
+    expect(shownConcepts()).toEqual(['Malta per la cervesa']);
+    await user.click(screen.getByRole('button', { name: 'Clear the search' }));
+    expect(shownConcepts()).toHaveLength(4);
+  });
+
+  it('keeps the expenses of one supplier, picked from the ones in the period', async () => {
+    const { user } = await renderList();
+
+    await user.click(screen.getByRole('textbox', { name: 'Filter by supplier' }));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+      'Gràfiques Pont',
+      'Sullerica',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'Sullerica' }));
+
+    expect(shownConcepts()).toEqual(['Malta per la cervesa']);
+  });
+
+  it('keeps the expenses of one category, or the uncategorized ones', async () => {
+    const { user } = await renderList();
+
+    await user.click(screen.getByRole('textbox', { name: 'Filter by category' }));
+    await user.click(await screen.findByRole('option', { name: 'Material' }));
+    expect(shownConcepts()).toEqual(['Labels']);
+
+    await user.click(screen.getByRole('textbox', { name: 'Filter by category' }));
+    await user.click(await screen.findByRole('option', { name: 'Uncategorized' }));
+    expect(shownConcepts()).toEqual(['Old rent']);
+  });
+
+  it('keeps the deductible expenses, or the ones that are not', async () => {
+    const { user } = await renderList();
+
+    await user.click(screen.getByRole('radio', { name: 'Not deductible' }));
+    expect(shownConcepts()).toEqual(['Old rent', 'Fair fee']);
+
+    await user.click(screen.getByRole('radio', { name: 'Deductible' }));
+    expect(shownConcepts()).toEqual(['Malta per la cervesa', 'Labels']);
+  });
+
+  it('says when nothing matches, and clears all the filters at once', async () => {
+    const { user } = await renderList();
+
+    await user.click(screen.getByRole('radio', { name: 'Deductible' }));
+    await user.type(screen.getByRole('textbox', { name: 'Search by concept' }), 'rent');
+
+    expect(screen.getByText('No expenses match the filters in this period')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(shownConcepts()).toHaveLength(4);
+    expect(screen.getByRole('textbox', { name: 'Search by concept' })).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 });
