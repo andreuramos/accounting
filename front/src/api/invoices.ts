@@ -9,6 +9,8 @@ export interface Invoice {
   paid_on: string | null;
   emitter_tax_name: string;
   emitter_tax_number: string;
+  /** id of the business on the other side: the customer, or the supplier of a received invoice */
+  counterparty_id: number;
   counterparty_name: string;
   receiver_tax_name: string;
   receiver_tax_number: string;

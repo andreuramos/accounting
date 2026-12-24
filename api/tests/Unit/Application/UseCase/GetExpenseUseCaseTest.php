@@ -4,13 +4,22 @@ namespace Test\Unit\Application\UseCase;
 
 use App\Application\UseCase\GetExpense\GetExpenseCommand;
 use App\Application\UseCase\GetExpense\GetExpenseUseCase;
+use App\Domain\Entities\Invoice;
+use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\TaxIdentity;
 use App\Domain\Entities\Transaction;
 use App\Domain\Exception\ExpenseNotFoundException;
+use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
+use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceLine;
+use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
+use App\Domain\ValueObject\Percentage;
 use App\Domain\ValueObject\TransactionDirection;
+use App\Domain\ValueObject\TransactionInvoice;
 use PHPUnit\Framework\TestCase;
 use Prophecy\PhpUnit\ProphecyTrait;
 
@@ -19,10 +28,12 @@ class GetExpenseUseCaseTest extends TestCase
     use ProphecyTrait;
 
     private $transactionRepository;
+    private $invoiceRepository;
 
     public function setUp(): void
     {
         $this->transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
+        $this->invoiceRepository = $this->prophesize(InvoiceAggregateRepositoryInterface::class);
     }
 
     public function test_returns_the_expense_of_the_account(): void
@@ -35,6 +46,40 @@ class GetExpenseUseCaseTest extends TestCase
         $this->assertSame(7, $expense['id']);
         $this->assertSame('Rent', $expense['description']);
         $this->assertSame('fixed', $expense['category']);
+        $this->assertNull($expense['invoice']);
+    }
+
+    public function test_returns_the_whole_received_invoice_with_its_lines(): void
+    {
+        $this->transactionRepository->findById(new Id(2), new Id(7))->willReturn(new Transaction(
+            new Id(7),
+            new Id(2),
+            TransactionDirection::Expense,
+            new Money(5000),
+            "Malt",
+            new \DateTime('2026-12-02'),
+            new Id(9),
+            new TransactionInvoice(new InvoiceNumber('F-233'), 'Sullerica', null, new Money(1050), new Money(6050)),
+            ExpenseCategory::Production,
+        ));
+        $this->invoiceRepository->findById(new Id(2), new Id(9))->willReturn(new InvoiceAggregate(
+            new Invoice(new Id(9), new InvoiceNumber('F-233'), new Id(4), new Id(1), new \DateTime('2026-12-02')),
+            [new InvoiceLine('Pale malt', 2, new Money(2500), new Percentage(21))],
+            new TaxIdentity(new Id(4), "Sullerica SL", "B07654654", new Address("Camp Llarg 20", "07130")),
+            new TaxIdentity(new Id(1), "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
+            "Sullerica",
+            new Id(31),
+        ));
+
+        $expense = $this->buildUseCase()(new GetExpenseCommand(new Id(2), new Id(7)));
+
+        $this->assertSame('Malt', $expense['description']);
+        $this->assertSame('F-233', $expense['invoice']['invoice_number']);
+        $this->assertSame(31, $expense['invoice']['counterparty_id']);
+        $this->assertSame('Sullerica SL', $expense['invoice']['emitter_tax_name']);
+        $this->assertSame(1050, $expense['invoice']['vat_amount_cents']);
+        $this->assertSame(6050, $expense['invoice']['total_amount_cents']);
+        $this->assertSame(['Pale malt'], array_column($expense['invoice']['lines'], 'concept'));
     }
 
     public function test_fails_when_the_account_has_no_such_expense(): void
@@ -71,6 +116,6 @@ class GetExpenseUseCaseTest extends TestCase
 
     private function buildUseCase(): GetExpenseUseCase
     {
-        return new GetExpenseUseCase($this->transactionRepository->reveal());
+        return new GetExpenseUseCase($this->transactionRepository->reveal(), $this->invoiceRepository->reveal());
     }
 }

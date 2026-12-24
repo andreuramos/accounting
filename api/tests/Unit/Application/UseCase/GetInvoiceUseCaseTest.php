@@ -55,12 +55,14 @@ class GetInvoiceUseCaseTest extends TestCase
             new TaxIdentity(new Id(1), "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
             new TaxIdentity(new Id(2), "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
             "Atomic Garden",
+            new Id(31),
         ));
 
         $invoice = $this->buildUseCase()(new GetInvoiceCommand(new Id(22), '2026-00001'));
 
         $this->assertSame('2026-00001', $invoice['invoice_number']);
         $this->assertSame('Atomic Garden', $invoice['counterparty_name']);
+        $this->assertSame(31, $invoice['counterparty_id']);
         $this->assertSame(8750, $invoice['base_amount_cents']);
         $this->assertSame(195, $invoice['equivalence_surcharge_amount_cents']);
         $this->assertSame('1.95 €', $invoice['equivalence_surcharge_amount']);

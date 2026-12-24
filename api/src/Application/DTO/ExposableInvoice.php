@@ -30,6 +30,7 @@ class ExposableInvoice
             "vat_amount_cents" => $invoice->vatAmount()->amountCents,
             "equivalence_surcharge_amount_cents" => $invoice->equivalenceSurchargeAmount()->amountCents,
             "total_amount_cents" => $invoice->totalAmount()->amountCents,
+            "counterparty_id" => $invoice->counterpartyId()?->getInt(),
             "counterparty_name" => $invoice->counterpartyName(),
             "receiver_tax_address_street" => $invoice->receiverTaxIdentity()->taxAddress->street,
             "receiver_tax_address_zip_code" => $invoice->receiverTaxIdentity()->taxAddress->zip,

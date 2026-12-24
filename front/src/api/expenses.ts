@@ -1,4 +1,5 @@
 import { requestJson } from './client';
+import type { InvoiceDetail } from './invoices';
 
 export const EXPENSE_CATEGORIES = ['production', 'fixed', 'material', 'research_innovation'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
@@ -31,6 +32,10 @@ export interface Expense extends Deductibility {
   category: ExpenseCategory | null;
 }
 
+export interface ExpenseDetail extends Expense {
+  invoice: InvoiceDetail | null;
+}
+
 /** from and to: YYYY-MM-DD, both inclusive */
 export interface ExpenseFilters {
   from: string;
@@ -39,7 +44,7 @@ export interface ExpenseFilters {
 
 export const getExpenses = ({ from, to }: ExpenseFilters) => requestJson<Expense[]>('expense', { query: { from, to } });
 
-export const getExpense = (id: string) => requestJson<Expense>(`expense/${id}`);
+export const getExpense = (id: string) => requestJson<ExpenseDetail>(`expense/${id}`);
 
 export interface ExpenseInput extends Deductibility {
   /** cents */

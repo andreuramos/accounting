@@ -17,8 +17,9 @@ Most important first within each section. Each item: what and why, then open que
   - The frontend lists the expenses, with the supplier and payment status of the ones with an
     invoice, and creates expenses with or without a received invoice, each with its category and
     whether it is deductible for income tax. Each expense has a page, where its category is
-    changed. The list shows one period at a time with its totals, and filters it by supplier,
-    category, deductible or not, and a search by concept.
+    changed, with the lines of its invoice and a link to its supplier. The list shows one period
+    at a time with its totals, and filters it by supplier, category, deductible or not, and a
+    search by concept.
     No file upload anywhere
     (`LocalFileSaver` only writes the PDFs we render).
   Proposal, data model:
@@ -413,7 +414,10 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: VAT and total of each expense in the expenses list (no VAT without an invoice), and the
+- feat: the expense page shows the lines of its received invoice with its totals (`GET /expense/{id}`
+  returns the whole invoice), and links its supplier to the business page; the invoice page links
+  its customer the same way (`counterparty_id` on invoices). Asked 2026-12-24
+- `da95862c` feat: VAT and total of each expense in the expenses list (no VAT without an invoice), and the
   totals of the expenses shown below it, as in the invoices list. Asked 2026-12-24
 - `bf74adb3` feat: expenses list filters: the period (year and quarter, sent to `GET /expense` as `from`
   and `to`, the current quarter by default), supplier, category, deductible or not, and a search

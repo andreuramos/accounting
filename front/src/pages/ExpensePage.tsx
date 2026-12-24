@@ -8,6 +8,7 @@ import type { Expense, ExpenseCategory } from '../api/expenses';
 import { useExpense } from '../api/queries';
 import { useUpdateExpense } from '../api/useUpdateExpense';
 import { ExpenseCategorySelect } from '../components/ExpenseCategorySelect';
+import { InvoiceLinesTable } from '../components/InvoiceLinesTable';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
 import { formatCents } from '../lib/money';
@@ -55,7 +56,9 @@ export function ExpensePage() {
               <Field label={t('expenses.supplier')}>
                 {expense.data.invoice ? (
                   <>
-                    <Text fw={500}>{expense.data.invoice.counterparty_name}</Text>
+                    <Anchor component={Link} to={`/businesses/${expense.data.invoice.counterparty_id}`} fw={500}>
+                      {expense.data.invoice.counterparty_name}
+                    </Anchor>
                     <Text size="sm" c="dimmed">
                       {t('expense.invoiceNumber', { number: expense.data.invoice.invoice_number })}
                     </Text>
@@ -96,6 +99,8 @@ export function ExpensePage() {
           <Paper withBorder radius="md" p="lg">
             <CategoryField expense={expense.data} />
           </Paper>
+
+          {expense.data.invoice && <InvoiceLinesTable invoice={expense.data.invoice} />}
         </Stack>
       )}
     </>

@@ -54,6 +54,16 @@ describe('InvoicePage', () => {
     expect(calls.some((c) => c.path === 'invoice/2026-00087')).toBe(true);
   });
 
+  it('links the customer to its page', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice/2026-00087': () => json(detail),
+    });
+    renderApp('/invoices/2026-00087');
+
+    expect(await screen.findByRole('link', { name: 'Jaume Pons' })).toHaveAttribute('href', '/businesses/5');
+  });
+
   it('has no surcharge column when the invoice has no surcharge', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),

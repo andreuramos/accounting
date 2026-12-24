@@ -21,6 +21,7 @@ class InvoiceAggregate
         private readonly TaxIdentity $emitterTaxIdentity,
         private readonly TaxIdentity $receiverTaxIdentity,
         private readonly ?string $counterpartyName = null,
+        private readonly ?Id $counterpartyId = null,
     ) {
         $this->guardInvoiceLines($this->invoiceLines);
         [$this->baseAmount, $this->vatAmount, $this->equivalenceSurchargeAmount] =
@@ -114,6 +115,11 @@ class InvoiceAggregate
     public function counterpartyName(): ?string
     {
         return $this->counterpartyName;
+    }
+
+    public function counterpartyId(): ?Id
+    {
+        return $this->counterpartyId;
     }
 
     public function receiverTaxIdentity(): TaxIdentity

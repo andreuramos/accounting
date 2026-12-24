@@ -31,7 +31,9 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         'receiver.tax_name AS receiver_tax_name, receiver.tax_number AS receiver_tax_id, ' .
         'receiver.tax_address AS receiver_tax_address, receiver.tax_zip_code AS receiver_tax_zip_code, ' .
         'IF(emitter_business.id = owner.business_id, receiver_business.name, emitter_business.name) ' .
-        'AS counterparty_name ' .
+        'AS counterparty_name, ' .
+        'IF(emitter_business.id = owner.business_id, receiver_business.id, emitter_business.id) ' .
+        'AS counterparty_id ' .
         'FROM invoice ' .
         'JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
         'JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ' .
@@ -90,11 +92,19 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             throw new InvoiceNotFoundException((string)$invoiceNumber);
         }
 
-        $invoice = $this->buildInvoice($result[0]);
-        $invoiceLines = $this->getInvoiceLines($invoice);
-        [$emitter, $receiver] = $this->buildTaxIdentities($result[0]);
+        return $this->buildAggregate($result[0]);
+    }
 
-        return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver, $result[0]['counterparty_name']);
+    public function findById(Id $accountId, Id $invoiceId): ?InvoiceAggregate
+    {
+        $stmt = $this->pdo->prepare(self::SELECT_INVOICES . 'WHERE invoice.id = :id AND owner.id = :account_id');
+        $stmt->bindValue(':id', $invoiceId->getInt());
+        $stmt->bindValue(':account_id', $accountId->getInt());
+        $stmt->execute();
+
+        $result = $stmt->fetch();
+
+        return false === $result ? null : $this->buildAggregate($result);
     }
 
     public function findByEmitterTaxNumberAndInvoiceNumber(
@@ -118,11 +128,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             return null;
         }
 
-        $invoice = $this->buildInvoice($result[0]);
-        $invoiceLines = $this->getInvoiceLines($invoice);
-        [$emitter, $receiver] = $this->buildTaxIdentities($result[0]);
-
-        return new InvoiceAggregate($invoice, $invoiceLines, $emitter, $receiver, $result[0]['counterparty_name']);
+        return $this->buildAggregate($result[0]);
     }
 
     public function findLastEmittedByAccount(Id $accountId): ?Invoice
@@ -205,6 +211,21 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $stmt->execute($data);
     }
 
+    private function buildAggregate(array $result): InvoiceAggregate
+    {
+        $invoice = $this->buildInvoice($result);
+        [$emitter, $receiver] = $this->buildTaxIdentities($result);
+
+        return new InvoiceAggregate(
+            $invoice,
+            $this->getInvoiceLines($invoice),
+            $emitter,
+            $receiver,
+            $result['counterparty_name'],
+            new Id((int) $result['counterparty_id']),
+        );
+    }
+
     private function buildInvoice(mixed $result): Invoice
     {
         return new Invoice(
@@ -266,17 +287,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $results = $stmt->fetchAll();
         $invoices = [];
         foreach ($results as $result) {
-            $invoice = $this->buildInvoice($result);
-            [$emitter, $receiver] = $this->buildTaxIdentities($result);
-            $lines = $this->getInvoiceLines($invoice);
-
-            $invoices[] = new InvoiceAggregate(
-                $invoice,
-                $lines,
-                $emitter,
-                $receiver,
-                $result['counterparty_name'],
-            );
+            $invoices[] = $this->buildAggregate($result);
         }
 
         return $invoices;

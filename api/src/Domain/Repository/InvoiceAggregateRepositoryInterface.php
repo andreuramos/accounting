@@ -14,6 +14,8 @@ interface InvoiceAggregateRepositoryInterface
 
     public function findByAccountIdAndNumber(Id $accountId, InvoiceNumber $invoiceNumber): InvoiceAggregate;
 
+    public function findById(Id $accountId, Id $invoiceId): ?InvoiceAggregate;
+
     public function findByEmitterTaxNumberAndInvoiceNumber(
         Id $accountId,
         string $emitterTaxId,
