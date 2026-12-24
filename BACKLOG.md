@@ -20,8 +20,8 @@ Most important first within each section. Each item: what and why, then open que
     changed, with the lines of its invoice and a link to its supplier. The list shows one period
     at a time with its totals, and filters it by supplier, category, deductible or not, and a
     search by concept.
-    No file upload anywhere
-    (`LocalFileSaver` only writes the PDFs we render).
+    No attachments yet. The only upload is the account logo (`Logo`: raw body, 1 MB limit, PNG
+    or JPEG checked from the content, saved with `LocalFileSaver`), a pattern part 3 can follow.
   Proposal, data model:
   - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
     lines, so a received invoice gets the same detail page and line handling as an emitted one.
@@ -123,11 +123,17 @@ Most important first within each section. Each item: what and why, then open que
   What it touches: DB (VAT on incomes, or the invoice series), API (create, list, detail),
   frontend (a quick form for one sale or an event's total, and the incomes list), and the tax
   forms later.
+  Rename "Invoices" to "Incomes" in the app (asked 2026-12-24), as part of this item: once
+  simplified invoices or income records exist, the invoices list is no longer only invoices, and
+  "Incomes" mirrors "Expenses". The list would show every income, the invoiced ones and the
+  others, the way the expenses list shows expenses with and without an invoice.
   Open questions:
   - One record per sale, or one per event or day with its total (the usual way at a market)?
     Several VAT rates in one total (e.g. beer at 21% and food at 10%) need a split per rate.
   - Payment method (cash, card) for these? Cash sales are the usual case at events.
-  - Shown in the invoice list next to the invoices, or in a separate incomes list?
+  - Rename only what the user sees (menu, page titles, `/invoices` routes to `/incomes`), or
+    also the code and the API? `/invoice` stays for invoices themselves (emit, PDF, detail);
+    the list could move to `GET /income`, which already exists for incomes.
 
 - **Consistent invoice writes: transaction, outbox, idempotent consumers.** Size: medium to large.
   Emitting or receiving an invoice writes several things: business, invoice, lines, income or
@@ -190,6 +196,29 @@ Most important first within each section. Each item: what and why, then open que
     (total spent), or show the columns only for emitted invoices? Possibly a customers / suppliers
     filter.
   - All time, or the selected period (year)?
+  Shares its numbers with the customer stats below: compute them in one place.
+
+- **Customer stats and last invoices on the customer page.** Size: medium. Asked 2026-12-24.
+  On `BusinessPage`, for a customer:
+  - Stats: total invoiced this year, total invoiced all time, mean invoice amount, invoice
+    frequency, and mean time from emission to payment.
+  - The customer's last invoices (number, date, amount, payment status), each linking to its
+    invoice page, and a link to all of them in the invoices list filtered by that customer.
+  Today `GET /business/{id}` returns only the business and its current tax identity, and the
+  invoices list filters by customer only within the selected period. Computed from the invoices,
+  not stored, counting every tax identity of the business (as in the customers list item
+  above). Probably `GET /business/{id}/stats` and `GET /invoice?customer={id}&limit=10`,
+  following the one-resource-per-path and filters-in-the-query conventions.
+  Open questions:
+  - Base or total with VAT? Proposal: the base, as incomes and the customers list item.
+  - Invoice frequency: mean days between consecutive invoices, or invoices per month? Over all
+    time, or the last 12 months, so an old pattern does not hide a recent change?
+  - Time to payment: only paid invoices count, from invoice date to `paid_on`, in days. Show the
+    unpaid ones apart (how many, how much, the oldest), which says more about a slow payer than
+    the mean does.
+  - How many last invoices: 5, or 10?
+  - For a supplier, the same from received invoices (spent this year, all time, …), or nothing
+    for now?
 
 ## Later
 
@@ -414,7 +443,7 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: the expense page shows the lines of its received invoice with its totals (`GET /expense/{id}`
+- `65ac65f2` feat: the expense page shows the lines of its received invoice with its totals (`GET /expense/{id}`
   returns the whole invoice), and links its supplier to the business page; the invoice page links
   its customer the same way (`counterparty_id` on invoices). Asked 2026-12-24
 - `da95862c` feat: VAT and total of each expense in the expenses list (no VAT without an invoice), and the
