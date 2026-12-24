@@ -16,11 +16,16 @@ const expense = (overrides: Partial<Expense> = {}): Expense => ({
   ...overrides,
 });
 
+/** of an expense of the default amount, €40.00 */
 const invoiced = (paidOn: string | null) => ({
   invoice_number: 'F-233',
   counterparty_name: 'Sullerica',
   paid_on: paidOn,
+  vat_amount_cents: 840,
+  total_amount_cents: 4840,
 });
+
+const bodyRows = () => within(screen.getAllByRole('rowgroup')[1]).getAllByRole('row');
 
 const saved = (body: unknown) => json({ ...expense(), ...(body as object) });
 
@@ -36,7 +41,13 @@ describe('ExpensesPage', () => {
   it('is reached from the menu and lists the expenses in the order of the API', async () => {
     setUpApi(() =>
       json([
-        expense({ id: 2, description: 'Malt', date: '2026-12-10', amount_cents: 25000, invoice: invoiced(null) }),
+        expense({
+          id: 2,
+          description: 'Malt',
+          date: '2026-12-10',
+          amount_cents: 25000,
+          invoice: { ...invoiced(null), vat_amount_cents: 5250, total_amount_cents: 30250 },
+        }),
         expense(),
       ]),
     );
@@ -51,17 +62,53 @@ describe('ExpensesPage', () => {
       'Concept',
       'Category',
       'Income tax',
-      'Amount (excl. VAT)',
+      'Base',
+      'VAT',
+      'Total',
       'Status',
     ]);
-    const rows = screen.getAllByRole('row');
-    expect(rows).toHaveLength(3);
-    expect(within(rows[1]).getByText('Dec 10, 2026')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('Sullerica')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('F-233')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('€250.00')).toBeInTheDocument();
-    expect(within(rows[2]).getByText('Fair fee')).toBeInTheDocument();
-    expect(within(rows[2]).getByText('No invoice')).toBeInTheDocument();
+    const rows = bodyRows();
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText('Dec 10, 2026')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('Sullerica')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('F-233')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('€250.00')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('€52.50')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('€302.50')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Fair fee')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('No invoice')).toBeInTheDocument();
+  });
+
+  it('shows no VAT for an expense without an invoice, and the base as its total', async () => {
+    setUpApi(() => json([expense()]));
+    renderApp('/expenses');
+
+    await screen.findByText('Fair fee');
+    const cells = within(bodyRows()[0]).getAllByRole('cell');
+    expect(cells.slice(5, 8).map((cell) => cell.textContent)).toEqual(['€40.00', '—', '€40.00']);
+  });
+
+  it('adds up the expenses shown, filtered or not, below the list', async () => {
+    setUpApi(() =>
+      json([expense({ id: 2, description: 'Malt', invoice: invoiced(null) }), expense()]),
+    );
+    renderApp('/expenses');
+    const user = userEvent.setup({ delay: null });
+
+    await screen.findByText('Malt');
+    const totals = () => within(screen.getAllByRole('rowgroup')[2]).getAllByRole('cell').map((c) => c.textContent);
+    expect(totals()).toEqual(['Total (2 expenses)', '€80.00', '€8.40', '€88.40', '']);
+
+    await user.type(screen.getByRole('textbox', { name: 'Search by concept' }), 'malt');
+    expect(totals()).toEqual(['Total (1 expense)', '€40.00', '€8.40', '€48.40', '']);
+  });
+
+  it('has no totals when there are no expenses', async () => {
+    setUpApi(() => json([]));
+    renderApp('/expenses');
+
+    await screen.findByText('No expenses in this period');
+    expect(screen.queryByText(/^Total \(/)).not.toBeInTheDocument();
   });
 
   it('shows the payment status of the expenses with an invoice only', async () => {
@@ -110,7 +157,7 @@ describe('ExpensesPage', () => {
     });
     renderApp('/expenses');
 
-    await userEvent.setup({ delay: null }).click(await screen.findByText('€40.00'));
+    await userEvent.setup({ delay: null }).click(await screen.findByText('Dec 3, 2026'));
 
     expect(await screen.findByRole('heading', { name: 'Malt' })).toBeInTheDocument();
   });
@@ -231,10 +278,7 @@ describe('ExpensesPage filters', () => {
     expense(),
   ];
   const shownConcepts = () =>
-    screen
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => within(row).getAllByRole('cell')[2].textContent);
+    bodyRows().map((row) => within(row).getAllByRole('cell')[2].textContent);
 
   async function renderList() {
     const calls = setUpApi(() => json(expenses));

@@ -137,7 +137,10 @@ class GetExpensesEndpointTest extends EndpointTest
                 'invoice_number' => self::INVOICE_NUMBER,
                 'date' => '2026-12-02',
                 'paid_on' => '2026-12-04',
-                'lines' => [['concept' => "Malt", 'quantity' => 1, 'amount' => 5000, 'vat_percent' => 21]],
+                'lines' => [
+                    ['concept' => "Malt", 'quantity' => 1, 'amount' => 5000, 'vat_percent' => 21],
+                    ['concept' => "Hops", 'quantity' => 3, 'amount' => 333, 'vat_percent' => 10],
+                ],
                 'category' => 'production',
                 'concept' => 'Malt for batch 12',
             ], JSON_THROW_ON_ERROR),
@@ -166,9 +169,11 @@ class GetExpensesEndpointTest extends EndpointTest
                 'invoice_number' => self::INVOICE_NUMBER,
                 'counterparty_name' => "SULLERICA",
                 'paid_on' => '2026-12-04',
+                'vat_amount_cents' => 1050 + 100,
+                'total_amount_cents' => 5999 + 1150,
             ],
             null,
-        ], array_column($expenses, 'invoice'));
+        ], array_column($expenses, 'invoice'), 'VAT rounded per line: 10% of 999 is 100');
         $this->assertEquals(
             ['test_returns_created_expense', 'Malt for batch 12', 'test_returns_created_expense'],
             array_column($expenses, 'description'),

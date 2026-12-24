@@ -50,7 +50,13 @@ class GetExpenseEndpointTest extends EndpointTest
         $this->assertSame(self::DESCRIPTION, $expense['description']);
         $this->assertSame('2026-12-02', $expense['date']);
         $this->assertSame(
-            ['invoice_number' => self::INVOICE_NUMBER, 'counterparty_name' => "SULLERICA", 'paid_on' => '2026-12-04'],
+            [
+                'invoice_number' => self::INVOICE_NUMBER,
+                'counterparty_name' => "SULLERICA",
+                'paid_on' => '2026-12-04',
+                'vat_amount_cents' => 1050,
+                'total_amount_cents' => 6050,
+            ],
             $expense['invoice'],
         );
         $this->assertSame('production', $expense['category']);

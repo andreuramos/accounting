@@ -67,6 +67,14 @@ export function ExpensesPage() {
     const names = (expenses.data ?? []).flatMap((e) => (e.invoice ? [e.invoice.counterparty_name] : []));
     return [...new Set(names)].sort();
   }, [expenses.data]);
+  const totals = rows.reduce(
+    (sum, { amount_cents, invoice }) => ({
+      base: sum.base + amount_cents,
+      vat: sum.vat + (invoice?.vat_amount_cents ?? 0),
+      total: sum.total + (invoice?.total_amount_cents ?? amount_cents),
+    }),
+    { base: 0, vat: 0, total: 0 },
+  );
   const isFiltered =
     filters.supplier !== null ||
     filters.category !== null ||
@@ -149,7 +157,7 @@ export function ExpensesPage() {
       {expenses.isError && <QueryError error={expenses.error} onRetry={() => expenses.refetch()} />}
 
       <Paper withBorder radius="md">
-        <Table.ScrollContainer minWidth={960}>
+        <Table.ScrollContainer minWidth={1100}>
           <Table verticalSpacing="sm">
             <Table.Thead>
               <Table.Tr>
@@ -158,7 +166,9 @@ export function ExpensesPage() {
                 <Table.Th>{t('expenses.concept')}</Table.Th>
                 <Table.Th>{t('expenses.category')}</Table.Th>
                 <Table.Th>{t('expenses.deductible')}</Table.Th>
-                <Table.Th ta="right">{t('expenses.amount')}</Table.Th>
+                <Table.Th ta="right">{t('expenses.base')}</Table.Th>
+                <Table.Th ta="right">{t('expenses.vat')}</Table.Th>
+                <Table.Th ta="right">{t('expenses.total')}</Table.Th>
                 <Table.Th>{t('expenses.status')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -166,7 +176,7 @@ export function ExpensesPage() {
               {expenses.isPending &&
                 [0, 1, 2].map((i) => (
                   <Table.Tr key={i}>
-                    <Table.Td colSpan={7}>
+                    <Table.Td colSpan={9}>
                       <Skeleton h={20} />
                     </Table.Td>
                   </Table.Tr>
@@ -207,8 +217,18 @@ export function ExpensesPage() {
                     <Table.Td onClick={(event) => event.stopPropagation()} style={{ cursor: 'auto' }}>
                       <DeductibilityCell expense={expense} />
                     </Table.Td>
+                    <Table.Td ta="right">{formatCents(amount_cents)}</Table.Td>
+                    <Table.Td ta="right">
+                      {invoice ? (
+                        formatCents(invoice.vat_amount_cents)
+                      ) : (
+                        <Text size="sm" c="dimmed" span>
+                          {t('expenses.noVat')}
+                        </Text>
+                      )}
+                    </Table.Td>
                     <Table.Td ta="right" fw={500}>
-                      {formatCents(amount_cents)}
+                      {formatCents(invoice?.total_amount_cents ?? amount_cents)}
                     </Table.Td>
                     <Table.Td>
                       {invoice?.paid_on && (
@@ -231,6 +251,17 @@ export function ExpensesPage() {
                 );
               })}
             </Table.Tbody>
+            {rows.length > 0 && (
+              <Table.Tfoot>
+                <Table.Tr fw={600}>
+                  <Table.Td colSpan={5}>{t('expenses.periodTotal', { count: rows.length })}</Table.Td>
+                  <Table.Td ta="right">{formatCents(totals.base)}</Table.Td>
+                  <Table.Td ta="right">{formatCents(totals.vat)}</Table.Td>
+                  <Table.Td ta="right">{formatCents(totals.total)}</Table.Td>
+                  <Table.Td />
+                </Table.Tr>
+              </Table.Tfoot>
+            )}
           </Table>
         </Table.ScrollContainer>
 

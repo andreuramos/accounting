@@ -7,8 +7,10 @@ use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Deductibility;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
+use App\Domain\ValueObject\Percentage;
 use App\Domain\ValueObject\TransactionDirection;
 use App\Domain\ValueObject\TransactionInvoice;
 use PDO;
@@ -73,7 +75,7 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
         $stmt->execute(['account_id' => $accountId->getInt(), 'id' => $transactionId->getInt()]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return false === $row ? null : $this->toTransaction($row);
+        return false === $row ? null : $this->toTransactions([$row])[0];
     }
 
     public function findByAccount(
@@ -99,10 +101,51 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
         );
         $stmt->execute($values);
 
-        return array_map($this->toTransaction(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        return $this->toTransactions($stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
-    private function toTransaction(array $row): Transaction
+    /** @return Transaction[] */
+    private function toTransactions(array $rows): array
+    {
+        $invoiceIds = array_values(array_unique(array_map(
+            fn (array $row) => (int) $row['invoice_id'],
+            array_filter($rows, fn (array $row) => null !== $row['invoice_number']),
+        )));
+        $linesByInvoice = $this->invoiceLines($invoiceIds);
+
+        return array_map(
+            fn (array $row) => $this->toTransaction($row, $linesByInvoice[(int) $row['invoice_id']] ?? []),
+            $rows,
+        );
+    }
+
+    /** @return array<int, InvoiceLine[]> by invoice id */
+    private function invoiceLines(array $invoiceIds): array
+    {
+        if ([] === $invoiceIds) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT * FROM invoice_line WHERE invoice_id IN (' .
+            implode(',', array_fill(0, count($invoiceIds), '?')) . ') ORDER BY position'
+        );
+        $stmt->execute($invoiceIds);
+        $lines = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $line) {
+            $lines[(int) $line['invoice_id']][] = new InvoiceLine(
+                $line['product'],
+                (int) $line['quantity'],
+                new Money((int) $line['amount_cents']),
+                new Percentage((float) $line['vat_percent']),
+                new Percentage((float) $line['equivalence_surcharge_percent']),
+            );
+        }
+
+        return $lines;
+    }
+
+    /** @param InvoiceLine[] $invoiceLines */
+    private function toTransaction(array $row, array $invoiceLines): Transaction
     {
         return new Transaction(
             new Id((int) $row['id']),
@@ -112,7 +155,7 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
             $row['description'],
             new \DateTime($row['date']),
             $row['invoice_id'] === null ? null : new Id((int) $row['invoice_id']),
-            $row['invoice_number'] === null ? null : $this->toInvoice($row),
+            $row['invoice_number'] === null ? null : $this->toInvoice($row, $invoiceLines),
             $row['category'] === null ? null : ExpenseCategory::from($row['category']),
             $row['deductible'] === null
                 ? null
@@ -120,12 +163,20 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
         );
     }
 
-    private function toInvoice(array $row): TransactionInvoice
+    /** @param InvoiceLine[] $lines */
+    private function toInvoice(array $row, array $lines): TransactionInvoice
     {
+        $sum = fn (callable $amount) => new Money(array_sum(array_map(
+            fn (InvoiceLine $line) => $amount($line)->amountCents,
+            $lines,
+        )));
+
         return new TransactionInvoice(
             new InvoiceNumber($row['invoice_number']),
             $row['counterparty_name'],
             $row['invoice_paid_on'] === null ? null : new \DateTime($row['invoice_paid_on']),
+            $sum(fn (InvoiceLine $line) => $line->vatAmount()),
+            $sum(fn (InvoiceLine $line) => $line->totalAmount()),
         );
     }
 }

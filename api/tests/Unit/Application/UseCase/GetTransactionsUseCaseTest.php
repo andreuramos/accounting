@@ -36,6 +36,8 @@ class GetTransactionsUseCaseTest extends TestCase
                         new InvoiceNumber('2026-00001'),
                         'Atomic Garden',
                         new \DateTime('2026-12-05'),
+                        new Money(735),
+                        new Money(4235),
                     ),
                 ),
                 new Transaction(
@@ -62,6 +64,8 @@ class GetTransactionsUseCaseTest extends TestCase
                 'invoice_number' => '2026-00001',
                 'counterparty_name' => 'Atomic Garden',
                 'paid_on' => '2026-12-05',
+                'vat_amount_cents' => 735,
+                'total_amount_cents' => 4235,
             ],
             'category' => null,
             'deductible' => null,

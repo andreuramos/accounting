@@ -15,6 +15,8 @@ export interface ExpenseInvoice {
   counterparty_name: string;
   /** YYYY-MM-DD, null while unpaid */
   paid_on: string | null;
+  vat_amount_cents: number;
+  total_amount_cents: number;
 }
 
 export interface Expense extends Deductibility {

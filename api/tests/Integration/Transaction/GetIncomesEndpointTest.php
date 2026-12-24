@@ -116,6 +116,8 @@ class GetIncomesEndpointTest extends EndpointTest
                 'invoice_number' => $invoiceNumber,
                 'counterparty_name' => "ATOMIC GARDEN",
                 'paid_on' => '2026-12-04',
+                'vat_amount_cents' => 1050,
+                'total_amount_cents' => 6050,
             ],
             null,
         ], array_column($incomes, 'invoice'));

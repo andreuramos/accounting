@@ -9,7 +9,13 @@ const expense = (overrides: Partial<Expense> = {}): Expense => ({
   amount_cents: 25000,
   description: 'Malt for batch 12',
   date: '2026-12-02',
-  invoice: { invoice_number: 'F-233', counterparty_name: 'Sullerica', paid_on: '2026-12-04' },
+  invoice: {
+    invoice_number: 'F-233',
+    counterparty_name: 'Sullerica',
+    paid_on: '2026-12-04',
+    vat_amount_cents: 5250,
+    total_amount_cents: 30250,
+  },
   category: 'production',
   deductible: true,
   non_deductible_reason: null,
@@ -59,7 +65,7 @@ describe('ExpensePage', () => {
 
   it('shows an unpaid invoice', async () => {
     setUpApi(() =>
-      json(expense({ invoice: { invoice_number: 'F-233', counterparty_name: 'Sullerica', paid_on: null } })),
+      json(expense({ invoice: { ...expense().invoice!, paid_on: null } })),
     );
     renderApp('/expenses/2');
 
