@@ -57,6 +57,21 @@ class MysqlAttachmentRepository implements AttachmentRepositoryInterface
         return array_map($this->toAttachment(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
+    public function countByTransactions(Id $accountId, array $transactionIds): array
+    {
+        if ([] === $transactionIds) {
+            return [];
+        }
+        $placeholders = implode(', ', array_fill(0, count($transactionIds), '?'));
+        $stmt = $this->pdo->prepare(
+            'SELECT transaction_id, COUNT(*) FROM attachment WHERE account_id = ? ' .
+            "AND transaction_id IN ($placeholders) GROUP BY transaction_id"
+        );
+        $stmt->execute([$accountId->getInt(), ...array_map(fn (Id $id) => $id->getInt(), $transactionIds)]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+
     public function delete(Attachment $attachment): void
     {
         $this->pdo->prepare('DELETE FROM attachment WHERE account_id = :account_id AND id = :id')->execute([

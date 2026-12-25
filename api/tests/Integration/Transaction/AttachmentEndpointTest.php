@@ -56,6 +56,21 @@ class AttachmentEndpointTest extends EndpointTest
         $this->assertEquals(404, $gone->getStatusCode());
     }
 
+    public function test_the_expenses_list_counts_the_attachments_of_each_expense(): void
+    {
+        $this->loginAs($this->email);
+        $withFiles = $this->createExpense();
+        $withoutFiles = $this->createExpense();
+        $this->upload($withFiles, 'invoice.pdf', Document::pdf());
+        $this->upload($withFiles, 'ticket.png', Image::png());
+
+        $response = $this->client->get('expense', ['headers' => $this->headers()]);
+
+        $counts = array_column(json_decode((string) $response->getBody(), true), 'attachment_count', 'id');
+        $this->assertSame(2, $counts[$withFiles]);
+        $this->assertSame(0, $counts[$withoutFiles]);
+    }
+
     public function test_rejects_a_file_of_another_type_whatever_its_name(): void
     {
         $this->loginAs($this->email);

@@ -468,7 +468,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: files picked in both new expense forms, uploaded right after the expense is saved; when
+- feat: a paperclip in the expenses list on the expenses with files, saying how many on hover
+  (`attachment_count` in `GET /expense` and `GET /income`). Asked 2026-12-25
+- `5d7da51c` feat: files picked in both new expense forms, uploaded right after the expense is saved; when
   some fail, the expense's page opens to add them again (`POST /invoice/receive` returns the
   `expense_id`). Part 3 of expense tracking
 - `0fc7caea` feat: attachments: PDFs and pictures (JPEG, PNG, HEIC) on each expense, up to 10 MB each, shown

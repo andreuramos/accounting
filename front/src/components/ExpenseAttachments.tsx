@@ -41,7 +41,12 @@ export function ExpenseAttachments({ expense }: { expense: ExpenseDetail }) {
   const upload = useUploadAttachments();
   const [uploading, setUploading] = useState(false);
   const transaction: AttachedTo = { direction: 'expense', id: expense.id };
-  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.expense(String(expense.id)) });
+  const refresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.expense(String(expense.id)) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.expenseLists }),
+    ]);
+  };
   const add = async (files: File[]) => {
     setUploading(true);
     try {

@@ -14,5 +14,11 @@ interface AttachmentRepositoryInterface
     /** @return Attachment[] in the order they were uploaded */
     public function findByTransaction(Id $accountId, Id $transactionId): array;
 
+    /**
+     * @param Id[] $transactionIds
+     * @return array<int, int> how many attachments each transaction id has, only those with any
+     */
+    public function countByTransactions(Id $accountId, array $transactionIds): array;
+
     public function delete(Attachment $attachment): void;
 }

@@ -33,6 +33,10 @@ export interface Expense extends Deductibility {
   category: ExpenseCategory | null;
 }
 
+export interface ExpenseListItem extends Expense {
+  attachment_count: number;
+}
+
 export interface ExpenseDetail extends Expense {
   invoice: InvoiceDetail | null;
   attachments: Attachment[];
@@ -44,7 +48,8 @@ export interface ExpenseFilters {
   to: string;
 }
 
-export const getExpenses = ({ from, to }: ExpenseFilters) => requestJson<Expense[]>('expense', { query: { from, to } });
+export const getExpenses = ({ from, to }: ExpenseFilters) =>
+  requestJson<ExpenseListItem[]>('expense', { query: { from, to } });
 
 export const getExpense = (id: string) => requestJson<ExpenseDetail>(`expense/${id}`);
 

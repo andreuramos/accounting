@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { Expense } from '../api/expenses';
+import type { ExpenseListItem } from '../api/expenses';
 import { json, mockApi, renderApp, taxData } from '../test/utils';
 
-const expense = (overrides: Partial<Expense> = {}): Expense => ({
+const expense = (overrides: Partial<ExpenseListItem> = {}): ExpenseListItem => ({
   id: 1,
   amount_cents: 4000,
   description: 'Fair fee',
@@ -13,6 +13,7 @@ const expense = (overrides: Partial<Expense> = {}): Expense => ({
   category: 'fixed',
   deductible: false,
   non_deductible_reason: null,
+  attachment_count: 0,
   ...overrides,
 });
 
@@ -140,6 +141,29 @@ describe('ExpensesPage', () => {
     expect(within(rows[1]).getByText('Production')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Uncategorized')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Category' })).not.toBeInTheDocument();
+  });
+
+  it('marks the expenses that have files with a paperclip', async () => {
+    setUpApi(() => json([expense({ id: 2, description: 'Malt', attachment_count: 2 }), expense()]));
+    renderApp('/expenses');
+
+    await screen.findByText('Malt');
+    const [withFiles, withoutFiles] = bodyRows();
+    expect(within(withFiles).getByRole('img', { name: '2 files' })).toBeInTheDocument();
+    expect(within(withoutFiles).queryByRole('img', { name: /files?$/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the paperclip of an expense changed from the list', async () => {
+    setUpApi(() => json([expense({ deductible: true, attachment_count: 1 })]));
+    renderApp('/expenses');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: 'Change whether it is deductible' }));
+    await user.click(await screen.findByRole('switch', { name: /^Deductible for income tax/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await within(screen.getByRole('table')).findByText('Not deductible')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '1 file' })).toBeInTheDocument();
   });
 
   it('opens the page of an expense from its concept', async () => {

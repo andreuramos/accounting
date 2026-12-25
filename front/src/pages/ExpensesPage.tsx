@@ -14,9 +14,10 @@ import {
   Table,
   Text,
   TextInput,
+  Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { IconPlus, IconReceiptOff, IconSearch } from '@tabler/icons-react';
+import { IconPaperclip, IconPlus, IconReceiptOff, IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -182,7 +183,7 @@ export function ExpensesPage() {
                   </Table.Tr>
                 ))}
               {rows.map((expense) => {
-                const { id, date, description, amount_cents, invoice } = expense;
+                const { id, date, description, amount_cents, invoice, attachment_count } = expense;
                 return (
                   <Table.Tr key={id} onClick={() => navigate(`/expenses/${id}`)} style={{ cursor: 'pointer' }}>
                     <Table.Td>{formatDate(date)}</Table.Td>
@@ -201,14 +202,27 @@ export function ExpensesPage() {
                       )}
                     </Table.Td>
                     <Table.Td>
-                      <Anchor
-                        component={Link}
-                        to={`/expenses/${id}`}
-                        onClick={(event) => event.stopPropagation()}
-                        size="sm"
-                      >
-                        {description}
-                      </Anchor>
+                      <Group gap={6} wrap="nowrap">
+                        <Anchor
+                          component={Link}
+                          to={`/expenses/${id}`}
+                          onClick={(event) => event.stopPropagation()}
+                          size="sm"
+                        >
+                          {description}
+                        </Anchor>
+                        {attachment_count > 0 && (
+                          <Tooltip label={t('expenses.files', { count: attachment_count })}>
+                            <IconPaperclip
+                              size={14}
+                              role="img"
+                              aria-label={t('expenses.files', { count: attachment_count })}
+                              color="var(--mantine-color-dimmed)"
+                              style={{ flexShrink: 0 }}
+                            />
+                          </Tooltip>
+                        )}
+                      </Group>
                     </Table.Td>
                     <Table.Td>
                       <CategoryCell expense={expense} />

@@ -5,6 +5,7 @@ namespace Test\Unit\Application\UseCase;
 use App\Application\UseCase\GetTransactions\GetTransactionsCommand;
 use App\Application\UseCase\GetTransactions\GetTransactionsUseCase;
 use App\Domain\Entities\Transaction;
+use App\Domain\Repository\AttachmentRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceNumber;
@@ -18,9 +19,11 @@ class GetTransactionsUseCaseTest extends TestCase
 {
     use ProphecyTrait;
 
-    public function test_returns_the_account_transactions_of_the_direction(): void
+    public function test_returns_the_account_transactions_of_the_direction_with_their_attachment_count(): void
     {
         $transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
+        $attachmentRepository = $this->prophesize(AttachmentRepositoryInterface::class);
+        $attachmentRepository->countByTransactions(new Id(2), [new Id(123), new Id(122)])->willReturn([123 => 2]);
         $transactionRepository->findByAccount(new Id(2), TransactionDirection::Income, null, null)
             ->shouldBeCalled()
             ->willReturn([
@@ -49,7 +52,7 @@ class GetTransactionsUseCaseTest extends TestCase
                     new \DateTime('2026-11-30'),
                 ),
             ]);
-        $useCase = new GetTransactionsUseCase($transactionRepository->reveal());
+        $useCase = new GetTransactionsUseCase($transactionRepository->reveal(), $attachmentRepository->reveal());
 
         $transactions = $useCase(new GetTransactionsCommand(new Id(2), TransactionDirection::Income));
 
@@ -70,6 +73,7 @@ class GetTransactionsUseCaseTest extends TestCase
             'category' => null,
             'deductible' => null,
             'non_deductible_reason' => null,
+            'attachment_count' => 2,
         ], [
             'id' => 122,
             'account_id' => 2,
@@ -81,6 +85,7 @@ class GetTransactionsUseCaseTest extends TestCase
             'category' => null,
             'deductible' => null,
             'non_deductible_reason' => null,
+            'attachment_count' => 0,
         ]], $transactions);
     }
 
@@ -92,7 +97,9 @@ class GetTransactionsUseCaseTest extends TestCase
         $transactionRepository->findByAccount(new Id(2), TransactionDirection::Expense, $from, $to)
             ->shouldBeCalled()
             ->willReturn([]);
-        $useCase = new GetTransactionsUseCase($transactionRepository->reveal());
+        $attachmentRepository = $this->prophesize(AttachmentRepositoryInterface::class);
+        $attachmentRepository->countByTransactions(new Id(2), [])->willReturn([]);
+        $useCase = new GetTransactionsUseCase($transactionRepository->reveal(), $attachmentRepository->reveal());
 
         $transactions = $useCase(new GetTransactionsCommand(new Id(2), TransactionDirection::Expense, $from, $to));
 
