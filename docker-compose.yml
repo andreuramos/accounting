@@ -41,6 +41,7 @@ services:
         UID: "${UID:-1000}"
     volumes:
       - ./api:/api
+      - attachments:/attachments
     depends_on:
       - mysql
     networks:
@@ -111,3 +112,4 @@ networks:
 
 volumes:
   mysql:
+  attachments:
