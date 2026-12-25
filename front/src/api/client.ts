@@ -46,9 +46,10 @@ function send(path: string, { method = 'GET', body, query, auth = true }: Reques
   });
   const search = params.toString();
   const headers: Record<string, string> = {};
-  const raw = body instanceof Blob;
-  if (raw) headers['Content-Type'] = body.type || 'application/octet-stream';
-  else if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const raw = body instanceof Blob || body instanceof FormData;
+  // FormData gets its multipart Content-Type, with the boundary, from the browser
+  if (body instanceof Blob) headers['Content-Type'] = body.type || 'application/octet-stream';
+  else if (body !== undefined && !raw) headers['Content-Type'] = 'application/json';
   const token = auth ? getSession()?.token : undefined;
   if (token) headers.Authorization = `Bearer ${token}`;
 

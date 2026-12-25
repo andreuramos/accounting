@@ -2,9 +2,11 @@
 
 namespace App\Application\UseCase\GetExpense;
 
+use App\Application\DTO\ExposableAttachment;
 use App\Application\DTO\ExposableInvoice;
 use App\Application\DTO\ExposableTransaction;
 use App\Domain\Exception\ExpenseNotFoundException;
+use App\Domain\Repository\AttachmentRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\TransactionDirection;
@@ -14,11 +16,12 @@ class GetExpenseUseCase
     public function __construct(
         private readonly TransactionRepositoryInterface $transactionRepository,
         private readonly InvoiceAggregateRepositoryInterface $invoiceRepository,
+        private readonly AttachmentRepositoryInterface $attachmentRepository,
     ) {
     }
 
     /**
-     * The expense, with the whole received invoice when it has one.
+     * The expense, with the whole received invoice when it has one, and its attachments.
      *
      * @throws ExpenseNotFoundException when the account has no expense with that id
      */
@@ -35,6 +38,10 @@ class GetExpenseUseCase
         return array_merge(
             ExposableTransaction::from($expense),
             null === $invoice ? [] : ['invoice' => ExposableInvoice::withLines($invoice)],
+            ['attachments' => array_map(
+                ExposableAttachment::from(...),
+                $this->attachmentRepository->findByTransaction($command->accountId, $command->expenseId),
+            )],
         );
     }
 }

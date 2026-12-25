@@ -5,11 +5,13 @@ use App\Application\Auth\AuthTokenGeneratorInterface;
 use App\Application\Service\EventPublisherInterface;
 use App\Application\UseCase\RefreshToken\RefreshTokenGeneratorInterface;
 use App\Domain\Repository\AccountRepositoryInterface;
+use App\Domain\Repository\AttachmentRepositoryInterface;
 use App\Domain\Repository\BusinessRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TaxDataAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
+use App\Domain\Service\AttachmentStorageInterface;
 use App\Domain\Service\FileDeleterInterface;
 use App\Domain\Service\FileReaderInterface;
 use App\Domain\Service\FileSaverInterface;
@@ -18,12 +20,14 @@ use App\Infrastructure\Auth\JWTDecoder;
 use App\Infrastructure\Auth\JWTGenerator;
 use App\Infrastructure\Auth\JWTRefreshTokenGenerator;
 use App\Infrastructure\Repository\MysqlAccountRepository;
+use App\Infrastructure\Repository\MysqlAttachmentRepository;
 use App\Infrastructure\Repository\MysqlBusinessRepository;
 use App\Infrastructure\Repository\MysqlInvoiceAggregateRepository;
 use App\Infrastructure\Repository\MysqlTaxDataAggregateRepository;
 use App\Infrastructure\Repository\MysqlTransactionRepository;
 use App\Infrastructure\Repository\MysqlUserRepository;
 use App\Infrastructure\Service\DompdfInvoiceRenderer;
+use App\Infrastructure\Service\LocalAttachmentStorage;
 use App\Infrastructure\Service\LocalFileDeleter;
 use App\Infrastructure\Service\LocalFileReader;
 use App\Infrastructure\Service\LocalFileSaver;
@@ -33,6 +37,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 return [
     AccountRepositoryInterface::class => DI\get(MysqlAccountRepository::class),
+    AttachmentRepositoryInterface::class => DI\get(MysqlAttachmentRepository::class),
+    AttachmentStorageInterface::class => DI\get(LocalAttachmentStorage::class),
     AuthTokenDecoderInterface::class => DI\get(JWTDecoder::class),
     AuthTokenGeneratorInterface::class => DI\get(JWTGenerator::class),
     BusinessRepositoryInterface::class => DI\get(MysqlBusinessRepository::class),

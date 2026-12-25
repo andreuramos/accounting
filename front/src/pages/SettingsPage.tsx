@@ -16,7 +16,7 @@ import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconInfoCircle } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   deleteLogo,
@@ -34,6 +34,7 @@ import { queryKeys, useAccount, useLogo, useUser } from '../api/queries';
 import { setTaxData, type TaxData, type TaxDataInput } from '../api/user';
 import { PageHeader } from '../components/PageHeader';
 import { QueryError } from '../components/QueryError';
+import { useObjectUrl } from '../lib/useObjectUrl';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -115,18 +116,6 @@ function LogoForm({ logo }: { logo: Blob | null }) {
       </Group>
     </Stack>
   );
-}
-
-function useObjectUrl(blob: Blob | null) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) return setUrl(null);
-    const objectUrl = URL.createObjectURL(blob);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [blob]);
-
-  return url;
 }
 
 function LanguageSection() {

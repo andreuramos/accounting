@@ -20,8 +20,8 @@ export function useUpdateExpense<Change extends Parameters<typeof updateExpense>
       );
       queryClient.setQueryData<ExpenseDetail>(
         queryKeys.expense(String(updated.id)),
-        // the saved expense comes without the invoice lines, which a change never touches
-        (current) => current && { ...updated, invoice: current.invoice },
+        // the saved expense comes without the invoice lines and the files, which a change never touches
+        (current) => current && { ...updated, invoice: current.invoice, attachments: current.attachments },
       );
       onSaved?.();
     },

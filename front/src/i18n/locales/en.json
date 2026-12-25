@@ -110,6 +110,25 @@
     "noMatches": "No expenses match the filters in this period",
     "noMatchesHint": "Clear a filter, or pick another period."
   },
+  "attachments": {
+    "title": "Files",
+    "add": "Add files",
+    "none": "No files yet: add the invoice or ticket, as a PDF or a photo.",
+    "view": "View {{name}}",
+    "download": "Download",
+    "downloadFile": "Download {{name}}",
+    "downloadFailed": "Could not download {{name}}: {{message}}",
+    "cannotShow": "This browser cannot show HEIC pictures: download it to see it",
+    "delete": "Delete",
+    "deleteFile": "Delete {{name}}",
+    "deleteConfirm": "Delete {{name}}?",
+    "deleted": "{{name}} deleted",
+    "deleteFailed": "Could not delete {{name}}: {{message}}",
+    "tooLarge": "{{name}} is larger than 10 MB, the most a file can be",
+    "uploadFailed": "Could not upload {{name}}: {{message}}",
+    "uploaded_one": "{{count}} file added",
+    "uploaded_other": "{{count}} files added"
+  },
   "expense": {
     "back": "Back to expenses",
     "title": "Expense",

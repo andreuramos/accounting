@@ -5,9 +5,11 @@ require_once './vendor/autoload.php';
 use App\Domain\ValueObject\TransactionDirection;
 use App\Infrastructure\Controller\CreateTransactionController;
 use App\Infrastructure\Controller\DeleteAccountLogoController;
+use App\Infrastructure\Controller\DeleteAttachmentController;
 use App\Infrastructure\Controller\EmitInvoiceController;
 use App\Infrastructure\Controller\GetAccountController;
 use App\Infrastructure\Controller\GetAccountLogoController;
+use App\Infrastructure\Controller\GetAttachmentController;
 use App\Infrastructure\Controller\GetBusinessController;
 use App\Infrastructure\Controller\GetBusinessesController;
 use App\Infrastructure\Controller\GetExpenseController;
@@ -29,6 +31,7 @@ use App\Infrastructure\Controller\UpdateBusinessController;
 use App\Infrastructure\Controller\UpdateExpenseController;
 use App\Infrastructure\Controller\UpdateInvoiceController;
 use App\Infrastructure\Controller\UploadAccountLogoController;
+use App\Infrastructure\Controller\UploadAttachmentController;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
@@ -87,6 +90,21 @@ $routes = [
         'path' => '/expense/{id<\d+>}',
         'controller' => UpdateExpenseController::class,
         'method' => 'PATCH',
+    ], [
+        'path' => '/expense/{id<\d+>}/attachment',
+        'controller' => UploadAttachmentController::class,
+        'method' => 'POST',
+        'defaults' => ['direction' => TransactionDirection::Expense->value],
+    ], [
+        'path' => '/expense/{id<\d+>}/attachment/{attachmentId<\d+>}',
+        'controller' => GetAttachmentController::class,
+        'method' => 'GET',
+        'defaults' => ['direction' => TransactionDirection::Expense->value],
+    ], [
+        'path' => '/expense/{id<\d+>}/attachment/{attachmentId<\d+>}',
+        'controller' => DeleteAttachmentController::class,
+        'method' => 'DELETE',
+        'defaults' => ['direction' => TransactionDirection::Expense->value],
     ], [
         'path' => '/form/303',
         'controller' => Manual303FormController::class,

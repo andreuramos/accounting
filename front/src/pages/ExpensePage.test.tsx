@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { Attachment } from '../api/attachments';
 import type { Expense, ExpenseDetail } from '../api/expenses';
 import type { InvoiceDetail } from '../api/invoices';
 import { invoice, json, mockApi, renderApp, taxData } from '../test/utils';
@@ -43,6 +44,7 @@ const expense = (overrides: Partial<ExpenseDetail> = {}): ExpenseDetail => ({
   description: 'Malt for batch 12',
   date: '2026-12-02',
   invoice: receivedInvoice,
+  attachments: [],
   category: 'production',
   deductible: true,
   non_deductible_reason: null,
@@ -52,14 +54,20 @@ const expense = (overrides: Partial<ExpenseDetail> = {}): ExpenseDetail => ({
 function setUpApi(
   getExpense: () => Response,
   patchExpense: (body: unknown) => Response = (body) => json({ ...expense(), ...(body as object) }),
+  routes: Parameters<typeof mockApi>[0] = {},
 ) {
   return mockApi({
     'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
     'GET expense': () => json([expense()]),
     'GET expense/2': getExpense,
     'PATCH expense/2': ({ body }) => patchExpense(body),
+    ...routes,
   });
 }
+
+const pdf: Attachment = { id: 31, filename: 'F-233.pdf', mime_type: 'application/pdf', size_bytes: 52_000 };
+const photo: Attachment = { id: 32, filename: 'ticket.jpg', mime_type: 'image/jpeg', size_bytes: 2_400_000 };
+const fileResponse = (type: string) => new Response('file', { headers: { 'Content-Type': type } });
 
 describe('ExpensePage', () => {
   it('is reached from the expenses list and shows the expense with its invoice', async () => {
@@ -98,9 +106,10 @@ describe('ExpensePage', () => {
 
   it('keeps the invoice lines after changing the category', async () => {
     const { lines, ...summary } = receivedInvoice;
-    const savedWithoutLines: Expense = { ...expense(), category: 'material', invoice: summary };
+    const { attachments, ...shown } = expense({ attachments: [pdf] });
+    const savedWithoutLines: Expense = { ...shown, category: 'material', invoice: summary };
     setUpApi(
-      () => json(expense()),
+      () => json(expense({ attachments })),
       () => json(savedWithoutLines),
     );
     renderApp('/expenses/2');
@@ -112,6 +121,7 @@ describe('ExpensePage', () => {
 
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Category' })).toHaveValue('Material'));
     expect(screen.getByText('Pale malt')).toBeInTheDocument();
+    expect(screen.getByText('F-233.pdf')).toBeInTheDocument();
   });
 
   it('shows an expense without an invoice, and why it is not deductible', async () => {
@@ -173,5 +183,103 @@ describe('ExpensePage', () => {
     renderApp('/expenses/2');
 
     expect(await screen.findByText('This expense does not exist, or it is not one of yours.')).toBeInTheDocument();
+  });
+});
+
+describe('ExpensePage files', () => {
+  it('shows the pictures and offers the PDFs to download', async () => {
+    const calls = setUpApi(() => json(expense({ attachments: [pdf, photo] })), undefined, {
+      'GET expense/2/attachment/31': () => fileResponse('application/pdf'),
+      'GET expense/2/attachment/32': () => fileResponse('image/jpeg'),
+    });
+    renderApp('/expenses/2');
+
+    expect(await screen.findByRole('img', { name: 'ticket.jpg' })).toHaveAttribute('src', 'blob:preview');
+    expect(screen.getByText('F-233.pdf')).toBeInTheDocument();
+    expect(screen.getByText('50.8 kB')).toBeInTheDocument();
+    expect(screen.getByText('2.3 MB')).toBeInTheDocument();
+    expect(calls.some((c) => c.path === 'expense/2/attachment/31')).toBe(false);
+
+    await userEvent.setup({ delay: null }).click(screen.getByRole('button', { name: 'Download F-233.pdf' }));
+    await waitFor(() => expect(calls.some((c) => c.path === 'expense/2/attachment/31')).toBe(true));
+  });
+
+  it('says when the expense has no files', async () => {
+    setUpApi(() => json(expense()));
+    renderApp('/expenses/2');
+
+    expect(
+      await screen.findByText('No files yet: add the invoice or ticket, as a PDF or a photo.'),
+    ).toBeInTheDocument();
+  });
+
+  it('uploads the picked files and shows them', async () => {
+    let attachments: Attachment[] = [];
+    const calls = setUpApi(() => json(expense({ attachments })), undefined, {
+      'POST expense/2/attachment': ({ body }) => {
+        const file = (body as FormData).get('file') as File;
+        const uploaded: Attachment = {
+          id: 40 + attachments.length,
+          filename: file.name,
+          mime_type: 'application/pdf',
+          size_bytes: 9,
+        };
+        attachments = [...attachments, uploaded];
+        return json(uploaded, 201);
+      },
+    });
+    renderApp('/expenses/2');
+    const user = userEvent.setup({ delay: null });
+
+    await screen.findByRole('button', { name: 'Add files' });
+    await user.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, [
+      new File(['%PDF'], 'invoice.pdf', { type: 'application/pdf' }),
+      new File(['%PDF'], 'delivery note.pdf', { type: 'application/pdf' }),
+    ]);
+
+    expect(await screen.findByText('2 files added')).toBeInTheDocument();
+    expect(await screen.findByText('delivery note.pdf')).toBeInTheDocument();
+    expect(screen.getByText('invoice.pdf')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2);
+  });
+
+  it('deletes a file once confirmed', async () => {
+    let attachments = [pdf, photo];
+    const calls = setUpApi(() => json(expense({ attachments })), undefined, {
+      'GET expense/2/attachment/32': () => fileResponse('image/jpeg'),
+      'DELETE expense/2/attachment/31': () => {
+        attachments = [photo];
+        return json([]);
+      },
+    });
+    renderApp('/expenses/2');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: 'Delete F-233.pdf' }));
+    expect(await screen.findByText('Delete F-233.pdf?')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByText('F-233.pdf deleted')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete F-233.pdf' })).not.toBeInTheDocument());
+    expect(screen.getByText('ticket.jpg')).toBeInTheDocument();
+  });
+
+  it('says why a file could not be uploaded', async () => {
+    setUpApi(() => json(expense()), undefined, {
+      'POST expense/2/attachment': () => json({ error: 'file: must be a PDF, JPEG, PNG or HEIC file' }, 400),
+    });
+    renderApp('/expenses/2');
+    const user = userEvent.setup({ delay: null });
+
+    await screen.findByRole('button', { name: 'Add files' });
+    await user.upload(
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(['x'], 'scan.pdf', { type: 'application/pdf' }),
+    );
+
+    expect(
+      await screen.findByText('Could not upload scan.pdf: file: must be a PDF, JPEG, PNG or HEIC file'),
+    ).toBeInTheDocument();
   });
 });

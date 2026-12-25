@@ -4,14 +4,17 @@ namespace Test\Unit\Application\UseCase;
 
 use App\Application\UseCase\GetExpense\GetExpenseCommand;
 use App\Application\UseCase\GetExpense\GetExpenseUseCase;
+use App\Domain\Entities\Attachment;
 use App\Domain\Entities\Invoice;
 use App\Domain\Entities\InvoiceAggregate;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Entities\Transaction;
 use App\Domain\Exception\ExpenseNotFoundException;
+use App\Domain\Repository\AttachmentRepositoryInterface;
 use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
+use App\Domain\ValueObject\AttachmentType;
 use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceLine;
@@ -29,11 +32,14 @@ class GetExpenseUseCaseTest extends TestCase
 
     private $transactionRepository;
     private $invoiceRepository;
+    private $attachmentRepository;
 
     public function setUp(): void
     {
         $this->transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
         $this->invoiceRepository = $this->prophesize(InvoiceAggregateRepositoryInterface::class);
+        $this->attachmentRepository = $this->prophesize(AttachmentRepositoryInterface::class);
+        $this->attachmentRepository->findByTransaction(new Id(2), new Id(7))->willReturn([]);
     }
 
     public function test_returns_the_expense_of_the_account(): void
@@ -47,6 +53,23 @@ class GetExpenseUseCaseTest extends TestCase
         $this->assertSame('Rent', $expense['description']);
         $this->assertSame('fixed', $expense['category']);
         $this->assertNull($expense['invoice']);
+        $this->assertSame([], $expense['attachments']);
+    }
+
+    public function test_lists_the_attachments_of_the_expense(): void
+    {
+        $this->transactionRepository->findById(new Id(2), new Id(7))
+            ->willReturn($this->transaction(TransactionDirection::Expense));
+        $this->attachmentRepository->findByTransaction(new Id(2), new Id(7))->willReturn([
+            new Attachment(new Id(31), new Id(2), new Id(7), 'ticket.jpg', AttachmentType::Jpeg, 2048),
+        ]);
+
+        $expense = $this->buildUseCase()(new GetExpenseCommand(new Id(2), new Id(7)));
+
+        $this->assertSame(
+            [['id' => 31, 'filename' => 'ticket.jpg', 'mime_type' => 'image/jpeg', 'size_bytes' => 2048]],
+            $expense['attachments'],
+        );
     }
 
     public function test_returns_the_whole_received_invoice_with_its_lines(): void
@@ -116,6 +139,10 @@ class GetExpenseUseCaseTest extends TestCase
 
     private function buildUseCase(): GetExpenseUseCase
     {
-        return new GetExpenseUseCase($this->transactionRepository->reveal(), $this->invoiceRepository->reveal());
+        return new GetExpenseUseCase(
+            $this->transactionRepository->reveal(),
+            $this->invoiceRepository->reveal(),
+            $this->attachmentRepository->reveal(),
+        );
     }
 }

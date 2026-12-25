@@ -16,6 +16,8 @@ export const queryKeys = {
   expenseList: (filters: ExpenseFilters) => ['expenses', 'list', filters] as const,
   expenseLists: ['expenses', 'list'] as const,
   expense: (id: string) => ['expenses', 'detail', id] as const,
+  // apart from expenses: invalidating those must not download every file again
+  attachment: (transactionId: number, attachmentId: number) => ['attachments', transactionId, attachmentId] as const,
   invoices: (filters: InvoiceFilters) => ['invoices', 'list', filters] as const,
   invoiceLists: ['invoices', 'list'] as const,
   allInvoices: ['invoices'] as const,

@@ -7,6 +7,7 @@ import { ApiError } from '../api/client';
 import type { Expense, ExpenseCategory } from '../api/expenses';
 import { useExpense } from '../api/queries';
 import { useUpdateExpense } from '../api/useUpdateExpense';
+import { ExpenseAttachments } from '../components/ExpenseAttachments';
 import { ExpenseCategorySelect } from '../components/ExpenseCategorySelect';
 import { InvoiceLinesTable } from '../components/InvoiceLinesTable';
 import { PageHeader } from '../components/PageHeader';
@@ -99,6 +100,8 @@ export function ExpensePage() {
           <Paper withBorder radius="md" p="lg">
             <CategoryField expense={expense.data} />
           </Paper>
+
+          <ExpenseAttachments expense={expense.data} />
 
           {expense.data.invoice && <InvoiceLinesTable invoice={expense.data.invoice} />}
         </Stack>

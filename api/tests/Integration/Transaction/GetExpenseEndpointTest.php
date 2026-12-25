@@ -73,7 +73,9 @@ class GetExpenseEndpointTest extends EndpointTest
         $response = $this->client->get("expense/$id", ['headers' => $this->headers()]);
 
         $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertNull(json_decode((string) $response->getBody(), true)['invoice']);
+        $expense = json_decode((string) $response->getBody(), true);
+        $this->assertNull($expense['invoice']);
+        $this->assertSame([], $expense['attachments']);
     }
 
     public function test_an_income_is_not_found(): void

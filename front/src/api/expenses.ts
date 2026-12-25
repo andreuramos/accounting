@@ -1,4 +1,5 @@
 import { requestJson } from './client';
+import type { Attachment } from './attachments';
 import type { InvoiceDetail } from './invoices';
 
 export const EXPENSE_CATEGORIES = ['production', 'fixed', 'material', 'research_innovation'] as const;
@@ -34,6 +35,7 @@ export interface Expense extends Deductibility {
 
 export interface ExpenseDetail extends Expense {
   invoice: InvoiceDetail | null;
+  attachments: Attachment[];
 }
 
 /** from and to: YYYY-MM-DD, both inclusive */

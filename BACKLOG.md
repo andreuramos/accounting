@@ -20,8 +20,7 @@ Most important first within each section. Each item: what and why, then open que
     changed, with the lines of its invoice and a link to its supplier. The list shows one period
     at a time with its totals, and filters it by supplier, category, deductible or not, and a
     search by concept.
-    No attachments yet. The only upload is the account logo (`Logo`: raw body, 1 MB limit, PNG
-    or JPEG checked from the content, saved with `LocalFileSaver`), a pattern part 3 can follow.
+    Each expense has its files (attachments): PDFs and pictures, added from its page.
   Proposal, data model:
   - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
     lines, so a received invoice gets the same detail page and line handling as an emitted one.
@@ -45,17 +44,23 @@ Most important first within each section. Each item: what and why, then open que
      deductible flag is part 6, and capital goods (bienes de inversión) are left to form 303,
      the only one that needs them. Picking the supplier from previous ones is the frontend's (part 4). The withholding
      of a professional's invoice comes with the withholding item.
-  3. **Attachments:** upload a PDF or a picture (JPEG, PNG, and HEIC, which iPhones use) to an
-     expense or received invoice. Stored outside the web root, size limit, type checked from the
-     content and not from the name, served only to its account. Pictures shown on the page, PDFs
-     downloaded.
+  3. **Attachments:** done: PDFs and pictures (JPEG, PNG, and HEIC, which iPhones use) on an
+     expense, with or without an invoice (a received invoice has one expense, which holds them).
+     Several per expense, each deleted on its own; up to 10 MB each; the type checked from the
+     content, not the name. Stored in the `attachments` Docker volume as `<account>/<id>`, outside
+     `api/`, and served only to its account (`/expense/{id}/attachment/{attachmentId}`). They
+     belong to a transaction, not only to expenses: incomes take them once they have routes of
+     their own (`/income/{id}/attachment`, the route only sets the direction). Pictures
+     shown on the expense's page, PDFs downloaded; HEIC is stored as it is and shown only where
+     the browser can (Safari), downloaded elsewhere. Added from the expense's page; the new
+     expense forms take them next (decided 2026-12-24).
   4. **Frontend:** done: the expenses list with its filters, the form without invoice and the
      form with a received invoice, and a detail page (`GET /expense/{id}`) where the category is
      changed. Filters: the period (year and quarter, sent as `from` and `to` to `GET /expense`,
      current quarter by default), then supplier, category (or uncategorized), deductible or not,
      and a search by concept ignoring case and accents, applied to the period's expenses in the
      browser. No paid or due filter, and none for with or without an invoice (decided
-     2026-12-21). Left: the file on the detail page (part 3).
+     2026-12-21). The files on the detail page come with part 3.
   5. **Categories:** done: every expense has one, required (decided 2026-12-19):
      - Production: production costs, which scale with sales volume (malt, hops, bottles).
      - Fixed: costs that do not scale at all (rent, insurance, fees).
@@ -219,6 +224,25 @@ Most important first within each section. Each item: what and why, then open que
   - How many last invoices: 5, or 10?
   - For a supplier, the same from received invoices (spent this year, all time, …), or nothing
     for now?
+
+- **Emitted invoice PDFs stored as attachments.** Size: medium. Asked 2026-12-24. A received
+  invoice's PDF is an attachment of its expense; the PDF of an emitted invoice is the same kind of
+  file, but the worker writes it to `FILE_DIRECTORY` (`api/tmp/<account>-<number>.pdf`, 146 files
+  in dev) and `GET /invoice/{number}/pdf` reads it from there. Instead: the worker saves it as an
+  attachment of the invoice's income (emitting creates one), and the endpoint serves that
+  attachment, still answering 409 until it is rendered. Also takes the PDFs out of `api/` (see
+  the `ops/prod.conf` item in *Later*). Needs: incomes taking attachments (the code already
+  works on transactions; only routes are missing), and a one-off command that moves the existing
+  files into the attachments volume with their rows, and is safe to run twice.
+  A new render replaces the existing PDF instead of adding another (decided 2026-12-25), so the
+  rendered PDF has to be told apart from uploaded files (e.g. a `source` column, rendered or
+  uploaded).
+  The account logo and other documents that belong to no transaction are a different thing and
+  stay out of this (decided 2026-12-25): handled on their own, reusing what fits (type checked
+  from the content, the storage) once that is evaluated.
+  Open questions:
+  - The rendered PDF kept from being deleted on the page, since nothing would render it again?
+  - Its name: `<number>.pdf` as today's download, or the custom filename item?
 
 ## Later
 
@@ -443,6 +467,8 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: attachments: PDFs and pictures (JPEG, PNG, HEIC) on each expense, up to 10 MB each, shown
+  or downloaded, added and deleted on its page. Part 3 of expense tracking
 - `65ac65f2` feat: the expense page shows the lines of its received invoice with its totals (`GET /expense/{id}`
   returns the whole invoice), and links its supplier to the business page; the invoice page links
   its customer the same way (`counterparty_id` on invoices). Asked 2026-12-24

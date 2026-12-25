@@ -7,6 +7,7 @@ use App\Infrastructure\Auth\JWTDecoder;
 use App\Infrastructure\Auth\JWTGenerator;
 use App\Infrastructure\Auth\JWTRefreshTokenGenerator;
 use App\Infrastructure\Environment;
+use App\Infrastructure\Service\LocalAttachmentStorage;
 use App\Infrastructure\Service\LocalFileDeleter;
 use App\Infrastructure\Service\LocalFileReader;
 use App\Infrastructure\Service\LocalFileSaver;
@@ -37,6 +38,10 @@ return [
     JWTRefreshTokenGenerator::class => new JWTRefreshTokenGenerator(
         env('JWT_SIGNATURE_KEY'),
         env('JWT_REFRESH_TTL')
+    ),
+    // a Docker volume outside api/, which nginx serves in ops/prod.conf
+    LocalAttachmentStorage::class => new LocalAttachmentStorage(
+        getenv('ATTACHMENT_DIRECTORY') ?: '/attachments'
     ),
     LocalFileSaver::class => new LocalFileSaver(
         env('FILE_DIRECTORY')

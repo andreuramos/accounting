@@ -153,7 +153,7 @@ describe('ExpensesPage', () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
       'GET expense': () => json([expense({ id: 2, description: 'Malt' })]),
-      'GET expense/2': () => json(expense({ id: 2, description: 'Malt' })),
+      'GET expense/2': () => json({ ...expense({ id: 2, description: 'Malt' }), attachments: [] }),
     });
     renderApp('/expenses');
 
