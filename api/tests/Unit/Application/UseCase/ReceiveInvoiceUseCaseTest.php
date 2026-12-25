@@ -211,9 +211,12 @@ class ReceiveInvoiceUseCaseTest extends TestCase
                     && $transaction->category === ExpenseCategory::Production
                     && $transaction->deductibility == new Deductibility(true)
             ))
-            ->shouldBeCalled();
+            ->shouldBeCalled()
+            ->willReturn(new Id(7));
 
-        $this->buildUseCase()($this->command);
+        $expenseId = $this->buildUseCase()($this->command);
+
+        $this->assertEquals(new Id(7), $expenseId);
     }
 
     public function test_the_expense_is_deductible_or_not_as_given(): void
@@ -223,7 +226,8 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             ->save(Argument::that(
                 fn (Transaction $transaction) => $transaction->deductibility == new Deductibility(false, 'Personal use')
             ))
-            ->shouldBeCalled();
+            ->shouldBeCalled()
+            ->willReturn(new Id(7));
         $command = new ReceiveInvoiceCommand(
             $this->user,
             "Brewery",

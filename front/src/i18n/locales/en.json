@@ -114,6 +114,9 @@
     "title": "Files",
     "add": "Add files",
     "none": "No files yet: add the invoice or ticket, as a PDF or a photo.",
+    "files": "Files",
+    "filesHint": "The invoice or ticket: PDF, JPEG, PNG or HEIC, up to 10 MB each",
+    "filesPlaceholder": "Pick files",
     "view": "View {{name}}",
     "download": "Download",
     "downloadFile": "Download {{name}}",
@@ -127,7 +130,8 @@
     "tooLarge": "{{name}} is larger than 10 MB, the most a file can be",
     "uploadFailed": "Could not upload {{name}}: {{message}}",
     "uploaded_one": "{{count}} file added",
-    "uploaded_other": "{{count}} files added"
+    "uploaded_other": "{{count}} files added",
+    "addMissing": "Add the files that are missing from the expense's page"
   },
   "expense": {
     "back": "Back to expenses",

@@ -17,11 +17,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowLeft, IconInfoCircle } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { createExpense, type ExpenseCategory, type ExpenseInput } from '../api/expenses';
 import { queryKeys } from '../api/queries';
 import { DeductibilityFields, type DeductibilityValues, toDeductibility } from '../components/DeductibilityFields';
 import { ExpenseCategorySelect } from '../components/ExpenseCategorySelect';
+import { NewExpenseFilesInput, useFinishNewExpense } from '../components/NewExpenseFiles';
 import { PageHeader } from '../components/PageHeader';
 import { ReceivedInvoiceForm } from '../components/ReceivedInvoiceForm';
 import { eurosToCents } from '../lib/money';
@@ -74,8 +75,9 @@ export function NewExpensePage() {
 
 function ExpenseWithoutInvoiceForm() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [files, setFiles] = useState<File[]>([]);
+  const finish = useFinishNewExpense();
   const form = useForm<FormValues>({
     initialValues: {
       description: '',
@@ -94,10 +96,10 @@ function ExpenseWithoutInvoiceForm() {
   });
   const mutation = useMutation({
     mutationFn: createExpense,
-    onSuccess: async () => {
+    onSuccess: async ({ id }) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.expenses });
       notifications.show({ color: 'green', message: t('newExpense.saved') });
-      navigate('/expenses');
+      await finish(id, files);
     },
   });
 
@@ -137,6 +139,7 @@ function ExpenseWithoutInvoiceForm() {
               value={form.values}
               onChange={({ deductible, nonDeductibleReason }) => form.setValues({ deductible, nonDeductibleReason })}
             />
+            <NewExpenseFilesInput value={files} onChange={setFiles} />
           </Stack>
         </Paper>
         <Group justify="flex-end">

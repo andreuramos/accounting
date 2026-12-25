@@ -106,7 +106,7 @@ export const emitInvoice = (invoice: EmitInvoiceInput) =>
   requestJson<{ invoice_number: string }>('invoice', { method: 'POST', body: invoice });
 
 export const receiveInvoice = (invoice: ReceiveInvoiceInput) =>
-  request('invoice/receive', { method: 'POST', body: invoice });
+  requestJson<{ expense_id: number }>('invoice/receive', { method: 'POST', body: invoice });
 
 export async function getInvoicePdf(invoiceNumber: string): Promise<Blob> {
   const response = await request(`${invoicePath(invoiceNumber)}/pdf`);

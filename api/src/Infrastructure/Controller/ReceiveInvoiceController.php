@@ -7,6 +7,7 @@ use App\Application\UseCase\ReceiveInvoice\ReceiveInvoiceUseCase;
 use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\Exception\MissingMandatoryParameterException;
 use App\Domain\Repository\UserRepositoryInterface;
+use App\Domain\ValueObject\Id;
 use App\Infrastructure\ApiResponse;
 use App\Infrastructure\Auth\JWTDecoder;
 use App\Infrastructure\Validation\InvoiceLinesValidator;
@@ -38,15 +39,15 @@ class ReceiveInvoiceController extends AuthorizedController
 
         try {
             InvoiceLinesValidator::guard($requestContent['lines']);
-            $this->receive($requestContent);
+            $expenseId = $this->receive($requestContent);
         } catch (InvalidArgumentException $exception) {
             return new ApiResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
         }
 
-        return new ApiResponse([], 201);
+        return new ApiResponse(['expense_id' => $expenseId->getInt()], 201);
     }
 
-    private function receive(array $requestContent): void
+    private function receive(array $requestContent): Id
     {
         $command = new ReceiveInvoiceCommand(
             $this->authUser,
@@ -63,7 +64,7 @@ class ReceiveInvoiceController extends AuthorizedController
             RequestValidator::nullableDate('paid_on', $requestContent['paid_on'] ?? null),
             RequestValidator::optionalDeductibility($requestContent),
         );
-        ($this->useCase)($command);
+        return ($this->useCase)($command);
     }
 
     protected function guardMandatoryParameters(?array $content): void

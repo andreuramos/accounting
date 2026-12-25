@@ -20,7 +20,8 @@ Most important first within each section. Each item: what and why, then open que
     changed, with the lines of its invoice and a link to its supplier. The list shows one period
     at a time with its totals, and filters it by supplier, category, deductible or not, and a
     search by concept.
-    Each expense has its files (attachments): PDFs and pictures, added from its page.
+    Each expense has its files (attachments): PDFs and pictures, added from its page or the new
+    expense forms.
   Proposal, data model:
   - Keep invoices as they are: emitted and received invoices both live in `invoice` with their
     lines, so a received invoice gets the same detail page and line handling as an emitted one.
@@ -52,8 +53,8 @@ Most important first within each section. Each item: what and why, then open que
      belong to a transaction, not only to expenses: incomes take them once they have routes of
      their own (`/income/{id}/attachment`, the route only sets the direction). Pictures
      shown on the expense's page, PDFs downloaded; HEIC is stored as it is and shown only where
-     the browser can (Safari), downloaded elsewhere. Added from the expense's page; the new
-     expense forms take them next (decided 2026-12-24).
+     the browser can (Safari), downloaded elsewhere. Added from the expense's page and from both
+     new expense forms, uploaded right after the expense is saved (decided 2026-12-24).
   4. **Frontend:** done: the expenses list with its filters, the form without invoice and the
      form with a received invoice, and a detail page (`GET /expense/{id}`) where the category is
      changed. Filters: the period (year and quarter, sent as `from` and `to` to `GET /expense`,
@@ -467,7 +468,10 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: attachments: PDFs and pictures (JPEG, PNG, HEIC) on each expense, up to 10 MB each, shown
+- feat: files picked in both new expense forms, uploaded right after the expense is saved; when
+  some fail, the expense's page opens to add them again (`POST /invoice/receive` returns the
+  `expense_id`). Part 3 of expense tracking
+- `0fc7caea` feat: attachments: PDFs and pictures (JPEG, PNG, HEIC) on each expense, up to 10 MB each, shown
   or downloaded, added and deleted on its page. Part 3 of expense tracking
 - `65ac65f2` feat: the expense page shows the lines of its received invoice with its totals (`GET /expense/{id}`
   returns the whole invoice), and links its supplier to the business page; the invoice page links

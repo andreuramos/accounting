@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -14,14 +14,28 @@ async function openWithoutInvoice(user: UserEvent) {
   await user.click(await screen.findByRole('radio', { name: 'Without an invoice' }));
 }
 
-function setUpApi({ postExpense = () => json({ id: 7 }) } = {}) {
+function setUpApi({
+  postExpense = () => json({ id: 7 }),
+  routes = {},
+}: { postExpense?: () => Response; routes?: Parameters<typeof mockApi>[0] } = {}) {
   return mockApi({
     'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
     'GET business': () => json([]),
     'GET expense': () => json([]),
     'POST expense': postExpense,
+    ...routes,
   });
 }
+
+const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+const uploadedNames = (calls: ReturnType<typeof mockApi>, expenseId: number) =>
+  calls
+    .filter((c) => c.method === 'POST' && c.path === `expense/${expenseId}/attachment`)
+    .map((c) => ((c.body as FormData).get('file') as File).name);
+
+const attachment = (id: number, filename: string) =>
+  json({ id, filename, mime_type: 'application/pdf', size_bytes: 120 }, 201);
 
 describe('NewExpensePage', () => {
   it('is reached from the expenses list and saves the expense in cents, dated today by default', async () => {
@@ -122,17 +136,94 @@ describe('NewExpensePage', () => {
   });
 });
 
+describe('NewExpensePage files', () => {
+  async function fillExpense(user: UserEvent) {
+    await openWithoutInvoice(user);
+    await user.type(await screen.findByRole('textbox', { name: /^Concept/ }), 'Fair fee');
+    await user.type(screen.getByRole('textbox', { name: /^Amount paid/ }), '40');
+    await pickCategory(user, /^Fixed/);
+  }
+
+  it('uploads the picked files once the expense is saved, one by one', async () => {
+    const calls = setUpApi({ routes: { 'POST expense/7/attachment': () => attachment(1, 'ticket.pdf') } });
+    renderApp('/expenses/new');
+    const user = userEvent.setup({ delay: null });
+    await fillExpense(user);
+
+    await user.upload(fileInput(), [
+      new File(['%PDF-1.4'], 'ticket.pdf', { type: 'application/pdf' }),
+      new File(['jpeg'], 'photo.jpg', { type: 'image/jpeg' }),
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+
+    await screen.findByRole('heading', { name: 'Expenses' });
+    expect(uploadedNames(calls, 7)).toEqual(['ticket.pdf', 'photo.jpg']);
+    const saved = calls.findIndex((c) => c.method === 'POST' && c.path === 'expense');
+    const firstUpload = calls.findIndex((c) => c.path === 'expense/7/attachment');
+    expect(saved).toBeLessThan(firstUpload);
+  });
+
+  it('opens the saved expense when a file could not be uploaded, to add it there', async () => {
+    setUpApi({
+      routes: {
+        'POST expense/7/attachment': () => json({ error: 'file: must be a PDF, JPEG, PNG or HEIC file' }, 400),
+        'GET expense/7': () =>
+          json({
+            id: 7,
+            amount_cents: 4000,
+            description: 'Fair fee',
+            date: '2026-12-03',
+            invoice: null,
+            attachments: [],
+            category: 'fixed',
+            deductible: false,
+            non_deductible_reason: null,
+          }),
+      },
+    });
+    renderApp('/expenses/new');
+    const user = userEvent.setup({ delay: null });
+    await fillExpense(user);
+
+    await user.upload(fileInput(), new File(['x'], 'scan.pdf', { type: 'application/pdf' }));
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+
+    expect(await screen.findByRole('heading', { name: 'Fair fee' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Could not upload scan.pdf: file: must be a PDF, JPEG, PNG or HEIC file'),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Add the files that are missing from the expense's page")).toBeInTheDocument();
+  });
+
+  it('does not send a file over 10 MB', async () => {
+    const calls = setUpApi({ routes: { 'POST expense/7/attachment': () => attachment(1, 'small.pdf') } });
+    renderApp('/expenses/new');
+    const user = userEvent.setup({ delay: null });
+    await fillExpense(user);
+    const big = new File(['x'], 'big.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
+
+    await user.upload(fileInput(), [big, new File(['x'], 'small.pdf', { type: 'application/pdf' })]);
+    await user.click(screen.getByRole('button', { name: 'Save expense' }));
+
+    expect(await screen.findByText('big.pdf is larger than 10 MB, the most a file can be')).toBeInTheDocument();
+    await waitFor(() => expect(uploadedNames(calls, 7)).toEqual(['small.pdf']));
+  });
+});
+
 describe('NewExpensePage with an invoice', () => {
   function setUpInvoiceApi({
     taxDataSet = true,
-    postInvoice = () => json([], 201),
-  }: { taxDataSet?: boolean; postInvoice?: () => Response } = {}) {
+    postInvoice = () => json({ expense_id: 9 }, 201),
+    routes = {},
+  }: { taxDataSet?: boolean; postInvoice?: () => Response; routes?: Parameters<typeof mockApi>[0] } = {}) {
     return mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxDataSet ? taxData : null }),
       'GET business': () =>
         json([business({ id: 8, name: 'Sullerica', tax_name: 'Sullerica SL', tax_number: 'B07654654' })]),
       'GET expense': () => json([]),
       'POST invoice/receive': postInvoice,
+      ...routes,
     });
   }
 
@@ -182,6 +273,24 @@ describe('NewExpensePage with an invoice', () => {
       non_deductible_reason: null,
     });
     expect(await screen.findByText('Invoice F-233 from Sullerica saved')).toBeInTheDocument();
+  });
+
+  it('uploads the picked files to the expense of the invoice once it is saved', async () => {
+    const calls = setUpInvoiceApi({ routes: { 'POST expense/9/attachment': () => attachment(1, 'F-233.pdf') } });
+    const user = await openInvoiceForm();
+
+    await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
+    await user.click(await screen.findByRole('option', { name: /Sullerica SL/ }));
+    await user.type(screen.getByRole('textbox', { name: /^Invoice number/ }), 'F-233');
+    await user.type(screen.getByRole('textbox', { name: 'Concept' }), 'Malt');
+    await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '250');
+    await user.type(screen.getByRole('textbox', { name: /^Expense concept/ }), 'Malt for batch 12');
+    await pickCategory(user, /^Production/);
+    await user.upload(fileInput(), new File(['%PDF-1.4'], 'F-233.pdf', { type: 'application/pdf' }));
+    await user.click(screen.getByRole('button', { name: 'Save invoice' }));
+
+    await screen.findByRole('heading', { name: 'Expenses' });
+    expect(uploadedNames(calls, 9)).toEqual(['F-233.pdf']);
   });
 
   it('saves the invoice of a new supplier, unpaid and not deductible', async () => {

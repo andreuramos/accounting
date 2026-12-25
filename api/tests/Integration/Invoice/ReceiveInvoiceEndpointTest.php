@@ -42,6 +42,11 @@ class ReceiveInvoiceEndpointTest extends EndpointTest
         ]);
         
         self::assertEquals(201, $response->getStatusCode());
+        $expenseId = json_decode((string) $response->getBody(), true)['expense_id'];
+        $expense = $this->client->get("expense/$expenseId", [
+            'headers' => ['Authorization' => 'Bearer ' . $this->authToken],
+        ]);
+        self::assertEquals('20230000232', json_decode((string) $expense->getBody(), true)['invoice']['invoice_number']);
         $this->deleteInvoice('20230000232');
     }
     

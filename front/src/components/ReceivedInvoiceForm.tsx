@@ -3,8 +3,9 @@ import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { Business } from '../api/businesses';
 import type { ExpenseCategory } from '../api/expenses';
 import { receiveInvoice, type ReceiveInvoiceInput } from '../api/invoices';
@@ -12,6 +13,7 @@ import { queryKeys, useBusinesses, useUser } from '../api/queries';
 import { toIsoDate } from '../lib/periods';
 import { DeductibilityFields, type DeductibilityValues, toDeductibility } from './DeductibilityFields';
 import { ExpenseCategorySelect } from './ExpenseCategorySelect';
+import { NewExpenseFilesInput, useFinishNewExpense } from './NewExpenseFiles';
 import {
   emptyLine,
   InvoiceLinesEditor,
@@ -55,8 +57,9 @@ const toReceiveInvoiceInput = (values: FormValues): ReceiveInvoiceInput => ({
 /** A received invoice, saved with its expense. */
 export function ReceivedInvoiceForm() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [files, setFiles] = useState<File[]>([]);
+  const finish = useFinishNewExpense();
   const user = useUser();
   const businesses = useBusinesses().data ?? noBusinesses;
 
@@ -95,7 +98,7 @@ export function ReceivedInvoiceForm() {
 
   const mutation = useMutation({
     mutationFn: receiveInvoice,
-    onSuccess: async (_response, invoice) => {
+    onSuccess: async ({ expense_id }, invoice) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.expenses }),
         queryClient.invalidateQueries({ queryKey: queryKeys.allInvoices }),
@@ -106,7 +109,7 @@ export function ReceivedInvoiceForm() {
         color: 'green',
         message: t('receivedInvoice.saved', { number: invoice.invoice_number, supplier: invoice.provider_name }),
       });
-      navigate('/expenses');
+      await finish(expense_id, files);
     },
   });
 
@@ -206,6 +209,10 @@ export function ReceivedInvoiceForm() {
         </Paper>
 
         <InvoiceLinesEditor form={form} />
+
+        <Paper withBorder radius="md" p="lg">
+          <NewExpenseFilesInput value={files} onChange={setFiles} />
+        </Paper>
 
         <Group justify="flex-end">
           <Button component={Link} to="/expenses" variant="default">

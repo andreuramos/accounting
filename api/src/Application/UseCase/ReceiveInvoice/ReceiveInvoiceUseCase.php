@@ -27,7 +27,8 @@ class ReceiveInvoiceUseCase
     ) {
     }
 
-    public function __invoke(ReceiveInvoiceCommand $command): void
+    /** @return Id of the expense of the invoice */
+    public function __invoke(ReceiveInvoiceCommand $command): Id
     {
         $this->guardInvoiceDoesNotYetExist($command);
         $receiver_tax_identity = $this->taxIdentityResolver->forAccount($command->user->accountId());
@@ -64,7 +65,7 @@ class ReceiveInvoiceUseCase
             category: $command->category,
             deductibility: $command->deductibility,
         );
-        $this->transactionRepository->save($expense);
+        return $this->transactionRepository->save($expense);
     }
 
     private function guardInvoiceDoesNotYetExist(ReceiveInvoiceCommand $command): void
