@@ -7,24 +7,24 @@ import { json, mockApi, renderApp, taxData } from '../test/utils';
 describe('LoginPage', () => {
   it('redirects to sign in when there is no session', async () => {
     mockApi({});
-    renderApp('/invoices', { loggedIn: false });
+    renderApp('/incomes', { loggedIn: false });
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('signs in and opens the invoices', async () => {
+  it('signs in and opens the incomes', async () => {
     const calls = mockApi({
       'POST login': () => json({ token: 'token-1', refresh: 'refresh-1' }),
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
       'GET invoice': () => json([]),
     });
-    renderApp('/invoices', { loggedIn: false });
+    renderApp('/incomes', { loggedIn: false });
 
     await userEvent.type(await screen.findByLabelText('Email'), 'me@moixa.com');
     await userEvent.type(screen.getByLabelText('Password'), 'secret');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('heading', { name: 'Invoices' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Incomes' })).toBeInTheDocument();
     expect(calls[0].body).toEqual({ email: 'me@moixa.com', password: 'secret' });
     expect(getSession()).toEqual({ token: 'token-1', refresh: 'refresh-1' });
   });

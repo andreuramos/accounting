@@ -193,13 +193,13 @@ describe('InvoicePage', () => {
     });
   });
 
-  it('is opened from the invoice list', async () => {
+  it('is opened from the incomes list', async () => {
     mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
       'GET invoice': () => json([invoice()]),
       'GET invoice/2026-00087': () => json(detail),
     });
-    renderApp('/invoices');
+    renderApp('/incomes');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByText('Jaume Pons'));

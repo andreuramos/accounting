@@ -54,7 +54,7 @@ export function InvoicePage() {
 
   return (
     <>
-      <Anchor component={Link} to="/invoices" size="sm" c="dimmed">
+      <Anchor component={Link} to="/incomes" size="sm" c="dimmed">
         <Group gap={4} mb="xs">
           <IconArrowLeft size={14} />
           {t('invoice.back')}

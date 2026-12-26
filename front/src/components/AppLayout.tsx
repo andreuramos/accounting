@@ -14,7 +14,7 @@ import { useUser } from '../api/queries';
 import { useAuth } from '../auth/AuthContext';
 
 const navigation = [
-  { to: '/invoices', label: 'nav.invoices', icon: IconFileInvoice },
+  { to: '/incomes', label: 'nav.incomes', icon: IconFileInvoice },
   { to: '/expenses', label: 'nav.expenses', icon: IconReceipt },
   { to: '/businesses', label: 'nav.businesses', icon: IconUsers },
   { to: '/settings', label: 'nav.settings', icon: IconBuildingStore },

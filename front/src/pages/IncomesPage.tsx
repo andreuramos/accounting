@@ -35,7 +35,7 @@ const invoicePath = (invoiceNumber: string) => `/invoices/${encodeURIComponent(i
 type PaymentFilter = 'all' | 'unpaid' | 'paid';
 const PAID_FILTER: Record<PaymentFilter, boolean | undefined> = { all: undefined, unpaid: false, paid: true };
 
-export function InvoicesPage() {
+export function IncomesPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const now = new Date();
@@ -71,21 +71,21 @@ export function InvoicesPage() {
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
   const hasNoTaxData = user.isSuccess && !user.data.tax_data;
   const [emptyMessage, emptyHint] = isFiltered
-    ? [t('invoices.noMatches', { query: customerQuery.trim() }), t('invoices.noMatchesHint')]
+    ? [t('incomes.noMatches', { query: customerQuery.trim() }), t('incomes.noMatchesHint')]
     : {
-        all: [t('invoices.empty'), t('invoices.emptyHint')],
-        unpaid: [t('invoices.noUnpaid'), t('invoices.noUnpaidHint')],
-        paid: [t('invoices.noPaid'), t('invoices.noPaidHint')],
+        all: [t('incomes.empty'), t('incomes.emptyHint')],
+        unpaid: [t('incomes.noUnpaid'), t('incomes.noUnpaidHint')],
+        paid: [t('incomes.noPaid'), t('incomes.noPaidHint')],
       }[payment];
 
   return (
     <>
       <PageHeader
-        title={t('invoices.title')}
-        subtitle={t('invoices.subtitle')}
+        title={t('incomes.title')}
+        subtitle={t('incomes.subtitle')}
         actions={
-          <Button component={Link} to="/invoices/new" leftSection={<IconPlus size={16} />} disabled={hasNoTaxData}>
-            {t('invoices.new')}
+          <Button component={Link} to="/incomes/new" leftSection={<IconPlus size={16} />} disabled={hasNoTaxData}>
+            {t('incomes.new')}
           </Button>
         }
       />
@@ -95,12 +95,12 @@ export function InvoicesPage() {
       <Group mb="md" gap="sm">
         <PeriodFilter value={period} onChange={setPeriod} />
         <TextInput
-          aria-label={t('invoices.customerFilter')}
-          placeholder={t('invoices.customerFilter')}
+          aria-label={t('incomes.customerFilter')}
+          placeholder={t('incomes.customerFilter')}
           leftSection={<IconSearch size={16} />}
           rightSection={
             isFiltered && (
-              <CloseButton aria-label={t('invoices.clearFilter')} onClick={() => setCustomerQuery('')} size="sm" />
+              <CloseButton aria-label={t('incomes.clearFilter')} onClick={() => setCustomerQuery('')} size="sm" />
             )
           }
           value={customerQuery}
@@ -108,13 +108,13 @@ export function InvoicesPage() {
           w={{ base: '100%', sm: 280 }}
         />
         <SegmentedControl
-          aria-label={t('invoices.paymentFilter')}
+          aria-label={t('incomes.paymentFilter')}
           value={payment}
           onChange={(value) => setPayment(value as PaymentFilter)}
           data={[
-            { value: 'all', label: t('invoices.allPayments') },
-            { value: 'unpaid', label: t('invoices.unpaid') },
-            { value: 'paid', label: t('invoices.paid') },
+            { value: 'all', label: t('incomes.allPayments') },
+            { value: 'unpaid', label: t('incomes.unpaid') },
+            { value: 'paid', label: t('incomes.paid') },
           ]}
         />
       </Group>
@@ -127,14 +127,14 @@ export function InvoicesPage() {
           <Table verticalSpacing="sm" highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>{t('invoices.number')}</Table.Th>
-                <Table.Th>{t('invoices.date')}</Table.Th>
-                <Table.Th>{t('invoices.customer')}</Table.Th>
-                <Table.Th ta="right">{t('invoices.base')}</Table.Th>
-                <Table.Th ta="right">{t('invoices.vat')}</Table.Th>
-                {hasSurcharge && <Table.Th ta="right">{t('invoices.surcharge')}</Table.Th>}
-                <Table.Th ta="right">{t('invoices.total')}</Table.Th>
-                <Table.Th>{t('invoices.status')}</Table.Th>
+                <Table.Th>{t('incomes.number')}</Table.Th>
+                <Table.Th>{t('incomes.date')}</Table.Th>
+                <Table.Th>{t('incomes.customer')}</Table.Th>
+                <Table.Th ta="right">{t('incomes.base')}</Table.Th>
+                <Table.Th ta="right">{t('incomes.vat')}</Table.Th>
+                {hasSurcharge && <Table.Th ta="right">{t('incomes.surcharge')}</Table.Th>}
+                <Table.Th ta="right">{t('incomes.total')}</Table.Th>
+                <Table.Th>{t('incomes.status')}</Table.Th>
                 <Table.Th w={48} />
               </Table.Tr>
             </Table.Thead>
@@ -182,7 +182,7 @@ export function InvoicesPage() {
                     {invoice.paid_on ? (
                       <Stack gap={0} align="flex-start">
                         <Badge color="green" variant="light">
-                          {t('invoices.paid')}
+                          {t('incomes.paid')}
                         </Badge>
                         <Text size="xs" c="dimmed">
                           {dateFormat.format(new Date(`${invoice.paid_on}T00:00:00`))}
@@ -190,15 +190,15 @@ export function InvoicesPage() {
                       </Stack>
                     ) : (
                       <Badge color="orange" variant="light">
-                        {t('invoices.unpaid')}
+                        {t('incomes.unpaid')}
                       </Badge>
                     )}
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={t('invoices.download')}>
+                    <Tooltip label={t('incomes.download')}>
                       <ActionIcon
                         variant="subtle"
-                        aria-label={`${t('invoices.download')} ${invoice.invoice_number}`}
+                        aria-label={`${t('incomes.download')} ${invoice.invoice_number}`}
                         onClick={(event) => {
                           // the row opens the invoice
                           event.stopPropagation();
@@ -215,7 +215,7 @@ export function InvoicesPage() {
             {rows.length > 0 && (
               <Table.Tfoot>
                 <Table.Tr fw={600}>
-                  <Table.Td colSpan={3}>{t('invoices.periodTotal', { count: rows.length })}</Table.Td>
+                  <Table.Td colSpan={3}>{t('incomes.periodTotal', { count: rows.length })}</Table.Td>
                   <Table.Td ta="right">{formatCents(totals.base)}</Table.Td>
                   <Table.Td ta="right">{formatCents(totals.vat)}</Table.Td>
                   {hasSurcharge && <Table.Td ta="right">{formatCents(totals.surcharge)}</Table.Td>}

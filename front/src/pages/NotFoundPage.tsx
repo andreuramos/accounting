@@ -8,7 +8,7 @@ export function NotFoundPage() {
     <Center py={80}>
       <Stack align="center">
         <Title order={3}>{t('notFound.title')}</Title>
-        <Button component={Link} to="/invoices" variant="light">
+        <Button component={Link} to="/incomes" variant="light">
           {t('notFound.back')}
         </Button>
       </Stack>

@@ -31,7 +31,7 @@ Most important first within each section. Each item: what and why, then open que
     invoice. The API keeps `/invoice` for invoices; the code is renamed only where it is about
     incomes.
   Steps:
-  1. The rename, nothing else.
+  1. Done: the rename, nothing else.
   2. API: the `kind`, receiver and number nullable, the ticket range; the invoice queries with
      left joins so simplified invoices are not lost; `POST /invoice/simplified` (as
      `POST /invoice/receive`, returning the `income_id`); `GET /invoice` lists them with their
@@ -372,6 +372,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
+- feat: "Invoices" is "Incomes" in the app: the menu, the list at `/incomes` and the new invoice
+  form at `/incomes/new`, the old links redirecting; an invoice's page stays at
+  `/invoices/{number}`. Step 1 of incomes without an invoice to a customer
 - `ac2c8e37` docs: **expense tracking closed** (2026-12-25): all seven parts done, their entries below
   (merge into `transaction`, received invoices like emitted ones, attachments, frontend,
   categories, deductible flag, usability fixes). Decisions later items rely on:

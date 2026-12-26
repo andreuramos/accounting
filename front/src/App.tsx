@@ -15,8 +15,8 @@ import { BusinessesPage } from './pages/BusinessesPage';
 import { BusinessPage } from './pages/BusinessPage';
 import { ExpensePage } from './pages/ExpensePage';
 import { ExpensesPage } from './pages/ExpensesPage';
+import { IncomesPage } from './pages/IncomesPage';
 import { InvoicePage } from './pages/InvoicePage';
-import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { NewExpensePage } from './pages/NewExpensePage';
 import { NewInvoicePage } from './pages/NewInvoicePage';
@@ -45,10 +45,13 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/invoices" replace />} />
-          <Route path="/invoices" element={<InvoicesPage />} />
-          <Route path="/invoices/new" element={<NewInvoicePage />} />
+          <Route index element={<Navigate to="/incomes" replace />} />
+          <Route path="/incomes" element={<IncomesPage />} />
+          <Route path="/incomes/new" element={<NewInvoicePage />} />
+          {/* an invoice is still an invoice: its page stays where links and bookmarks point */}
           <Route path="/invoices/:number" element={<InvoicePage />} />
+          <Route path="/invoices" element={<Navigate to="/incomes" replace />} />
+          <Route path="/invoices/new" element={<Navigate to="/incomes/new" replace />} />
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/expenses/new" element={<NewExpensePage />} />
           <Route path="/expenses/:id" element={<ExpensePage />} />

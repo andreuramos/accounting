@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { invoice, json, mockApi, renderApp, taxData } from '../test/utils';
 
-describe('InvoicesPage', () => {
+describe('IncomesPage', () => {
   it('lists the invoices emitted in the current quarter with their totals', async () => {
     const calls = mockApi({
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
@@ -13,7 +13,7 @@ describe('InvoicesPage', () => {
           invoice({ invoice_number: '2026-00088', invoice_date: '2026-11-29', base_amount_cents: 10000, vat_amount_cents: 2100, total_amount_cents: 12100 }),
         ]),
     });
-    renderApp('/invoices');
+    renderApp('/incomes');
 
     await screen.findByText('2026-00088');
     const rows = screen.getAllByRole('row');
@@ -45,7 +45,7 @@ describe('InvoicesPage', () => {
           }),
         ]),
     });
-    renderApp('/invoices');
+    renderApp('/incomes');
 
     await screen.findByText('2026-00088');
     expect(screen.getByRole('columnheader', { name: 'Eq. surcharge' })).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe('InvoicesPage', () => {
       'GET invoice': () =>
         json([invoice(), invoice({ invoice_number: '2026-00088', invoice_date: '2026-11-29', paid_on: '2026-12-01' })]),
     });
-    renderApp('/invoices');
+    renderApp('/incomes');
 
     await screen.findByText('2026-00088');
     const rows = screen.getAllByRole('row');
@@ -75,14 +75,14 @@ describe('InvoicesPage', () => {
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
       'GET invoice': ({ url }) => json(url.searchParams.get('paid') === 'false' ? [] : [invoice()]),
     });
-    renderApp('/invoices');
+    renderApp('/incomes');
     const user = userEvent.setup({ delay: null });
 
     await screen.findByText('2026-00087');
     expect(calls.find((c) => c.path === 'invoice')!.search.has('paid')).toBe(false);
 
     await user.click(screen.getByRole('radio', { name: 'Unpaid' }));
-    expect(await screen.findByText('No unpaid invoices in this period')).toBeInTheDocument();
+    expect(await screen.findByText('No unpaid incomes in this period')).toBeInTheDocument();
     expect(calls.at(-1)!.search.get('paid')).toBe('false');
 
     await user.click(screen.getByRole('radio', { name: 'Paid' }));
@@ -92,11 +92,23 @@ describe('InvoicesPage', () => {
 
   it('asks for business details before the first invoice', async () => {
     const calls = mockApi({ 'GET user': () => json({ email: 'me@moixa.com', tax_data: null }) });
-    renderApp('/invoices');
+    renderApp('/incomes');
 
     expect(await screen.findByText(/Add your business details before emitting/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /New invoice/ })).toHaveAttribute('data-disabled', 'true');
     expect(calls.some((c) => c.path === 'invoice')).toBe(false);
+  });
+
+  it('is reached from the menu, and from the old links to the invoices', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice': () => json([]),
+    });
+    renderApp('/invoices');
+
+    expect(await screen.findByRole('heading', { name: 'Incomes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Incomes' })).toHaveAttribute('href', '/incomes');
+    expect(screen.getByRole('link', { name: 'New invoice' })).toHaveAttribute('href', '/incomes/new');
   });
 
   it('shows an empty state', async () => {
@@ -104,9 +116,9 @@ describe('InvoicesPage', () => {
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
       'GET invoice': () => json([]),
     });
-    renderApp('/invoices');
+    renderApp('/incomes');
 
-    expect(await screen.findByText('No invoices in this period')).toBeInTheDocument();
+    expect(await screen.findByText('No incomes in this period')).toBeInTheDocument();
   });
 
   describe('customer filter', () => {
@@ -127,7 +139,7 @@ describe('InvoicesPage', () => {
             }),
           ]),
       });
-      renderApp('/invoices');
+      renderApp('/incomes');
       return userEvent.setup({ delay: null });
     }
 
@@ -152,7 +164,7 @@ describe('InvoicesPage', () => {
       await screen.findByText('2026-00088');
 
       await user.type(screen.getByRole('textbox', { name: 'Filter by customer' }), 'nobody');
-      expect(screen.getByText('No invoices for "nobody" in this period')).toBeInTheDocument();
+      expect(screen.getByText('No incomes for "nobody" in this period')).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Clear filter' }));
       expect(screen.getByText('2026-00087')).toBeInTheDocument();

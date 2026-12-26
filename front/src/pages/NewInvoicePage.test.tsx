@@ -16,7 +16,7 @@ function setUpApi() {
 describe('NewInvoicePage', () => {
   it('emits an invoice with amounts in cents', async () => {
     const calls = setUpApi();
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
     // typing re-renders the whole form for each character, too slow for this many fields
     const fill = async (input: HTMLElement, text: string) => {
@@ -44,7 +44,7 @@ describe('NewInvoicePage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Emit invoice' }));
 
-    await screen.findByRole('heading', { name: 'Invoices' });
+    await screen.findByRole('heading', { name: 'Incomes' });
     const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
     expect(post.body).toMatchObject({
       customer_name: 'Bar Sa Plaça',
@@ -61,7 +61,7 @@ describe('NewInvoicePage', () => {
 
   it('accepts VAT exempt lines', async () => {
     const calls = setUpApi();
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
@@ -73,7 +73,7 @@ describe('NewInvoicePage', () => {
     await user.type(vat, '0');
     await user.click(screen.getByRole('button', { name: 'Emit invoice' }));
 
-    await screen.findByRole('heading', { name: 'Invoices' });
+    await screen.findByRole('heading', { name: 'Incomes' });
     const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
     expect((post.body as { lines: unknown[] }).lines).toEqual([
       { concept: 'Exempt course', quantity: 1, amount: 10000, vat_percent: 0, equivalence_surcharge_percent: 0 },
@@ -82,7 +82,7 @@ describe('NewInvoicePage', () => {
 
   it('reads a typed date as day, month and year', async () => {
     const calls = setUpApi();
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
@@ -94,14 +94,14 @@ describe('NewInvoicePage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Unit price' }), '10');
     await user.click(screen.getByRole('button', { name: 'Emit invoice' }));
 
-    await screen.findByRole('heading', { name: 'Invoices' });
+    await screen.findByRole('heading', { name: 'Incomes' });
     const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
     expect((post.body as { date: string }).date).toBe('2026-12-05');
   });
 
   it('charges the equivalence surcharge that goes with each line VAT', async () => {
     const calls = setUpApi();
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
@@ -136,7 +136,7 @@ describe('NewInvoicePage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Emit invoice' }));
 
-    await screen.findByRole('heading', { name: 'Invoices' });
+    await screen.findByRole('heading', { name: 'Incomes' });
     const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
     expect((post.body as { lines: unknown[] }).lines).toEqual([
       { concept: 'Capsa', quantity: 1, amount: 1000, vat_percent: 21, equivalence_surcharge_percent: 5.2 },
@@ -147,7 +147,7 @@ describe('NewInvoicePage', () => {
 
   it('sends no surcharge once the switch is turned off again', async () => {
     const calls = setUpApi();
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
@@ -161,7 +161,7 @@ describe('NewInvoicePage', () => {
     expect(screen.queryByRole('textbox', { name: 'Surch. %' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Emit invoice' }));
 
-    await screen.findByRole('heading', { name: 'Invoices' });
+    await screen.findByRole('heading', { name: 'Incomes' });
     const post = calls.find((c) => c.method === 'POST' && c.path === 'invoice')!;
     const [line] = (post.body as { lines: { equivalence_surcharge_percent: number }[] }).lines;
     expect(line.equivalence_surcharge_percent).toBe(0);
@@ -169,7 +169,7 @@ describe('NewInvoicePage', () => {
 
   it('does not send an incomplete invoice', async () => {
     const calls = setUpApi();
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Emit invoice' }));
 
@@ -180,7 +180,7 @@ describe('NewInvoicePage', () => {
 
   it('fills in a saved business', async () => {
     setUpApi();
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));
@@ -207,7 +207,7 @@ describe('NewInvoicePage', () => {
           business({ id: 6, name: 'Cafè Riutort', tax_name: 'Riutort SL', tax_number: 'B07111111' }),
         ]),
     });
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
 
     await user.type(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }), query);
@@ -221,7 +221,7 @@ describe('NewInvoicePage', () => {
       'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
       'GET business': () => json([business({ name: 'Cafè Riutort' })]),
     });
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
 
     await user.type(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }), 'cafe');
@@ -235,7 +235,7 @@ describe('NewInvoicePage', () => {
       'GET business': () => json([business()]),
       'POST invoice': () => new Response('Missing mandatory parameter: date', { status: 400 }),
     });
-    renderApp('/invoices/new');
+    renderApp('/incomes/new');
     const user = userEvent.setup({ delay: null });
 
     await user.click(await screen.findByRole('textbox', { name: 'Saved customer or supplier' }));

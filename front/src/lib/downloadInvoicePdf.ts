@@ -13,8 +13,8 @@ export async function downloadInvoicePdf(invoiceNumber: string, t: TFunction) {
     notifications.show({
       color: notReady ? 'yellow' : 'red',
       message: notReady
-        ? t('invoices.pdfNotReady', { number: invoiceNumber })
-        : t('invoices.pdfFailed', { message: (e as Error).message }),
+        ? t('invoice.pdfNotReady', { number: invoiceNumber })
+        : t('invoice.pdfFailed', { message: (e as Error).message }),
     });
   }
 }

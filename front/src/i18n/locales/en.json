@@ -3,7 +3,7 @@
     "name": "Accounting"
   },
   "nav": {
-    "invoices": "Invoices",
+    "incomes": "Incomes",
     "expenses": "Expenses",
     "businesses": "Customers and suppliers",
     "settings": "Business details",
@@ -40,15 +40,15 @@
     "wholeYear": "Whole year",
     "quarter": "Q{{quarter}}"
   },
-  "invoices": {
-    "title": "Invoices",
-    "subtitle": "Invoices you have emitted",
+  "incomes": {
+    "title": "Incomes",
+    "subtitle": "What the business earns: the invoices you emit",
     "new": "New invoice",
-    "empty": "No invoices in this period",
-    "emptyHint": "Emitted invoices will show up here.",
+    "empty": "No incomes in this period",
+    "emptyHint": "Invoices you emit will show up here.",
     "customerFilter": "Filter by customer",
     "clearFilter": "Clear filter",
-    "noMatches": "No invoices for \"{{query}}\" in this period",
+    "noMatches": "No incomes for \"{{query}}\" in this period",
     "noMatchesHint": "Try another name, or pick the whole year.",
     "number": "Number",
     "date": "Date",
@@ -57,21 +57,17 @@
     "vat": "VAT",
     "surcharge": "Eq. surcharge",
     "total": "Total",
-    "periodTotal": "Total ({{count}} invoices)",
+    "periodTotal": "Total ({{count}} incomes)",
     "download": "Download PDF",
-    "pdfNotReady": "The PDF of invoice {{number}} is still being generated. Try again in a few seconds.",
-    "pdfFailed": "Could not download the PDF: {{message}}",
-    "missingTaxData": "Add your business details before emitting your first invoice: they are printed on every invoice.",
-    "addTaxData": "Add business details",
     "paymentFilter": "Payment",
     "allPayments": "All",
     "unpaid": "Unpaid",
     "paid": "Paid",
     "status": "Status",
-    "noUnpaid": "No unpaid invoices in this period",
-    "noUnpaidHint": "Every invoice of this period has been paid.",
-    "noPaid": "No paid invoices in this period",
-    "noPaidHint": "Invoices show up here once you mark them as paid."
+    "noUnpaid": "No unpaid incomes in this period",
+    "noUnpaidHint": "Every income of this period has been paid.",
+    "noPaid": "No paid incomes in this period",
+    "noPaidHint": "Incomes show up here once you mark them as paid."
   },
   "expenses": {
     "title": "Expenses",
@@ -207,7 +203,7 @@
   },
   "newInvoice": {
     "title": "New invoice",
-    "back": "Back to invoices",
+    "back": "Back to incomes",
     "customer": "Customer",
     "customerName": "Name",
     "customerTaxName": "Legal name",
@@ -314,10 +310,10 @@
   },
   "notFound": {
     "title": "Page not found",
-    "back": "Go to invoices"
+    "back": "Go to incomes"
   },
   "invoice": {
-    "back": "Back to invoices",
+    "back": "Back to incomes",
     "surcharge": "Eq. surcharge",
     "surchargeTotal": "Equivalence surcharge",
     "title": "Invoice {{number}}",
@@ -340,6 +336,10 @@
     "paymentDate": "Payment date",
     "markedPaid": "Invoice {{number}} marked as paid",
     "markedUnpaid": "Invoice {{number}} marked as unpaid",
-    "paymentFailed": "Could not update the payment: {{message}}"
+    "paymentFailed": "Could not update the payment: {{message}}",
+    "pdfNotReady": "The PDF of invoice {{number}} is still being generated. Try again in a few seconds.",
+    "pdfFailed": "Could not download the PDF: {{message}}",
+    "missingTaxData": "Add your business details before emitting your first invoice: they are printed on every invoice.",
+    "addTaxData": "Add business details"
   }
 }

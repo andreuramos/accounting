@@ -7,9 +7,9 @@ export function MissingTaxDataAlert({ message }: { message?: string }) {
   const { t } = useTranslation();
   return (
     <Alert icon={<IconInfoCircle size={18} />} color="blue" mb="lg">
-      {message ?? t('invoices.missingTaxData')}{' '}
+      {message ?? t('invoice.missingTaxData')}{' '}
       <Button component={Link} to="/settings" size="xs" variant="light" ml="xs">
-        {t('invoices.addTaxData')}
+        {t('invoice.addTaxData')}
       </Button>
     </Alert>
   );

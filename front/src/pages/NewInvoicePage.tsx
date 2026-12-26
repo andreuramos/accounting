@@ -88,7 +88,7 @@ export function NewInvoicePage() {
         queryClient.invalidateQueries({ queryKey: queryKeys.businesses }),
       ]);
       notifications.show({ color: 'green', message: t('newInvoice.emitted', { number: invoice_number }) });
-      navigate('/invoices');
+      navigate('/incomes');
     },
   });
 
@@ -114,7 +114,7 @@ export function NewInvoicePage() {
 
   return (
     <form onSubmit={form.onSubmit((values) => mutation.mutate(toEmitInvoiceInput(values)))} noValidate>
-      <Anchor component={Link} to="/invoices" size="sm" c="dimmed">
+      <Anchor component={Link} to="/incomes" size="sm" c="dimmed">
         <Group gap={4} mb="xs">
           <IconArrowLeft size={14} />
           {t('newInvoice.back')}
@@ -157,7 +157,7 @@ export function NewInvoicePage() {
         <InvoiceLinesEditor form={form} withSurchargeSwitch />
 
         <Group justify="flex-end">
-          <Button component={Link} to="/invoices" variant="default">
+          <Button component={Link} to="/incomes" variant="default">
             {t('common.cancel')}
           </Button>
           <Button type="submit" loading={mutation.isPending}>
