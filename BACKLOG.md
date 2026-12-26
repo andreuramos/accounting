@@ -4,37 +4,46 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Incomes without an invoice to a customer.** Size: medium.
+- **Incomes without an invoice to a customer: simplified invoices.** Size: medium.
   Record sales that have no invoice with customer data: sales to end customers, or sales at
   events (markets, fairs), where nobody asks for an invoice. Today every income comes from an
   emitted invoice in the app; `POST /income` can create one without an invoice, but it has no VAT
-  and no frontend.
-  Legal check first: in Spain almost every sale needs an invoice, but sales to end customers
-  usually only need a simplified invoice (factura simplificada: no customer data, its own
-  numbering series), generally allowed up to €400 VAT included, or €3,000 in retail and some
-  other activities. A few cases need no invoice at all (e.g. retailers under the equivalence
-  surcharge regime). Confirm with the tax advisor which applies, because it decides the model:
-  - **Simplified invoices:** a second invoice series (e.g. `T2026-00001`), no customer, VAT
-    included, printable as a ticket. Same `invoice` table and lines, a series or type column, and
-    the customer optional for that type.
-  - **Income records:** a date, a concept, the amount VAT included and its VAT rate, no number.
-    Lives in the `transaction` table of the expenses item (direction income, no invoice).
-  Either way, these sales carry VAT: it has to be stored (rate and amount, or base and VAT), since
-  it goes into form 303 next to the invoiced sales. The income stays the base, as with invoices.
-  What it touches: DB (VAT on incomes, or the invoice series), API (create, list, detail),
-  frontend (a quick form for one sale or an event's total, and the incomes list), and the tax
-  forms later.
-  Rename "Invoices" to "Incomes" in the app (asked 2026-12-24), as part of this item: once
-  simplified invoices or income records exist, the invoices list is no longer only invoices, and
-  "Incomes" mirrors "Expenses". The list would show every income, the invoiced ones and the
-  others, the way the expenses list shows expenses with and without an invoice.
+  and no frontend. Needed before form 303: every sale and its VAT has to be in the app.
+  Decided (2026-12-25):
+  - One record per day or event with its total, not one per sale: the sales book (libro
+    registro de facturas expedidas) allows a summary entry for a day's simplified invoices. The
+    tickets, if any, come from a cash register or by hand; the app numbers nothing, and keeps an
+    optional range (first and last ticket number).
+  - They are invoices: a row in `invoice` of kind `simplified` (against `full`, every invoice
+    today), with its lines in `invoice_line`, so all VAT stays in invoice lines and form 303
+    reads one source. No customer (the receiver is null) and no number (null; the unique
+    emitter and number index allows any number of nulls). Each line a total per VAT rate: a
+    concept, the base and its VAT percent (quantity 1), VAT computed and rounded per line as on
+    any invoice; no equivalence surcharge (sales to shops under it get a full invoice).
+  - Like an emitted invoice, it creates its income of the base amount. Paid on the spot:
+    `paid_on` is its date. No payment method for now.
+  - Found by id, not by number: `GET /income/{id}`, as `GET /expense/{id}`, with its invoice
+    lines. Emitting one takes no number from the series and renders no PDF.
+  - Rename "Invoices" to "Incomes" in the app (asked 2026-12-24): menu, titles, the list at
+    `/incomes` and the new invoice form at `/incomes/new` (the old links redirect); an invoice's
+    page stays at `/invoices/{number}`, since it is an invoice. The list shows every income,
+    full and simplified invoices, the way the expenses list shows expenses with and without an
+    invoice. The API keeps `/invoice` for invoices; the code is renamed only where it is about
+    incomes.
+  Steps:
+  1. The rename, nothing else.
+  2. API: the `kind`, receiver and number nullable, the ticket range; the invoice queries with
+     left joins so simplified invoices are not lost; `POST /invoice/simplified` (as
+     `POST /invoice/receive`, returning the `income_id`); `GET /invoice` lists them with their
+     kind, and `GET /income/{id}` returns one.
+  3. Frontend: the incomes list with both kinds (the ticket range or "—" for the number, the
+     concept for the customer, no payment status or PDF), the form for a day's or event's sales
+     from "New income", and the page of a simplified invoice.
   Open questions:
-  - One record per sale, or one per event or day with its total (the usual way at a market)?
-    Several VAT rates in one total (e.g. beer at 21% and food at 10%) need a split per rate.
-  - Payment method (cash, card) for these? Cash sales are the usual case at events.
-  - Rename only what the user sees (menu, page titles, `/invoices` routes to `/incomes`), or
-    also the code and the API? `/invoice` stays for invoices themselves (emit, PDF, detail);
-    the list could move to `GET /income`, which already exists for incomes.
+  - A simplified invoice the app issues and numbers itself (its own series, e.g. `T2026-00001`,
+    a printable ticket), for a single sale: the same kind with a number, later if needed.
+  - A customer's tax number on a simplified invoice, when they ask for it: allowed by law, not
+    needed now.
 
 - **Consistent invoice writes: transaction, outbox, idempotent consumers.** Size: medium to large.
   Emitting or receiving an invoice writes several things: business, invoice, lines, income or
@@ -104,9 +113,9 @@ Most important first within each section. Each item: what and why, then open que
   - Stats: total invoiced this year, total invoiced all time, mean invoice amount, invoice
     frequency, and mean time from emission to payment.
   - The customer's last invoices (number, date, amount, payment status), each linking to its
-    invoice page, and a link to all of them in the invoices list filtered by that customer.
+    invoice page, and a link to all of them in the incomes list filtered by that customer.
   Today `GET /business/{id}` returns only the business and its current tax identity, and the
-  invoices list filters by customer only within the selected period. Computed from the invoices,
+  incomes list filters by customer only within the selected period. Computed from the invoices,
   not stored, counting every tax identity of the business (as in the customers list item
   above). Probably `GET /business/{id}/stats` and `GET /invoice?customer={id}&limit=10`,
   following the one-resource-per-path and filters-in-the-query conventions.
@@ -363,7 +372,7 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- docs: **expense tracking closed** (2026-12-25): all seven parts done, their entries below
+- `ac2c8e37` docs: **expense tracking closed** (2026-12-25): all seven parts done, their entries below
   (merge into `transaction`, received invoices like emitted ones, attachments, frontend,
   categories, deductible flag, usability fixes). Decisions later items rely on:
   - Incomes and expenses are rows of one `transaction` table with a `direction`, amounts VAT
