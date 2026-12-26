@@ -12,6 +12,7 @@ use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceDirection;
+use App\Domain\ValueObject\InvoiceKind;
 use App\Domain\ValueObject\InvoiceLine;
 use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
@@ -23,7 +24,8 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     private const DUPLICATE_KEY_ERROR = 1062;
 
     // every tax identity of an invoice belongs to a business of the same account, its owner; the
-    // counterparty is the side that is not the owner's own business
+    // counterparty is the side that is not the owner's own business; a simplified invoice has no
+    // receiver, hence the left joins
     private const SELECT_INVOICES =
         'SELECT invoice.*, ' .
         'emitter.tax_name AS emitter_tax_name, emitter.tax_number AS emitter_tax_id, ' .
@@ -33,13 +35,15 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         'IF(emitter_business.id = owner.business_id, receiver_business.name, emitter_business.name) ' .
         'AS counterparty_name, ' .
         'IF(emitter_business.id = owner.business_id, receiver_business.id, emitter_business.id) ' .
-        'AS counterparty_id ' .
+        'AS counterparty_id, ' .
+        'booked.id AS transaction_id, booked.description AS transaction_description ' .
         'FROM invoice ' .
         'JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
-        'JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ' .
+        'LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ' .
         'JOIN business AS emitter_business ON emitter_business.id = emitter.business_id ' .
-        'JOIN business AS receiver_business ON receiver_business.id = receiver.business_id ' .
-        'JOIN account AS owner ON owner.id = emitter_business.account_id ';
+        'LEFT JOIN business AS receiver_business ON receiver_business.id = receiver.business_id ' .
+        'JOIN account AS owner ON owner.id = emitter_business.account_id ' .
+        'LEFT JOIN transaction AS booked ON booked.invoice_id = invoice.id ';
 
     public function __construct(
         private readonly \PDO $pdo
@@ -137,7 +141,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             'SELECT invoice.* FROM invoice ' .
             'JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
             'JOIN account ON account.business_id = emitter.business_id ' .
-            'WHERE account.id = :account_id ' .
+            "WHERE account.id = :account_id AND invoice.kind = 'full' " .
             'ORDER BY invoice.number DESC LIMIT 1'
         );
         $stmt->bindValue(':account_id', $accountId->getInt());
@@ -155,23 +159,19 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     private function saveInvoice(Invoice $invoice): Id
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO invoice (number, emitter_id, receiver_id, date, paid_on) ' .
-            'VALUES (:number, :emitter_id, :receiver_id, :date, :paid_on)'
+            'INSERT INTO invoice (kind, number, emitter_id, receiver_id, date, paid_on) ' .
+            'VALUES (:kind, :number, :emitter_id, :receiver_id, :date, :paid_on)'
         );
 
-        $number = $invoice->invoiceNumber->number;
-        $stmt->bindParam(':number', $number);
-        $emitterId = $invoice->emitterTaxIdentityId->getInt();
-        $stmt->bindParam(':emitter_id', $emitterId);
-        $receiverId = $invoice->receiverTaxIdentityId->getInt();
-        $stmt->bindParam(':receiver_id', $receiverId);
-        $date = $invoice->dateTime->format('Y-m-d');
-        $stmt->bindParam(':date', $date);
-        $paidOn = $invoice->paidOn()?->format('Y-m-d');
-        $stmt->bindParam(':paid_on', $paidOn);
-
         try {
-            $stmt->execute();
+            $stmt->execute([
+                'kind' => $invoice->kind->value,
+                'number' => $invoice->invoiceNumber?->number,
+                'emitter_id' => $invoice->emitterTaxIdentityId->getInt(),
+                'receiver_id' => $invoice->receiverTaxIdentityId?->getInt(),
+                'date' => $invoice->dateTime->format('Y-m-d'),
+                'paid_on' => $invoice->paidOn()?->format('Y-m-d'),
+            ]);
         } catch (\PDOException $exception) {
             if (self::DUPLICATE_KEY_ERROR === ($exception->errorInfo[1] ?? null)) {
                 throw new InvoiceNumberAlreadyTakenException($invoice->invoiceNumber, $exception);
@@ -222,7 +222,9 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             $emitter,
             $receiver,
             $result['counterparty_name'],
-            new Id((int) $result['counterparty_id']),
+            null === $result['counterparty_id'] ? null : new Id((int) $result['counterparty_id']),
+            null === $result['transaction_id'] ? null : new Id((int) $result['transaction_id']),
+            $result['transaction_description'],
         );
     }
 
@@ -230,11 +232,12 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
     {
         return new Invoice(
             new Id($result['id']),
-            new InvoiceNumber($result['number']),
+            null === $result['number'] ? null : new InvoiceNumber($result['number']),
             new Id($result['emitter_id']),
-            new Id($result['receiver_id']),
+            null === $result['receiver_id'] ? null : new Id($result['receiver_id']),
             new \DateTime($result['date']),
             null === $result['paid_on'] ? null : new \DateTime($result['paid_on']),
+            InvoiceKind::from($result['kind']),
         );
     }
 
@@ -268,7 +271,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             $result['emitter_tax_id'],
             new Address($result['emitter_tax_address'], $result['emitter_tax_zip_code']),
         );
-        $receiver = new TaxIdentity(
+        $receiver = null === $result['receiver_id'] ? null : new TaxIdentity(
             new Id($result['receiver_id']),
             $result['receiver_tax_name'],
             $result['receiver_tax_id'],

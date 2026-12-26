@@ -18,7 +18,8 @@ use PDO;
 class MysqlTransactionRepository implements TransactionRepositoryInterface
 {
     private const SELECT_WITH_INVOICE =
-        'SELECT transaction.*, invoice.number AS invoice_number, invoice.paid_on AS invoice_paid_on, ' .
+        'SELECT transaction.*, invoice.id AS found_invoice_id, invoice.number AS invoice_number, ' .
+        'invoice.paid_on AS invoice_paid_on, ' .
         'business.name AS counterparty_name ' .
         'FROM transaction ' .
         // left joins: some transactions have no invoice, and some old ones point to a deleted one
@@ -109,7 +110,7 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
     {
         $invoiceIds = array_values(array_unique(array_map(
             fn (array $row) => (int) $row['invoice_id'],
-            array_filter($rows, fn (array $row) => null !== $row['invoice_number']),
+            array_filter($rows, fn (array $row) => null !== $row['found_invoice_id']),
         )));
         $linesByInvoice = $this->invoiceLines($invoiceIds);
 
@@ -155,7 +156,7 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
             $row['description'],
             new \DateTime($row['date']),
             $row['invoice_id'] === null ? null : new Id((int) $row['invoice_id']),
-            $row['invoice_number'] === null ? null : $this->toInvoice($row, $invoiceLines),
+            $row['found_invoice_id'] === null ? null : $this->toInvoice($row, $invoiceLines),
             $row['category'] === null ? null : ExpenseCategory::from($row['category']),
             $row['deductible'] === null
                 ? null
@@ -172,7 +173,7 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
         )));
 
         return new TransactionInvoice(
-            new InvoiceNumber($row['invoice_number']),
+            $row['invoice_number'] === null ? null : new InvoiceNumber($row['invoice_number']),
             $row['counterparty_name'],
             $row['invoice_paid_on'] === null ? null : new \DateTime($row['invoice_paid_on']),
             $sum(fn (InvoiceLine $line) => $line->vatAmount()),

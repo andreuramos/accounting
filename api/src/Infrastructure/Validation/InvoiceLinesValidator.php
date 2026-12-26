@@ -30,6 +30,34 @@ final class InvoiceLinesValidator
         }
     }
 
+    // a simplified invoice's lines are totals per VAT rate: a base, no quantity nor surcharge
+    public static function guardSimplified(mixed $lines): void
+    {
+        if (!is_array($lines) || !array_is_list($lines) || [] === $lines) {
+            throw new InvalidArgumentException('lines', 'must be a list of lines');
+        }
+
+        foreach ($lines as $lineNumber => $line) {
+            if (!is_array($line)) {
+                throw new InvalidArgumentException("line $lineNumber", 'must be a line');
+            }
+            RequestValidator::positiveInteger("amount (in the line $lineNumber)", $line['amount'] ?? null);
+            if (!isset($line['vat_percent']) || !is_numeric($line['vat_percent'])) {
+                throw new MissingMandatoryParameterException("vat_percent (in the line $lineNumber)");
+            }
+            $surcharge = $line['equivalence_surcharge_percent'] ?? 0;
+            if (!is_numeric($surcharge) || 0.0 !== (float) $surcharge) {
+                throw new InvalidArgumentException(
+                    "equivalence_surcharge_percent (in the line $lineNumber)",
+                    'a simplified invoice has no equivalence surcharge',
+                );
+            }
+            if (array_key_exists('concept', $line)) {
+                RequestValidator::text("concept (in the line $lineNumber)", $line['concept']);
+            }
+        }
+    }
+
     private static function hasValue(array $line, string $parameter): bool
     {
         if ('vat_percent' === $parameter) {

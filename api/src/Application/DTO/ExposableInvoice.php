@@ -13,7 +13,8 @@ class ExposableInvoice
     public static function summary(InvoiceAggregate $invoice): array
     {
         return [
-            "invoice_number" => $invoice->invoiceNumber()->number,
+            "kind" => $invoice->kind()->value,
+            "invoice_number" => $invoice->invoiceNumber()?->number,
             "invoice_date" => $invoice->invoiceDate()->format("Y-m-d"),
             "paid_on" => $invoice->paidOn()?->format("Y-m-d"),
             "emitter_tax_name" => $invoice->emitterTaxName(),
@@ -32,8 +33,10 @@ class ExposableInvoice
             "total_amount_cents" => $invoice->totalAmount()->amountCents,
             "counterparty_id" => $invoice->counterpartyId()?->getInt(),
             "counterparty_name" => $invoice->counterpartyName(),
-            "receiver_tax_address_street" => $invoice->receiverTaxIdentity()->taxAddress->street,
-            "receiver_tax_address_zip_code" => $invoice->receiverTaxIdentity()->taxAddress->zip,
+            "receiver_tax_address_street" => $invoice->receiverTaxIdentity()?->taxAddress->street,
+            "receiver_tax_address_zip_code" => $invoice->receiverTaxIdentity()?->taxAddress->zip,
+            "transaction_id" => $invoice->transactionId()?->getInt(),
+            "concept" => $invoice->transactionDescription(),
         ];
     }
 

@@ -182,4 +182,45 @@ class InvoiceAggregateTest extends TestCase
         $aggregate->markUnpaid();
         $this->assertNull($aggregate->paidOn());
     }
+
+    public function test_a_simplified_invoice_has_no_receiver(): void
+    {
+        $line = new InvoiceLine('Sales', 1, new Money(100_00), new Percentage(21));
+        $aggregate = new InvoiceAggregate(
+            Invoice::simplified(new Id(9), new Id(23), new \DateTime('2026-12-20')),
+            [$line],
+            $this->emitterTaxIdentity,
+            null,
+        );
+
+        $this->assertNull($aggregate->invoiceNumber());
+        $this->assertNull($aggregate->receiverTaxName());
+        $this->assertNull($aggregate->receiverTaxAddress());
+        $this->assertSame(121_00, $aggregate->totalAmount()->amountCents);
+    }
+
+    public function test_the_receiver_goes_with_the_invoice(): void
+    {
+        $line = new InvoiceLine('Sales', 1, new Money(100_00), new Percentage(21));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('receiver: ');
+
+        new InvoiceAggregate($this->invoice, [$line], $this->emitterTaxIdentity, null);
+    }
+
+    public function test_a_simplified_invoice_has_no_equivalence_surcharge(): void
+    {
+        $line = new InvoiceLine('Sales', 1, new Money(100_00), new Percentage(21), new Percentage(5.2));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('a simplified invoice has no equivalence surcharge');
+
+        new InvoiceAggregate(
+            Invoice::simplified(new Id(9), new Id(23), new \DateTime('2026-12-20')),
+            [$line],
+            $this->emitterTaxIdentity,
+            null,
+        );
+    }
 }

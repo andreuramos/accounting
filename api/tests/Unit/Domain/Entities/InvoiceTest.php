@@ -5,6 +5,7 @@ namespace Test\Unit\Domain\Entities;
 use App\Domain\Entities\Invoice;
 use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\ValueObject\Id;
+use App\Domain\ValueObject\InvoiceKind;
 use App\Domain\ValueObject\InvoiceNumber;
 use PHPUnit\Framework\TestCase;
 
@@ -74,6 +75,44 @@ class InvoiceTest extends TestCase
         $invoice->markUnpaid();
 
         $this->assertNull($invoice->paidOn());
+    }
+
+    public function test_is_full_by_default(): void
+    {
+        $this->assertSame(InvoiceKind::Full, $this->invoice()->kind);
+    }
+
+    public function test_a_simplified_invoice_has_no_number_nor_customer_and_is_paid_on_its_date(): void
+    {
+        $invoice = Invoice::simplified(new Id(9), new Id(1), new \DateTime('2026-12-20'));
+
+        $this->assertSame(InvoiceKind::Simplified, $invoice->kind);
+        $this->assertNull($invoice->invoiceNumber);
+        $this->assertNull($invoice->receiverTaxIdentityId);
+        $this->assertEquals(new \DateTime('2026-12-20'), $invoice->paidOn());
+    }
+
+    public function test_a_simplified_invoice_cannot_have_a_number(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('kind: a simplified invoice has no number and no customer');
+
+        new Invoice(
+            new Id(9),
+            new InvoiceNumber('2026-00001'),
+            new Id(1),
+            null,
+            new \DateTime('2026-12-20'),
+            kind: InvoiceKind::Simplified,
+        );
+    }
+
+    public function test_a_full_invoice_needs_a_number_and_a_customer(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('kind: a full invoice needs a number and a customer');
+
+        new Invoice(new Id(9), new InvoiceNumber('2026-00001'), new Id(1), null, new \DateTime('2026-12-20'));
     }
 
     private function invoice(?\DateTime $paidOn = null): Invoice

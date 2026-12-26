@@ -13,6 +13,7 @@ use App\Infrastructure\Controller\GetAttachmentController;
 use App\Infrastructure\Controller\GetBusinessController;
 use App\Infrastructure\Controller\GetBusinessesController;
 use App\Infrastructure\Controller\GetExpenseController;
+use App\Infrastructure\Controller\GetIncomeController;
 use App\Infrastructure\Controller\GetInvoiceController;
 use App\Infrastructure\Controller\GetInvoicePdfController;
 use App\Infrastructure\Controller\GetInvoicesController;
@@ -119,7 +120,11 @@ $routes = [
         'controller' => CreateTransactionController::class,
         'method' => 'POST',
         'defaults' => ['direction' => TransactionDirection::Income->value],
-    ],[
+    ], [
+        'path' => '/income/{id<\d+>}',
+        'controller' => GetIncomeController::class,
+        'method' => 'GET',
+    ], [
         'path' => '/invoice',
         'controller' => GetInvoicesController::class,
         'method' => 'GET',

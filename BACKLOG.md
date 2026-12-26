@@ -11,9 +11,9 @@ Most important first within each section. Each item: what and why, then open que
   and no frontend. Needed before form 303: every sale and its VAT has to be in the app.
   Decided (2026-12-25):
   - One record per day or event with its total, not one per sale: the sales book (libro
-    registro de facturas expedidas) allows a summary entry for a day's simplified invoices. The
-    tickets, if any, come from a cash register or by hand; the app numbers nothing, and keeps an
-    optional range (first and last ticket number).
+    registro de facturas expedidas) allows a summary entry for a day's simplified invoices. No
+    tickets are issued today, so the app numbers nothing and keeps no ticket range (decided
+    2026-12-26: it waits until the app issues tickets, see the open questions).
   - They are invoices: a row in `invoice` of kind `simplified` (against `full`, every invoice
     today), with its lines in `invoice_line`, so all VAT stays in invoice lines and form 303
     reads one source. No customer (the receiver is null) and no number (null; the unique
@@ -32,18 +32,37 @@ Most important first within each section. Each item: what and why, then open que
     incomes.
   Steps:
   1. Done: the rename, nothing else.
-  2. API: the `kind`, receiver and number nullable, the ticket range; the invoice queries with
-     left joins so simplified invoices are not lost; `POST /invoice/simplified` (as
-     `POST /invoice/receive`, returning the `income_id`); `GET /invoice` lists them with their
-     kind, and `GET /income/{id}` returns one.
-  3. Frontend: the incomes list with both kinds (the ticket range or "—" for the number, the
+  2. Done: API: the `kind`, receiver and number nullable; the invoice queries with
+     left joins so simplified invoices are not lost; `POST /invoice` with
+     `kind: simplified` (`full` by default; one endpoint for one collection, a use case per kind
+     behind it, returning the `income_id`); `GET /invoice` lists them with their kind, and
+     `GET /income/{id}` returns one.
+  3. Frontend: the incomes list with both kinds ("—" for the number, the
      concept for the customer, no payment status or PDF), the form for a day's or event's sales
      from "New income", and the page of a simplified invoice.
   Open questions:
   - A simplified invoice the app issues and numbers itself (its own series, e.g. `T2026-00001`,
-    a printable ticket), for a single sale: the same kind with a number, later if needed.
+    a printable ticket), for a single sale: the same kind with a number, later if needed. Then
+    also the range of tickets a summary entry covers (first and last number), which the sales book
+    asks for when tickets exist.
   - A customer's tax number on a simplified invoice, when they ask for it: allowed by law, not
     needed now.
+
+- **Refactor: full and simplified invoices as kinds of an abstract invoice, and a read model for
+  lists.** Size: medium. After the incomes item, with no change in behaviour.
+  Simplified invoices left `Invoice` and `InvoiceAggregate` carrying too much (asked 2026-12-26):
+  a number and a receiver that are null on one kind, a `guardKind()` that checks at runtime what
+  types could say, and fields that only the API's lists use.
+  - An abstract `Invoice` with what every invoice has (id, emitter, date, lines, payment, totals),
+    and `final` `FullInvoice` (number and receiver, both required) and `SimplifiedInvoice`. No kind
+    is the core: wrapping a simplified invoice in a full one would make the summary the base of
+    the real invoice. What only a full invoice has (PDF, numbering, marking paid) takes a
+    `FullInvoice`. Stored as today, one `invoice` table whose `kind` says which class to build
+    (single table inheritance).
+  - A read model for listing: an `InvoiceSummary` built by the list query, carrying the
+    counterparty, and the transaction's id and description, which leave the aggregate.
+  - Rework or merge `Invoice` and `InvoiceAggregate` while at it: the split between them is
+    mostly historical.
 
 - **Consistent invoice writes: transaction, outbox, idempotent consumers.** Size: medium to large.
   Emitting or receiving an invoice writes several things: business, invoice, lines, income or
@@ -372,7 +391,12 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: "Invoices" is "Incomes" in the app: the menu, the list at `/incomes` and the new invoice
+- feat: simplified invoices in the API: `POST /invoice` with `kind: simplified` records a day's or
+  an event's sales (lines per VAT rate, no customer nor number) and its
+  income, paid on its date; `GET /invoice` lists them with their kind, income and concept, and
+  `GET /income/{id}` returns an income with its invoice. Step 2 of incomes without an invoice to a
+  customer
+- `6f2f390c` feat: "Invoices" is "Incomes" in the app: the menu, the list at `/incomes` and the new invoice
   form at `/incomes/new`, the old links redirecting; an invoice's page stays at
   `/invoices/{number}`. Step 1 of incomes without an invoice to a customer
 - `ac2c8e37` docs: **expense tracking closed** (2026-12-25): all seven parts done, their entries below

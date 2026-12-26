@@ -26,7 +26,7 @@ class ExposableTransaction
     private static function invoice(TransactionInvoice $invoice): array
     {
         return [
-            'invoice_number' => $invoice->invoiceNumber->number,
+            'invoice_number' => $invoice->invoiceNumber?->number,
             'counterparty_name' => $invoice->counterpartyName,
             'paid_on' => $invoice->paidOn?->format('Y-m-d'),
             'vat_amount_cents' => $invoice->vatAmount->amountCents,
