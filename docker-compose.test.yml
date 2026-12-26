@@ -6,6 +6,8 @@ version: "3"
 services:
   mysql-test:
     image: mysql:8.1
+    # each test keeps its connection until the run ends, past the default limit of 151
+    command: --max-connections=1000
     tmpfs:
       - /var/lib/mysql
     environment:
