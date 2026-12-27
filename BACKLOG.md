@@ -4,50 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Incomes without an invoice to a customer: simplified invoices.** Size: medium.
-  Record sales that have no invoice with customer data: sales to end customers, or sales at
-  events (markets, fairs), where nobody asks for an invoice. Today every income comes from an
-  emitted invoice in the app; `POST /income` can create one without an invoice, but it has no VAT
-  and no frontend. Needed before form 303: every sale and its VAT has to be in the app.
-  Decided (2026-12-25):
-  - One record per day or event with its total, not one per sale: the sales book (libro
-    registro de facturas expedidas) allows a summary entry for a day's simplified invoices. No
-    tickets are issued today, so the app numbers nothing and keeps no ticket range (decided
-    2026-12-26: it waits until the app issues tickets, see the open questions).
-  - They are invoices: a row in `invoice` of kind `simplified` (against `full`, every invoice
-    today), with its lines in `invoice_line`, so all VAT stays in invoice lines and form 303
-    reads one source. No customer (the receiver is null) and no number (null; the unique
-    emitter and number index allows any number of nulls). Each line a total per VAT rate: a
-    concept, the base and its VAT percent (quantity 1), VAT computed and rounded per line as on
-    any invoice; no equivalence surcharge (sales to shops under it get a full invoice).
-  - Like an emitted invoice, it creates its income of the base amount. Paid on the spot:
-    `paid_on` is its date. No payment method for now.
-  - Found by id, not by number: `GET /income/{id}`, as `GET /expense/{id}`, with its invoice
-    lines. Emitting one takes no number from the series and renders no PDF.
-  - Rename "Invoices" to "Incomes" in the app (asked 2026-12-24): menu, titles, the list at
-    `/incomes` and the new invoice form at `/incomes/new` (the old links redirect); an invoice's
-    page stays at `/invoices/{number}`, since it is an invoice. The list shows every income,
-    full and simplified invoices, the way the expenses list shows expenses with and without an
-    invoice. The API keeps `/invoice` for invoices; the code is renamed only where it is about
-    incomes.
-  Steps:
-  1. Done: the rename, nothing else.
-  2. Done: API: the `kind`, receiver and number nullable; the invoice queries with
-     left joins so simplified invoices are not lost; `POST /invoice` with
-     `kind: simplified` (`full` by default; one endpoint for one collection, a use case per kind
-     behind it, returning the `income_id`); `GET /invoice` lists them with their kind, and
-     `GET /income/{id}` returns one.
-  3. Done: frontend: the incomes list with both kinds ("—" for the number, the concept for the
-     customer, paid on its date, no PDF), the form for a day's or event's sales from "New income",
-     and the page of a simplified invoice.
-  Open questions:
-  - A simplified invoice the app issues and numbers itself (its own series, e.g. `T2026-00001`,
-    a printable ticket), for a single sale: the same kind with a number, later if needed. Then
-    also the range of tickets a summary entry covers (first and last number), which the sales book
-    asks for when tickets exist.
-  - A customer's tax number on a simplified invoice, when they ask for it: allowed by law, not
-    needed now.
-
 - **Refactor: full and simplified invoices as kinds of an abstract invoice, and a read model for
   lists.** Size: medium. After the incomes item, with no change in behaviour.
   Simplified invoices left `Invoice` and `InvoiceAggregate` carrying too much (asked 2026-12-26):
@@ -179,6 +135,13 @@ Most important first within each section. Each item: what and why, then open que
   installing nginx and PHP-FPM and downloading this file from GitHub as nginx's default site.
   Open question: is that setup still wanted? If not, delete both files instead of fixing the
   config.
+
+- **Simplified invoices the app issues and numbers itself.** Size: medium. For a single sale: a
+  printable ticket with its own series (e.g. `T2026-00001`), the `simplified` kind with a number.
+  Then also the range of tickets a day's summary entry covers (first and last number), which the
+  sales book asks for when tickets exist. Not needed while no tickets are issued (decided
+  2026-12-26). Open question: a customer's tax number on a simplified invoice, when they ask for
+  it: allowed by law, not needed now.
 
 - **Income categories (B2B, B2C, events, …).** Size: medium. To see how each area of sales grows,
   like expense categories do for costs (expense tracking, part 5). The list is not settled yet.
@@ -391,7 +354,18 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: sales without an invoice in the app: "New income" offers an invoice to a customer or a
+- docs: **incomes without an invoice to a customer closed** (2026-12-27): all three steps done,
+  their entries below (the rename to "Incomes", the API, the frontend). Decisions later items
+  rely on:
+  - A day's or event's sales are a simplified invoice: a row in `invoice` of kind `simplified`,
+    no number and no receiver, lines per VAT rate (base and VAT percent, quantity 1, no
+    equivalence surcharge). Form 303 reads every sale's VAT from invoice lines, both kinds.
+  - Like a full invoice it creates its income of the base, paid on its date; found by its
+    income's id (`GET /income/{id}`, `/incomes/{id}` in the app), not by number. It takes no
+    number from the series and has no PDF.
+  - One collection, one endpoint: `POST /invoice` with `kind`, a use case per kind behind it.
+  - The app says "Incomes" for what the business earns; the API keeps `/invoice` for invoices.
+- `3d0b6c5f` feat: sales without an invoice in the app: "New income" offers an invoice to a customer or a
   day's or event's sales (a base per VAT rate, VAT and total shown as you type); the incomes list
   shows them next to the invoices, found by concept too, and opens them at `/incomes/{id}`, with
   their lines per VAT rate. Step 3 of incomes without an invoice to a customer
