@@ -1,26 +1,23 @@
-import { Alert, Anchor, Button, Group, Paper, SimpleGrid, Stack, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Group, Paper, SimpleGrid, Stack, TextInput, Title } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconArrowLeft } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Language } from '../api/account';
 import type { Business } from '../api/businesses';
 import { emitInvoice, type EmitInvoiceInput } from '../api/invoices';
-import { queryKeys, useBusinesses, useUser } from '../api/queries';
-import { CustomerLanguageSelect } from '../components/CustomerLanguageSelect';
+import { queryKeys, useBusinesses } from '../api/queries';
+import { CustomerLanguageSelect } from './CustomerLanguageSelect';
 import {
   emptyLine,
   InvoiceLinesEditor,
   type InvoiceLinesValues,
   invoiceLinesValidation,
   toLineInputs,
-} from '../components/InvoiceLinesEditor';
-import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
-import { PageHeader } from '../components/PageHeader';
-import { ExistingBusinessAlert, findByTaxNumber, SavedBusinessSelect } from '../components/SavedBusinessSelect';
+} from './InvoiceLinesEditor';
+import { ExistingBusinessAlert, findByTaxNumber, SavedBusinessSelect } from './SavedBusinessSelect';
 import { toIsoDate } from '../lib/periods';
 
 const noBusinesses: Business[] = [];
@@ -35,7 +32,7 @@ interface FormValues extends InvoiceLinesValues {
   date: Date | null;
 }
 
-export function toEmitInvoiceInput(values: FormValues): EmitInvoiceInput {
+function toEmitInvoiceInput(values: FormValues): EmitInvoiceInput {
   return {
     customer_name: values.customerName.trim(),
     customer_tax_name: values.customerTaxName.trim(),
@@ -48,11 +45,11 @@ export function toEmitInvoiceInput(values: FormValues): EmitInvoiceInput {
   };
 }
 
-export function NewInvoicePage() {
+/** A new invoice to a customer, emitted with the next number of the series. */
+export function EmittedInvoiceForm() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const user = useUser();
   const businesses = useBusinesses().data ?? noBusinesses;
 
   const required = (value: string) => (value.trim() ? null : t('common.required'));
@@ -92,16 +89,6 @@ export function NewInvoicePage() {
     },
   });
 
-  if (user.isSuccess && !user.data.tax_data) {
-    return (
-      <>
-        <PageHeader title={t('newInvoice.title')} />
-        <MissingTaxDataAlert />
-      </>
-    );
-  }
-  if (!user.isSuccess) return null;
-
   const existingBusiness = findByTaxNumber(businesses, form.values.customerTaxNumber);
   const fillCustomer = (business: Business) =>
     form.setValues({
@@ -114,14 +101,6 @@ export function NewInvoicePage() {
 
   return (
     <form onSubmit={form.onSubmit((values) => mutation.mutate(toEmitInvoiceInput(values)))} noValidate>
-      <Anchor component={Link} to="/incomes" size="sm" c="dimmed">
-        <Group gap={4} mb="xs">
-          <IconArrowLeft size={14} />
-          {t('newInvoice.back')}
-        </Group>
-      </Anchor>
-      <PageHeader title={t('newInvoice.title')} />
-
       <Stack gap="lg" maw={960}>
         {mutation.isError && (
           <Alert color="red">{t('newInvoice.failed', { message: mutation.error.message })}</Alert>

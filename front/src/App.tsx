@@ -15,11 +15,12 @@ import { BusinessesPage } from './pages/BusinessesPage';
 import { BusinessPage } from './pages/BusinessPage';
 import { ExpensePage } from './pages/ExpensePage';
 import { ExpensesPage } from './pages/ExpensesPage';
+import { IncomePage } from './pages/IncomePage';
 import { IncomesPage } from './pages/IncomesPage';
 import { InvoicePage } from './pages/InvoicePage';
 import { LoginPage } from './pages/LoginPage';
 import { NewExpensePage } from './pages/NewExpensePage';
-import { NewInvoicePage } from './pages/NewInvoicePage';
+import { NewIncomePage } from './pages/NewIncomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { theme } from './theme';
@@ -47,7 +48,8 @@ export function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route index element={<Navigate to="/incomes" replace />} />
           <Route path="/incomes" element={<IncomesPage />} />
-          <Route path="/incomes/new" element={<NewInvoicePage />} />
+          <Route path="/incomes/new" element={<NewIncomePage />} />
+          <Route path="/incomes/:id" element={<IncomePage />} />
           {/* an invoice is still an invoice: its page stays where links and bookmarks point */}
           <Route path="/invoices/:number" element={<InvoicePage />} />
           <Route path="/invoices" element={<Navigate to="/incomes" replace />} />

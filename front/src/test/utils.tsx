@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { Account } from '../api/account';
 import type { Business } from '../api/businesses';
-import type { Invoice } from '../api/invoices';
+import type { Invoice, SimplifiedInvoice } from '../api/invoices';
 import { setSession } from '../api/session';
 import { AppRoutes, createQueryClient, Providers } from '../App';
 
@@ -89,6 +89,7 @@ export const business = (overrides: Partial<Business> = {}): Business => ({
 });
 
 export const invoice = (overrides: Partial<Invoice> = {}): Invoice => ({
+  kind: 'full',
   invoice_number: '2026-00087',
   invoice_date: '2026-11-28',
   paid_on: null,
@@ -104,6 +105,31 @@ export const invoice = (overrides: Partial<Invoice> = {}): Invoice => ({
   vat_amount_cents: 756,
   equivalence_surcharge_amount_cents: 0,
   total_amount_cents: 5756,
+  transaction_id: 87,
+  concept: 'invoice 2026-00087',
+  ...overrides,
+});
+
+/** A day at a market: 413.22 € at 21 % and 181.82 € at 10 % */
+export const simplifiedInvoice = (overrides: Partial<SimplifiedInvoice> = {}): SimplifiedInvoice => ({
+  kind: 'simplified',
+  invoice_number: null,
+  invoice_date: '2026-11-29',
+  paid_on: '2026-11-29',
+  emitter_tax_name: taxData.tax_name,
+  emitter_tax_number: taxData.tax_number,
+  counterparty_id: null,
+  counterparty_name: null,
+  receiver_tax_name: null,
+  receiver_tax_number: null,
+  receiver_tax_address_street: null,
+  receiver_tax_address_zip_code: null,
+  base_amount_cents: 59504,
+  vat_amount_cents: 10496,
+  equivalence_surcharge_amount_cents: 0,
+  total_amount_cents: 70000,
+  transaction_id: 58,
+  concept: 'Christmas market',
   ...overrides,
 });
 

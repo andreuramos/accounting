@@ -37,9 +37,9 @@ Most important first within each section. Each item: what and why, then open que
      `kind: simplified` (`full` by default; one endpoint for one collection, a use case per kind
      behind it, returning the `income_id`); `GET /invoice` lists them with their kind, and
      `GET /income/{id}` returns one.
-  3. Frontend: the incomes list with both kinds ("—" for the number, the
-     concept for the customer, no payment status or PDF), the form for a day's or event's sales
-     from "New income", and the page of a simplified invoice.
+  3. Done: frontend: the incomes list with both kinds ("—" for the number, the concept for the
+     customer, paid on its date, no PDF), the form for a day's or event's sales from "New income",
+     and the page of a simplified invoice.
   Open questions:
   - A simplified invoice the app issues and numbers itself (its own series, e.g. `T2026-00001`,
     a printable ticket), for a single sale: the same kind with a number, later if needed. Then
@@ -391,7 +391,11 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: simplified invoices in the API: `POST /invoice` with `kind: simplified` records a day's or
+- feat: sales without an invoice in the app: "New income" offers an invoice to a customer or a
+  day's or event's sales (a base per VAT rate, VAT and total shown as you type); the incomes list
+  shows them next to the invoices, found by concept too, and opens them at `/incomes/{id}`, with
+  their lines per VAT rate. Step 3 of incomes without an invoice to a customer
+- `37dcfc3d` feat: simplified invoices in the API: `POST /invoice` with `kind: simplified` records a day's or
   an event's sales (lines per VAT rate, no customer nor number) and its
   income, paid on its date; `GET /invoice` lists them with their kind, income and concept, and
   `GET /income/{id}` returns an income with its invoice. Step 2 of incomes without an invoice to a

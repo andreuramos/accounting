@@ -230,7 +230,7 @@ export function InvoiceLinesEditor<Values extends InvoiceLinesValues>({
   );
 }
 
-function TotalRow({ label, cents, strong }: { label: string; cents: number; strong?: boolean }) {
+export function TotalRow({ label, cents, strong }: { label: string; cents: number; strong?: boolean }) {
   return (
     <Group gap="xl" justify="flex-end">
       <Text size={strong ? 'md' : 'sm'} c={strong ? undefined : 'dimmed'} fw={strong ? 600 : 400}>

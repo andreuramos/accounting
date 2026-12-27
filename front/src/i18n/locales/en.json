@@ -42,11 +42,11 @@
   },
   "incomes": {
     "title": "Incomes",
-    "subtitle": "What the business earns: the invoices you emit",
-    "new": "New invoice",
+    "subtitle": "What the business earns: the invoices you emit, and sales without one",
+    "new": "New income",
     "empty": "No incomes in this period",
-    "emptyHint": "Invoices you emit will show up here.",
-    "customerFilter": "Filter by customer",
+    "emptyHint": "Invoices you emit and sales you record will show up here.",
+    "customerFilter": "Filter by customer or concept",
     "clearFilter": "Clear filter",
     "noMatches": "No incomes for \"{{query}}\" in this period",
     "noMatchesHint": "Try another name, or pick the whole year.",
@@ -67,7 +67,8 @@
     "noUnpaid": "No unpaid incomes in this period",
     "noUnpaidHint": "Every income of this period has been paid.",
     "noPaid": "No paid incomes in this period",
-    "noPaidHint": "Incomes show up here once you mark them as paid."
+    "noPaidHint": "Incomes show up here once you mark them as paid.",
+    "sales": "Sales without an invoice"
   },
   "expenses": {
     "title": "Expenses",
@@ -139,6 +140,17 @@
     "paidOn": "Paid on {{date}}",
     "categoryHint": "It rarely changes: fix it here if it was set wrong"
   },
+  "income": {
+    "back": "Back to incomes",
+    "title": "Income",
+    "notFound": "This income does not exist, or it is not one of yours.",
+    "kind": "Invoice",
+    "sales": "Sales without an invoice",
+    "noInvoice": "No invoice",
+    "invoiceNumber": "Invoice {{number}}",
+    "amount": "Amount",
+    "paidOn": "Paid on {{date}}"
+  },
   "expenseCategories": {
     "label": "Category",
     "production": {
@@ -202,8 +214,6 @@
     "missingTaxData": "Add your business details before entering received invoices: they are the invoice's receiver."
   },
   "newInvoice": {
-    "title": "New invoice",
-    "back": "Back to incomes",
     "customer": "Customer",
     "customerName": "Name",
     "customerTaxName": "Legal name",
@@ -215,6 +225,23 @@
     "submit": "Emit invoice",
     "emitted": "Invoice {{number}} emitted. Its PDF will be ready in a few seconds.",
     "failed": "Could not emit the invoice: {{message}}"
+  },
+  "newIncome": {
+    "title": "New income",
+    "back": "Back to incomes",
+    "invoice": "Invoice to a customer",
+    "sales": "Sales without an invoice",
+    "salesHint": "For sales nobody asked an invoice for, like a day at a market or at a fair: enter their total per VAT rate, VAT excluded.",
+    "concept": "Concept",
+    "conceptPlaceholder": "e.g. Christmas market",
+    "date": "Date",
+    "salesLines": "Sales",
+    "salesLinesHint": "One line per VAT rate, with the base of the sales at that rate.",
+    "base": "Base",
+    "addRate": "Add another VAT rate",
+    "recordSales": "Record sales",
+    "salesRecorded": "Sales recorded",
+    "failed": "Could not record the sales: {{message}}"
   },
   "invoiceLines": {
     "lines": "Lines",

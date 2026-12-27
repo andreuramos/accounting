@@ -19,7 +19,7 @@ import { IconDownload, IconFileOff, IconPlus, IconSearch } from '@tabler/icons-r
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { type Invoice } from '../api/invoices';
+import { type AnyInvoice } from '../api/invoices';
 import { useEmittedInvoices, useUser } from '../api/queries';
 import { MissingTaxDataAlert } from '../components/MissingTaxDataAlert';
 import { PeriodFilter } from '../components/PeriodFilter';
@@ -30,7 +30,11 @@ import { formatCents } from '../lib/money';
 import { matchesQuery } from '../lib/search';
 import { currentQuarter, periodRange, type Period } from '../lib/periods';
 
-const invoicePath = (invoiceNumber: string) => `/invoices/${encodeURIComponent(invoiceNumber)}`;
+// sales without an invoice to a customer have no number: they open as their income
+const pathOf = (invoice: AnyInvoice) =>
+  invoice.kind === 'full'
+    ? `/invoices/${encodeURIComponent(invoice.invoice_number)}`
+    : `/incomes/${invoice.transaction_id}`;
 
 type PaymentFilter = 'all' | 'unpaid' | 'paid';
 const PAID_FILTER: Record<PaymentFilter, boolean | undefined> = { all: undefined, unpaid: false, paid: true };
@@ -51,9 +55,16 @@ export function IncomesPage() {
   const rows = useMemo(
     () =>
       (invoices.data ?? [])
-        .filter((invoice) => matchesQuery(customerQuery, [invoice.counterparty_name, invoice.receiver_tax_name]))
+        .filter((invoice) =>
+          matchesQuery(
+            customerQuery,
+            [invoice.counterparty_name, invoice.receiver_tax_name, invoice.concept].filter((field) => field !== null),
+          ),
+        )
         .sort(
-          (a, b) => b.invoice_date.localeCompare(a.invoice_date) || b.invoice_number.localeCompare(a.invoice_number),
+          (a, b) =>
+            b.invoice_date.localeCompare(a.invoice_date) ||
+            (b.invoice_number ?? '').localeCompare(a.invoice_number ?? ''),
         ),
     [invoices.data, customerQuery],
   );
@@ -147,28 +158,52 @@ export function IncomesPage() {
                     </Table.Td>
                   </Table.Tr>
                 ))}
-              {rows.map((invoice: Invoice) => (
+              {rows.map((invoice) => (
                 <Table.Tr
-                  key={invoice.invoice_number}
-                  onClick={() => navigate(invoicePath(invoice.invoice_number))}
+                  key={invoice.invoice_number ?? `income-${invoice.transaction_id}`}
+                  onClick={() => navigate(pathOf(invoice))}
                   style={{ cursor: 'pointer' }}
                 >
                   <Table.Td fw={500}>
-                    <Anchor
-                      component={Link}
-                      to={invoicePath(invoice.invoice_number)}
-                      onClick={(event) => event.stopPropagation()}
-                      inherit
-                    >
-                      {invoice.invoice_number}
-                    </Anchor>
+                    {invoice.kind === 'full' ? (
+                      <Anchor
+                        component={Link}
+                        to={pathOf(invoice)}
+                        onClick={(event) => event.stopPropagation()}
+                        inherit
+                      >
+                        {invoice.invoice_number}
+                      </Anchor>
+                    ) : (
+                      <Text c="dimmed" inherit>
+                        —
+                      </Text>
+                    )}
                   </Table.Td>
                   <Table.Td>{dateFormat.format(new Date(`${invoice.invoice_date}T00:00:00`))}</Table.Td>
                   <Table.Td>
-                    <Text size="sm">{invoice.receiver_tax_name}</Text>
-                    <Text size="xs" c="dimmed">
-                      {[invoice.counterparty_name, invoice.receiver_tax_number].filter(Boolean).join(' · ')}
-                    </Text>
+                    {invoice.kind === 'full' ? (
+                      <>
+                        <Text size="sm">{invoice.receiver_tax_name}</Text>
+                        <Text size="xs" c="dimmed">
+                          {[invoice.counterparty_name, invoice.receiver_tax_number].filter(Boolean).join(' · ')}
+                        </Text>
+                      </>
+                    ) : (
+                      <>
+                        <Anchor
+                          component={Link}
+                          to={pathOf(invoice)}
+                          onClick={(event) => event.stopPropagation()}
+                          size="sm"
+                        >
+                          {invoice.concept}
+                        </Anchor>
+                        <Text size="xs" c="dimmed">
+                          {t('incomes.sales')}
+                        </Text>
+                      </>
+                    )}
                   </Table.Td>
                   <Table.Td ta="right">{formatCents(invoice.base_amount_cents)}</Table.Td>
                   <Table.Td ta="right">{formatCents(invoice.vat_amount_cents)}</Table.Td>
@@ -195,19 +230,21 @@ export function IncomesPage() {
                     )}
                   </Table.Td>
                   <Table.Td>
-                    <Tooltip label={t('incomes.download')}>
-                      <ActionIcon
-                        variant="subtle"
-                        aria-label={`${t('incomes.download')} ${invoice.invoice_number}`}
-                        onClick={(event) => {
-                          // the row opens the invoice
-                          event.stopPropagation();
-                          downloadInvoicePdf(invoice.invoice_number, t);
-                        }}
-                      >
-                        <IconDownload size={18} />
-                      </ActionIcon>
-                    </Tooltip>
+                    {invoice.kind === 'full' && (
+                      <Tooltip label={t('incomes.download')}>
+                        <ActionIcon
+                          variant="subtle"
+                          aria-label={`${t('incomes.download')} ${invoice.invoice_number}`}
+                          onClick={(event) => {
+                            // the row opens the invoice
+                            event.stopPropagation();
+                            downloadInvoicePdf(invoice.invoice_number, t);
+                          }}
+                        >
+                          <IconDownload size={18} />
+                        </ActionIcon>
+                      </Tooltip>
+                    )}
                   </Table.Td>
                 </Table.Tr>
               ))}

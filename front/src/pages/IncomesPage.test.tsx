@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { invoice, json, mockApi, renderApp, taxData } from '../test/utils';
+import { invoice, json, mockApi, renderApp, simplifiedInvoice, taxData } from '../test/utils';
 
 describe('IncomesPage', () => {
   it('lists the invoices emitted in the current quarter with their totals', async () => {
@@ -95,7 +95,7 @@ describe('IncomesPage', () => {
     renderApp('/incomes');
 
     expect(await screen.findByText(/Add your business details before emitting/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /New invoice/ })).toHaveAttribute('data-disabled', 'true');
+    expect(screen.getByRole('link', { name: /New income/ })).toHaveAttribute('data-disabled', 'true');
     expect(calls.some((c) => c.path === 'invoice')).toBe(false);
   });
 
@@ -108,7 +108,43 @@ describe('IncomesPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Incomes' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Incomes' })).toHaveAttribute('href', '/incomes');
-    expect(screen.getByRole('link', { name: 'New invoice' })).toHaveAttribute('href', '/incomes/new');
+    expect(screen.getByRole('link', { name: 'New income' })).toHaveAttribute('href', '/incomes/new');
+  });
+
+  it('lists sales without an invoice next to the invoices, with no number, customer nor PDF', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice': () => json([invoice(), simplifiedInvoice()]),
+    });
+    renderApp('/incomes');
+
+    const sales = await screen.findByRole('link', { name: 'Christmas market' });
+    expect(sales).toHaveAttribute('href', '/incomes/58');
+    const rows = screen.getAllByRole('row');
+    // header, the sales of the 29th, the invoice of the 28th, totals
+    expect(rows).toHaveLength(4);
+    expect(within(rows[1]).getByText('—')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Sales without an invoice')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('€700.00')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Paid')).toBeInTheDocument();
+    expect(within(rows[1]).queryByRole('button', { name: /Download PDF/ })).not.toBeInTheDocument();
+    expect(within(rows[2]).getByRole('button', { name: 'Download PDF 2026-00087' })).toBeInTheDocument();
+    expect(within(rows[3]).getByText('Total (2 incomes)')).toBeInTheDocument();
+    expect(within(rows[3]).getByText('€757.56')).toBeInTheDocument();
+  });
+
+  it('opens sales without an invoice as their income', async () => {
+    mockApi({
+      'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+      'GET invoice': () => json([simplifiedInvoice()]),
+      'GET income/58': () => json({ id: 58, amount_cents: 59504, description: 'Christmas market', date: '2026-11-29', invoice: null }),
+    });
+    renderApp('/incomes');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByText('—'));
+
+    expect(await screen.findByRole('heading', { name: 'Christmas market' })).toBeInTheDocument();
   });
 
   it('shows an empty state', async () => {
@@ -150,7 +186,7 @@ describe('IncomesPage', () => {
       const user = setUpTwoCustomers();
       await screen.findByText('2026-00088');
 
-      await user.type(screen.getByRole('textbox', { name: 'Filter by customer' }), query);
+      await user.type(screen.getByRole('textbox', { name: 'Filter by customer or concept' }), query);
 
       const rows = screen.getAllByRole('row');
       // header, the matching invoice, totals
@@ -159,11 +195,26 @@ describe('IncomesPage', () => {
       expect(within(rows[2]).getByText('€121.00')).toBeInTheDocument();
     });
 
+    it('finds sales without an invoice by their concept', async () => {
+      mockApi({
+        'GET user': () => json({ email: 'me@moixa.com', tax_data: taxData }),
+        'GET invoice': () => json([invoice(), simplifiedInvoice()]),
+      });
+      renderApp('/incomes');
+      const user = userEvent.setup({ delay: null });
+      await screen.findByText('2026-00087');
+
+      await user.type(screen.getByRole('textbox', { name: 'Filter by customer or concept' }), 'christmas');
+
+      expect(screen.getByRole('link', { name: 'Christmas market' })).toBeInTheDocument();
+      expect(screen.queryByText('2026-00087')).not.toBeInTheDocument();
+    });
+
     it('explains when no invoice matches and can be cleared', async () => {
       const user = setUpTwoCustomers();
       await screen.findByText('2026-00088');
 
-      await user.type(screen.getByRole('textbox', { name: 'Filter by customer' }), 'nobody');
+      await user.type(screen.getByRole('textbox', { name: 'Filter by customer or concept' }), 'nobody');
       expect(screen.getByText('No incomes for "nobody" in this period')).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Clear filter' }));

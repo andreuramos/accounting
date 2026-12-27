@@ -3,6 +3,7 @@ import { getAccount, getLogo } from './account';
 import { getBusiness, getBusinesses } from './businesses';
 import { ApiError } from './client';
 import { type ExpenseFilters, getExpense, getExpenses } from './expenses';
+import { getIncome } from './incomes';
 import { getInvoice, getInvoices, type InvoiceFilters } from './invoices';
 import { getUser } from './user';
 
@@ -22,6 +23,8 @@ export const queryKeys = {
   invoiceLists: ['invoices', 'list'] as const,
   allInvoices: ['invoices'] as const,
   invoice: (invoiceNumber: string) => ['invoices', 'detail', invoiceNumber] as const,
+  incomes: ['incomes'] as const,
+  income: (id: string) => ['incomes', 'detail', id] as const,
 };
 
 export const useUser = () => useQuery({ queryKey: queryKeys.user, queryFn: getUser });
@@ -44,6 +47,15 @@ export function useExpense(id: string) {
   return useQuery({
     queryKey: queryKeys.expense(id),
     queryFn: () => getExpense(id),
+    retry: (failureCount, error) => !(error instanceof ApiError && error.status === 404) && failureCount < 3,
+  });
+}
+
+/** One income of the account, with its invoice. A missing income (404) is not retried. */
+export function useIncome(id: string) {
+  return useQuery({
+    queryKey: queryKeys.income(id),
+    queryFn: () => getIncome(id),
     retry: (failureCount, error) => !(error instanceof ApiError && error.status === 404) && failureCount < 3,
   });
 }
