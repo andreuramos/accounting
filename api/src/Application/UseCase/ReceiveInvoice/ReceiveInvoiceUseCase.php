@@ -5,13 +5,12 @@ namespace App\Application\UseCase\ReceiveInvoice;
 use App\Application\Service\InvoiceLinesFactory;
 use App\Application\Service\TaxIdentityResolver;
 use App\Domain\Entities\Business;
-use App\Domain\Entities\Invoice;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Entities\Transaction;
 use App\Domain\Exception\InvoiceAlreadyExistsException;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -22,7 +21,7 @@ class ReceiveInvoiceUseCase
 {
     public function __construct(
         private readonly TaxIdentityResolver $taxIdentityResolver,
-        private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
+        private readonly InvoiceRepositoryInterface $invoiceRepository,
         private readonly TransactionRepositoryInterface $transactionRepository,
     ) {
     }
@@ -34,31 +33,26 @@ class ReceiveInvoiceUseCase
         $receiver_tax_identity = $this->taxIdentityResolver->forAccount($command->user->accountId());
         $emitter_tax_identity = $this->taxIdentityResolver->forBusiness($this->emitterBusiness($command));
 
-        $invoice = new Invoice(
+        $invoice = new FullInvoice(
             new Id(null),
             new InvoiceNumber($command->invoice_number),
-            $emitter_tax_identity->id,
-            $receiver_tax_identity->id,
-            new \DateTime($command->date),
-            $command->paid_on,
-        );
-        $invoiceAggregate = new InvoiceAggregate(
-            $invoice,
-            InvoiceLinesFactory::fromArrays($command->lines),
             $emitter_tax_identity,
             $receiver_tax_identity,
+            new \DateTime($command->date),
+            InvoiceLinesFactory::fromArrays($command->lines),
+            $command->paid_on,
         );
         try {
-            $invoice_id = $this->invoiceAggregateRepository->save($invoiceAggregate);
+            $invoice_id = $this->invoiceRepository->save($invoice);
         } catch (InvoiceNumberAlreadyTakenException) {
-            throw new InvoiceAlreadyExistsException($command->provider_tax_number, $invoice->invoiceNumber);
+            throw new InvoiceAlreadyExistsException($command->provider_tax_number, $invoice->number);
         }
 
         $expense = new Transaction(
             new Id(null),
             $command->user->accountId(),
             TransactionDirection::Expense,
-            $invoiceAggregate->baseAmount(),
+            $invoice->baseAmount,
             $command->concept,
             new \DateTime($command->date),
             $invoice_id,
@@ -71,13 +65,13 @@ class ReceiveInvoiceUseCase
     private function guardInvoiceDoesNotYetExist(ReceiveInvoiceCommand $command): void
     {
         $invoiceNumber = new InvoiceNumber($command->invoice_number);
-        $invoice = $this->invoiceAggregateRepository->findByEmitterTaxNumberAndInvoiceNumber(
+        $invoice = $this->invoiceRepository->findByEmitterTaxNumberAndInvoiceNumber(
             $command->user->accountId(),
             $command->provider_tax_number,
             $invoiceNumber,
         );
 
-        if ($invoice instanceof InvoiceAggregate) {
+        if (null !== $invoice) {
             throw new InvoiceAlreadyExistsException(
                 $command->provider_tax_number,
                 $invoiceNumber,

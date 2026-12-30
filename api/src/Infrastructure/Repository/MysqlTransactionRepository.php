@@ -79,6 +79,27 @@ class MysqlTransactionRepository implements TransactionRepositoryInterface
         return false === $row ? null : $this->toTransactions([$row])[0];
     }
 
+    public function findByInvoiceIds(Id $accountId, array $invoiceIds): array
+    {
+        if ([] === $invoiceIds) {
+            return [];
+        }
+        $ids = array_map(fn (Id $id) => $id->getInt(), $invoiceIds);
+        $stmt = $this->pdo->prepare(
+            self::SELECT_WITH_INVOICE .
+            'WHERE transaction.account_id = ? ' .
+            'AND transaction.invoice_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+        );
+        $stmt->execute([$accountId->getInt(), ...$ids]);
+
+        $transactions = [];
+        foreach ($this->toTransactions($stmt->fetchAll(PDO::FETCH_ASSOC)) as $transaction) {
+            $transactions[$transaction->invoiceId->getInt()] = $transaction;
+        }
+
+        return $transactions;
+    }
+
     public function findByAccount(
         Id $accountId,
         TransactionDirection $direction,

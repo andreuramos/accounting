@@ -5,13 +5,17 @@ namespace App\Application\UseCase\UpdateInvoice;
 use App\Application\DTO\ExposableInvoice;
 use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\Exception\InvoiceNotFoundException;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\BusinessRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
+use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\InvoiceNumber;
 
 class UpdateInvoiceUseCase
 {
     public function __construct(
-        private readonly InvoiceAggregateRepositoryInterface $invoiceRepository,
+        private readonly InvoiceRepositoryInterface $invoiceRepository,
+        private readonly BusinessRepositoryInterface $businessRepository,
+        private readonly TransactionRepositoryInterface $transactionRepository,
     ) {
     }
 
@@ -29,6 +33,11 @@ class UpdateInvoiceUseCase
 
         $this->invoiceRepository->save($invoice);
 
-        return ExposableInvoice::withLines($invoice);
+        return ExposableInvoice::withLines(
+            $invoice,
+            $this->businessRepository->findByTaxIdentityId($command->accountId, $invoice->receiver->id),
+            $this->transactionRepository->findByInvoiceIds($command->accountId, [$invoice->id])[$invoice->id->getInt()]
+                ?? null,
+        );
     }
 }

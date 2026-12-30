@@ -5,67 +5,66 @@ namespace App\Domain\Entities;
 use App\Domain\Exception\InvalidArgumentException;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceKind;
-use App\Domain\ValueObject\InvoiceNumber;
+use App\Domain\ValueObject\InvoiceLine;
+use App\Domain\ValueObject\Money;
 use DateTime;
 
-class Invoice
+abstract class Invoice
 {
-    private ?DateTime $paidOn = null;
+    public readonly Money $baseAmount;
+    public readonly Money $vatAmount;
+    public readonly Money $equivalenceSurchargeAmount;
+    protected ?DateTime $paidOn = null;
 
-    /**
-     * @param ?InvoiceNumber $invoiceNumber null only on a simplified invoice
-     * @param ?Id $receiverTaxIdentityId null only on a simplified invoice
-     */
+    /** @param InvoiceLine[] $lines */
     public function __construct(
         public readonly Id $id,
-        public readonly ?InvoiceNumber $invoiceNumber,
-        public readonly Id $emitterTaxIdentityId,
-        public readonly ?Id $receiverTaxIdentityId,
-        public readonly DateTime $dateTime,
-        ?DateTime $paidOn = null,
-        public readonly InvoiceKind $kind = InvoiceKind::Full,
+        public readonly TaxIdentity $emitter,
+        public readonly DateTime $date,
+        public readonly array $lines,
     ) {
-        $this->guardKind();
-        if (null !== $paidOn) {
-            $this->markPaidOn($paidOn);
-        }
+        $this->guardLines();
+        [$this->baseAmount, $this->vatAmount, $this->equivalenceSurchargeAmount] = $this->addUpLines();
     }
 
-    public static function simplified(Id $id, Id $emitterTaxIdentityId, DateTime $date): self
-    {
-        return new self($id, null, $emitterTaxIdentityId, null, $date, $date, InvoiceKind::Simplified);
-    }
+    abstract public function kind(): InvoiceKind;
 
     public function paidOn(): ?DateTime
     {
         return $this->paidOn;
     }
 
-    public function markPaidOn(DateTime $paidOn): void
+    public function totalAmount(): Money
     {
-        if ($paidOn->format('Y-m-d') < $this->dateTime->format('Y-m-d')) {
-            throw new InvalidArgumentException('paid_on', 'cannot be before the invoice date');
+        return new Money(
+            $this->baseAmount->amountCents +
+            $this->vatAmount->amountCents +
+            $this->equivalenceSurchargeAmount->amountCents
+        );
+    }
+
+    private function guardLines(): void
+    {
+        if (empty($this->lines)) {
+            throw new InvalidArgumentException('invoice lines', 'cannot be empty');
         }
-
-        $this->paidOn = $paidOn;
-    }
-
-    public function markUnpaid(): void
-    {
-        $this->paidOn = null;
-    }
-
-    private function guardKind(): void
-    {
-        if (InvoiceKind::Simplified === $this->kind) {
-            if (null !== $this->invoiceNumber || null !== $this->receiverTaxIdentityId) {
-                throw new InvalidArgumentException('kind', 'a simplified invoice has no number and no customer');
+        foreach ($this->lines as $line) {
+            if (!($line instanceof InvoiceLine)) {
+                throw new InvalidArgumentException('invoice lines', 'is not an InvoiceLine instance');
             }
+        }
+    }
 
-            return;
+    /** @return array{Money, Money, Money} */
+    private function addUpLines(): array
+    {
+        $base = $vat = $surcharge = 0;
+        foreach ($this->lines as $line) {
+            $base += $line->baseAmount()->amountCents;
+            $vat += $line->vatAmount()->amountCents;
+            $surcharge += $line->equivalenceSurchargeAmount()->amountCents;
         }
-        if (null === $this->invoiceNumber || null === $this->receiverTaxIdentityId) {
-            throw new InvalidArgumentException('kind', 'a full invoice needs a number and a customer');
-        }
+
+        return [new Money($base), new Money($vat), new Money($surcharge)];
     }
 }

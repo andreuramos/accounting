@@ -4,7 +4,7 @@ namespace App\Application\UseCase\GetInvoicePdf;
 
 use App\Domain\Exception\InvoiceNotFoundException;
 use App\Domain\Exception\InvoicePdfNotReadyException;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Service\FileReaderInterface;
 use App\Domain\Service\InvoicePdfFileName;
 use App\Domain\ValueObject\InvoiceNumber;
@@ -12,7 +12,7 @@ use App\Domain\ValueObject\InvoiceNumber;
 class GetInvoicePdfUseCase
 {
     public function __construct(
-        private readonly InvoiceAggregateRepositoryInterface $invoiceRepository,
+        private readonly InvoiceRepositoryInterface $invoiceRepository,
         private readonly FileReaderInterface $fileReader,
     ) {
     }

@@ -6,13 +6,12 @@ use App\Application\Service\TaxIdentityResolver;
 use App\Application\Service\EventPublisherInterface;
 use App\Application\Service\InvoiceLinesFactory;
 use App\Domain\Entities\Business;
-use App\Domain\Entities\Invoice;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Entities\Transaction;
 use App\Domain\Events\InvoiceEmittedEvent;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
@@ -27,7 +26,7 @@ class EmitInvoiceUseCase
         private readonly TransactionRepositoryInterface $transactionRepository,
         private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceNumberGenerator $invoiceNumberGenerator,
-        private readonly InvoiceAggregateRepositoryInterface $invoiceAggregateRepository,
+        private readonly InvoiceRepositoryInterface $invoiceRepository,
         private readonly EventPublisherInterface $eventPublisher,
     ) {
     }
@@ -37,32 +36,31 @@ class EmitInvoiceUseCase
         $emitterTaxIdentity = $this->taxIdentityResolver->forAccount($command->user->accountId());
         $receiverTaxIdentity = $this->taxIdentityResolver->forBusiness($this->receiverBusiness($command));
         $invoiceLines = InvoiceLinesFactory::fromArrays($command->invoiceLines);
-        [$invoiceAggregate, $invoiceId] = $this->saveWithNextNumber(
+        [$invoice, $invoiceId] = $this->saveWithNextNumber(
             $command,
             $invoiceLines,
             $emitterTaxIdentity,
             $receiverTaxIdentity,
         );
-        $invoiceNumber = $invoiceAggregate->invoiceNumber();
 
         $income = new Transaction(
             new Id(null),
             $command->user->accountId(),
             TransactionDirection::Income,
             // the income is the base amount, VAT excluded, like expenses
-            $invoiceAggregate->baseAmount(),
-            "invoice " . $invoiceNumber,
+            $invoice->baseAmount,
+            "invoice " . $invoice->number,
             $command->date,
             $invoiceId,
         );
         $this->transactionRepository->save($income);
 
-        $this->publishEvent($invoiceAggregate, $command->user->accountId());
+        $this->publishEvent($invoice, $command->user->accountId());
 
-        return $invoiceNumber;
+        return $invoice->number;
     }
 
-    /** @return array{InvoiceAggregate, Id} */
+    /** @return array{FullInvoice, Id} */
     private function saveWithNextNumber(
         EmitInvoiceCommand $command,
         array $invoiceLines,
@@ -70,21 +68,17 @@ class EmitInvoiceUseCase
         TaxIdentity $receiverTaxIdentity,
         int $attemptsLeft = self::NUMBERING_ATTEMPTS,
     ): array {
-        $invoiceAggregate = new InvoiceAggregate(
-            new Invoice(
-                new Id(null),
-                ($this->invoiceNumberGenerator)($command->user->accountId()),
-                $emitterTaxIdentity->id,
-                $receiverTaxIdentity->id,
-                $command->date,
-            ),
-            $invoiceLines,
+        $invoice = new FullInvoice(
+            new Id(null),
+            ($this->invoiceNumberGenerator)($command->user->accountId()),
             $emitterTaxIdentity,
             $receiverTaxIdentity,
+            $command->date,
+            $invoiceLines,
         );
 
         try {
-            return [$invoiceAggregate, $this->invoiceAggregateRepository->save($invoiceAggregate)];
+            return [$invoice, $this->invoiceRepository->save($invoice)];
         } catch (InvoiceNumberAlreadyTakenException $exception) {
             if (1 === $attemptsLeft) {
                 throw $exception;
@@ -116,15 +110,9 @@ class EmitInvoiceUseCase
         );
     }
 
-    private function publishEvent(
-        InvoiceAggregate $invoiceAggregate,
-        Id $accountId,
-    ): void {
-        $event = new InvoiceEmittedEvent(
-            $accountId,
-            date_create(),
-            $invoiceAggregate->invoiceNumber()
-        );
+    private function publishEvent(FullInvoice $invoice, Id $accountId): void
+    {
+        $event = new InvoiceEmittedEvent($accountId, date_create(), $invoice->number);
 
         $this->eventPublisher->publish($event);
     }

@@ -2,8 +2,7 @@
 
 namespace Test\Integration\Repository;
 
-use App\Domain\Entities\Invoice;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\ValueObject\Address;
@@ -13,24 +12,24 @@ use App\Domain\ValueObject\InvoiceNumber;
 use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\Percentage;
 use App\Infrastructure\ContainerFactory;
-use App\Infrastructure\Repository\MysqlInvoiceAggregateRepository;
+use App\Infrastructure\Repository\MysqlInvoiceRepository;
 use PHPUnit\Framework\TestCase;
 
-class MysqlInvoiceAggregateRepositoryTest extends TestCase
+class MysqlInvoiceRepositoryTest extends TestCase
 {
     private const EMITTER_ID = 900001;
     private const OTHER_EMITTER_ID = 900002;
     private const OWN_TAX_NUMBER = 'REPO00OWNTEST';
 
     private \PDO $pdo;
-    private MysqlInvoiceAggregateRepository $repository;
+    private MysqlInvoiceRepository $repository;
 
     protected function setUp(): void
     {
         parent::setUp();
         $container = ContainerFactory::create();
         $this->pdo = $container->get(\PDO::class);
-        $this->repository = $container->get(MysqlInvoiceAggregateRepository::class);
+        $this->repository = $container->get(MysqlInvoiceRepository::class);
     }
 
     protected function tearDown(): void
@@ -74,9 +73,9 @@ class MysqlInvoiceAggregateRepositoryTest extends TestCase
         $this->repository->save($this->invoice($currentTaxIdentityId, '2026-00001'));
         $this->repository->save($this->invoice(self::EMITTER_ID, '2026-00009', $currentTaxIdentityId));
 
-        $last = $this->repository->findLastEmittedByAccount(new Id($accountId));
+        $last = $this->repository->findLastEmittedNumber(new Id($accountId));
 
-        $this->assertEquals(new InvoiceNumber('2026-00002'), $last->invoiceNumber);
+        $this->assertEquals(new InvoiceNumber('2026-00002'), $last);
     }
 
     /** @return array{int, int, int} account id, then its own business's former and current tax identity ids */
@@ -116,16 +115,18 @@ class MysqlInvoiceAggregateRepositoryTest extends TestCase
         );
     }
 
-    private function invoice(int $emitterId, string $number, int $receiverId = 900100): InvoiceAggregate
+    private function invoice(int $emitterId, string $number, int $receiverId = 900100): FullInvoice
     {
         $emitter = new TaxIdentity(new Id($emitterId), 'Emitter SL', 'B00000001', new Address('Street', '07001'));
         $receiver = new TaxIdentity(new Id($receiverId), 'Receiver SL', 'B00000002', new Address('Street', '07001'));
 
-        return new InvoiceAggregate(
-            new Invoice(new Id(null), new InvoiceNumber($number), $emitter->id, $receiver->id, new \DateTime('2026-01-15')),
-            [new InvoiceLine('Beer', 1, new Money(1000), new Percentage(21))],
+        return new FullInvoice(
+            new Id(null),
+            new InvoiceNumber($number),
             $emitter,
             $receiver,
+            new \DateTime('2026-01-15'),
+            [new InvoiceLine('Beer', 1, new Money(1000), new Percentage(21))],
         );
     }
 

@@ -6,13 +6,12 @@ use App\Application\UseCase\RenderInvoice\RenderInvoiceCommand;
 use App\Application\UseCase\RenderInvoice\RenderInvoiceUseCase;
 use App\Domain\Entities\Account;
 use App\Domain\Entities\Business;
-use App\Domain\Entities\Invoice;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvoiceNotFoundException;
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\BusinessRepositoryInterface;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Service\FileReaderInterface;
 use App\Domain\Service\FileSaverInterface;
 use App\Domain\Service\InvoiceRendererInterface;
@@ -34,7 +33,7 @@ class RenderInvoiceUseCaseTest extends TestCase
 {
     use ProphecyTrait;
 
-    private $invoiceAggregateRepository;
+    private $invoiceRepository;
     private $invoiceRenderer;
     private $fileSaver;
     private $accountRepository;
@@ -43,7 +42,7 @@ class RenderInvoiceUseCaseTest extends TestCase
 
     public function setUp(): void
     {
-        $this->invoiceAggregateRepository = $this->prophesize(InvoiceAggregateRepositoryInterface::class);
+        $this->invoiceRepository = $this->prophesize(InvoiceRepositoryInterface::class);
         $this->invoiceRenderer = $this->prophesize(InvoiceRendererInterface::class);
         $this->fileSaver = $this->prophesize(FileSaverInterface::class);
         $this->accountRepository = $this->prophesize(AccountRepositoryInterface::class);
@@ -57,7 +56,7 @@ class RenderInvoiceUseCaseTest extends TestCase
     public function test_throws_exception_when_invoice_not_found(): void
     {
         $command = new RenderInvoiceCommand(1,"2023001");
-        $this->invoiceAggregateRepository->findByAccountIdAndNumber(Argument::cetera())
+        $this->invoiceRepository->findByAccountIdAndNumber(Argument::cetera())
             ->willThrow(InvoiceNotFoundException::class);
         $useCase = $this->buildUseCase();
 
@@ -69,14 +68,14 @@ class RenderInvoiceUseCaseTest extends TestCase
     public function test_uses_renderer_to_generate_the_file(): void
     {
         $command = new RenderInvoiceCommand(1,"2023001");
-        $invoiceAggregate = $this->invoice();
-        $this->invoiceAggregateRepository
+        $invoice = $this->invoice();
+        $this->invoiceRepository
             ->findByAccountIdAndNumber(Argument::cetera())
-            ->willReturn($invoiceAggregate);
+            ->willReturn($invoice);
         $this->fileSaver->__invoke(Argument::cetera())
             ->willReturn("file/url.pdf");
         
-        $this->invoiceRenderer->__invoke($invoiceAggregate, Language::Spanish, null, null)
+        $this->invoiceRenderer->__invoke($invoice, Language::Spanish, null, null)
             ->shouldBeCalled()
             ->willReturn("filecontents");
         
@@ -87,15 +86,15 @@ class RenderInvoiceUseCaseTest extends TestCase
     public function test_renders_with_the_iban_of_the_account(): void
     {
         $command = new RenderInvoiceCommand(1, "2026001");
-        $invoiceAggregate = $this->invoice();
-        $this->invoiceAggregateRepository->findByAccountIdAndNumber(Argument::cetera())
-            ->willReturn($invoiceAggregate);
+        $invoice = $this->invoice();
+        $this->invoiceRepository->findByAccountIdAndNumber(Argument::cetera())
+            ->willReturn($invoice);
         $iban = new Iban('ES9121000418450200051332');
         $this->accountRepository->getByIdOrFail(Argument::that(fn (Id $id) => $id->getInt() === 1))
             ->willReturn(new Account(new Id(1), new Id(1), $iban));
         $this->fileSaver->__invoke(Argument::cetera())->willReturn("file/url.pdf");
 
-        $this->invoiceRenderer->__invoke($invoiceAggregate, Language::Spanish, $iban, null)
+        $this->invoiceRenderer->__invoke($invoice, Language::Spanish, $iban, null)
             ->shouldBeCalled()
             ->willReturn("filecontents");
 
@@ -105,15 +104,15 @@ class RenderInvoiceUseCaseTest extends TestCase
     public function test_renders_with_the_logo_of_the_account(): void
     {
         $command = new RenderInvoiceCommand(1, "2026001");
-        $invoiceAggregate = $this->invoice();
-        $this->invoiceAggregateRepository->findByAccountIdAndNumber(Argument::cetera())
-            ->willReturn($invoiceAggregate);
+        $invoice = $this->invoice();
+        $this->invoiceRepository->findByAccountIdAndNumber(Argument::cetera())
+            ->willReturn($invoice);
         $png = Image::png();
         $this->fileReader->__invoke('1-logo')->willReturn($png);
         $this->fileSaver->__invoke(Argument::cetera())->willReturn("file/url.pdf");
 
         $this->invoiceRenderer->__invoke(
-            $invoiceAggregate,
+            $invoice,
             Language::Spanish,
             null,
             Argument::that(fn (Logo $logo) => $logo->content === $png),
@@ -128,11 +127,11 @@ class RenderInvoiceUseCaseTest extends TestCase
         Language $expected,
     ): void {
         $invoice = $this->invoice();
-        $this->invoiceAggregateRepository->findByAccountIdAndNumber(Argument::cetera())->willReturn($invoice);
+        $this->invoiceRepository->findByAccountIdAndNumber(Argument::cetera())->willReturn($invoice);
         $this->accountRepository->getByIdOrFail(Argument::any())
             ->willReturn(new Account(new Id(1), new Id(1), defaultLanguage: Language::Catalan));
         $this->businessRepository->findByTaxIdentityId(new Id(1), new Id(7))->willReturn(
-            new Business(new Id(5), new Id(1), "Atomic Garden", $invoice->receiverTaxIdentity(), $customerLanguage)
+            new Business(new Id(5), new Id(1), "Atomic Garden", $invoice->receiver, $customerLanguage)
         );
         $this->fileSaver->__invoke(Argument::cetera())->willReturn("file/url.pdf");
 
@@ -154,10 +153,10 @@ class RenderInvoiceUseCaseTest extends TestCase
     public function test_saves_invoice_file(): void
     {
         $command = new RenderInvoiceCommand(1,"2025001");
-        $invoiceAggregate = $this->invoice();
+        $invoice = $this->invoice();
         $fileContents = "filecontent";
-        $this->invoiceAggregateRepository->findByAccountIdAndNumber(Argument::cetera())
-            ->willReturn($invoiceAggregate);
+        $this->invoiceRepository->findByAccountIdAndNumber(Argument::cetera())
+            ->willReturn($invoice);
         $this->invoiceRenderer->__invoke(Argument::cetera())
             ->willReturn($fileContents);
 
@@ -174,20 +173,22 @@ class RenderInvoiceUseCaseTest extends TestCase
         $this->markTestIncomplete('not implemented');
     }
 
-    private function invoice(): InvoiceAggregate
+    private function invoice(): FullInvoice
     {
-        return new InvoiceAggregate(
-            new Invoice(new Id(9), new InvoiceNumber('2026001'), new Id(6), new Id(7), new \DateTime('2026-11-28')),
-            [new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21))],
+        return new FullInvoice(
+            new Id(9),
+            new InvoiceNumber('2026001'),
             new TaxIdentity(new Id(6), "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
             new TaxIdentity(new Id(7), "Jaume Pons", "43186666T", new Address("C Major 23", "07001")),
+            new \DateTime('2026-11-28'),
+            [new InvoiceLine('Capsa', 3, new Money(1250), new Percentage(21))],
         );
     }
 
     private function buildUseCase()
     {
         return new RenderInvoiceUseCase(
-            $this->invoiceAggregateRepository->reveal(),
+            $this->invoiceRepository->reveal(),
             $this->invoiceRenderer->reveal(),
             $this->fileSaver->reveal(),
             $this->accountRepository->reveal(),

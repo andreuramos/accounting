@@ -2,11 +2,11 @@
 
 namespace Test\Unit\Infrastructure\Controller;
 
+use App\Application\DTO\ExposableInvoice;
 use App\Application\DTO\ExposableInvoices;
 use App\Application\UseCase\GetInvoices\GetInvoicesCommand;
 use App\Application\UseCase\GetInvoices\GetInvoicesUseCase;
-use App\Domain\Entities\Invoice;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvalidCredentialsException;
 use App\Domain\ValueObject\Address;
@@ -236,7 +236,7 @@ class GetInvoicesControllerTest extends AuthorizedControllerTest
         $controller = $this->getController();
         $invoice = $this->buildInvoice();
         $this->usecase->__invoke(Argument::type(GetInvoicesCommand::class))
-            ->willReturn(new ExposableInvoices([$invoice]));
+            ->willReturn(new ExposableInvoices([ExposableInvoice::summary($invoice, null, null)]));
 
         $result = $controller($request);
 
@@ -266,25 +266,11 @@ class GetInvoicesControllerTest extends AuthorizedControllerTest
         );
     }
 
-    private function buildInvoice(): InvoiceAggregate
+    private function buildInvoice(): FullInvoice
     {
-        $invoice = new Invoice(
+        return new FullInvoice(
             new Id(1),
             new InvoiceNumber(self::INVOICE_NUMBER),
-            new Id(244),
-            new Id(255),
-            new DateTime(self::INVOICE_DATE),
-        );
-        return new InvoiceAggregate(
-            $invoice,
-            [
-                new InvoiceLine(
-                    self::PRODUCT,
-                    self::QUANTITY,
-                    new Money(self::PRICE_IN_CENTS),
-                    new Percentage(self::VAT_PERCENT)
-                )
-            ],
             new TaxIdentity(
                 new Id(244),
                 self::EMITTER_TAXNAME,
@@ -297,6 +283,15 @@ class GetInvoicesControllerTest extends AuthorizedControllerTest
                 self::RECEIVER_TAXNUMBER,
                 new Address("Reception Street 1", "07002"),
             ),
+            new DateTime(self::INVOICE_DATE),
+            [
+                new InvoiceLine(
+                    self::PRODUCT,
+                    self::QUANTITY,
+                    new Money(self::PRICE_IN_CENTS),
+                    new Percentage(self::VAT_PERCENT)
+                )
+            ],
         );
     }
 }

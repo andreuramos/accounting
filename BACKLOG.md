@@ -4,22 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Refactor: full and simplified invoices as kinds of an abstract invoice, and a read model for
-  lists.** Size: medium. After the incomes item, with no change in behaviour.
-  Simplified invoices left `Invoice` and `InvoiceAggregate` carrying too much (asked 2026-12-26):
-  a number and a receiver that are null on one kind, a `guardKind()` that checks at runtime what
-  types could say, and fields that only the API's lists use.
-  - An abstract `Invoice` with what every invoice has (id, emitter, date, lines, payment, totals),
-    and `final` `FullInvoice` (number and receiver, both required) and `SimplifiedInvoice`. No kind
-    is the core: wrapping a simplified invoice in a full one would make the summary the base of
-    the real invoice. What only a full invoice has (PDF, numbering, marking paid) takes a
-    `FullInvoice`. Stored as today, one `invoice` table whose `kind` says which class to build
-    (single table inheritance).
-  - A read model for listing: an `InvoiceSummary` built by the list query, carrying the
-    counterparty, and the transaction's id and description, which leave the aggregate.
-  - Rework or merge `Invoice` and `InvoiceAggregate` while at it: the split between them is
-    mostly historical.
-
 - **Consistent invoice writes: transaction, outbox, idempotent consumers.** Size: medium to large.
   Emitting or receiving an invoice writes several things: business, invoice, lines, income or
   expense, and the `InvoiceEmitted` event to Redis. Idea: create the income or expense
@@ -27,7 +11,7 @@ Most important first within each section. Each item: what and why, then open que
   Problems found today, even before going async:
   - No database transaction anywhere (`beginTransaction` is never called). The invoice row and its
     lines are separate statements, so a failure in between leaves an invoice without lines. That
-    invoice then cannot be loaded: `InvoiceAggregate` throws on empty lines. The same goes for an
+    invoice then cannot be loaded: `Invoice` throws on empty lines. The same goes for an
     invoice without its income.
   - Dual write: the event goes to Redis after the MySQL writes. If Redis is down, or the process
     dies in between, the invoice exists but its PDF is never rendered. The other way round is not
@@ -354,7 +338,14 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- docs: **incomes without an invoice to a customer closed** (2026-12-27): all three steps done,
+- refactor: full and simplified invoices are kinds of an abstract `Invoice`, merged with
+  `InvoiceAggregate`: a `final` `FullInvoice` with its number and receiver, required, which alone
+  can be marked paid and rendered, and a `final` `SimplifiedInvoice`, paid on its date, with no
+  surcharge; stored as before, one `invoice` table whose `kind` says which to build. The invoice
+  holds only itself: the use cases that show one add its counterparty and the income or expense
+  it is booked as (the list looks them up for all its invoices at once), and the invoice
+  numbering asks only for the last number. No change in behaviour
+- `8645cba4` docs: **incomes without an invoice to a customer closed** (2026-12-27): all three steps done,
   their entries below (the rename to "Incomes", the API, the frontend). Decisions later items
   rely on:
   - A day's or event's sales are a simplified invoice: a row in `invoice` of kind `simplified`,

@@ -14,7 +14,7 @@ export interface Totals {
 }
 
 /**
- * Same calculation as the API (InvoiceAggregate): VAT and surcharge are rounded per line,
+ * Same calculation as the API (Invoice): VAT and surcharge are rounded per line,
  * then lines are added up, so the preview matches the rendered invoice.
  */
 export function computeTotals(lines: DraftLine[]): Totals {

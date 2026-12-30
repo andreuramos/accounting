@@ -8,14 +8,14 @@ use App\Application\UseCase\EmitInvoice\EmitInvoiceCommand;
 use App\Application\UseCase\EmitInvoice\EmitInvoiceUseCase;
 use App\Application\UseCase\EmitInvoice\InvoiceNumberGenerator;
 use App\Domain\Entities\Business;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Entities\Transaction;
 use App\Domain\Entities\User;
 use App\Domain\Events\InvoiceEmittedEvent;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
 use App\Domain\Exception\TaxIdentityNotFoundException;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Repository\TaxDataAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
@@ -35,7 +35,7 @@ class EmitInvoiceUseCaseTest extends TestCase
     private $transactionRepository;
     private $taxIdentityResolver;
     private $taxDataAggregateRepository;
-    private $invoiceAggregateRepository;
+    private $invoiceRepository;
     private $invoiceNumberGenerator;
     private $eventPublisher;
     private User $user;
@@ -46,7 +46,7 @@ class EmitInvoiceUseCaseTest extends TestCase
         $this->transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
         $this->taxIdentityResolver = $this->prophesize(TaxIdentityResolver::class);
         $this->taxDataAggregateRepository = $this->prophesize(TaxDataAggregateRepositoryInterface::class);
-        $this->invoiceAggregateRepository = $this->prophesize(InvoiceAggregateRepositoryInterface::class);
+        $this->invoiceRepository = $this->prophesize(InvoiceRepositoryInterface::class);
         $this->invoiceNumberGenerator = $this->prophesize(InvoiceNumberGenerator::class);
         $this->eventPublisher = $this->prophesize(EventPublisherInterface::class);
         $this->user = new User(new Id(1), new Email('a@b.com'), "");
@@ -104,8 +104,8 @@ class EmitInvoiceUseCaseTest extends TestCase
             ));
         $this->invoiceNumberGenerator->__invoke(Argument::any())
             ->willReturn(new InvoiceNumber("1230"));
-        $this->invoiceAggregateRepository
-            ->save(Argument::type(InvoiceAggregate::class))
+        $this->invoiceRepository
+            ->save(Argument::type(FullInvoice::class))
             ->willReturn(new Id(8));
         $command = new EmitInvoiceCommand(
             $this->user,
@@ -140,8 +140,8 @@ class EmitInvoiceUseCaseTest extends TestCase
             ),
             Language::Catalan,
         ))->shouldBeCalledOnce()->willReturn($receiver);
-        $this->invoiceAggregateRepository->save(Argument::that(
-            fn (InvoiceAggregate $invoice) => $invoice->invoice()->receiverTaxIdentityId == new Id(7)
+        $this->invoiceRepository->save(Argument::that(
+            fn (FullInvoice $invoice) => $invoice->receiver->id == new Id(7)
         ))->shouldBeCalled()->willReturn(new Id(9));
 
         $this->buildUseCase()($this->emitCommand(Language::Catalan));
@@ -180,8 +180,8 @@ class EmitInvoiceUseCaseTest extends TestCase
         $this->invoiceNumberGenerator->__invoke(new Id(2))
             ->willReturn($invoiceNumber);
 
-        $this->invoiceAggregateRepository
-            ->save(Argument::type(InvoiceAggregate::class))
+        $this->invoiceRepository
+            ->save(Argument::type(FullInvoice::class))
             ->shouldBeCalled();
 
         $response = $useCase($command);
@@ -213,10 +213,9 @@ class EmitInvoiceUseCaseTest extends TestCase
         $this->invoiceNumberGenerator->__invoke(Argument::any())
             ->willReturn(new InvoiceNumber('20230001'));
 
-        $this->invoiceAggregateRepository
+        $this->invoiceRepository
             ->save(Argument::that(
-                fn (InvoiceAggregate $aggregate) =>
-                    $aggregate->invoiceDate()->format('Y-m-d') === '2023-06-29'
+                fn (FullInvoice $invoice) => $invoice->date->format('Y-m-d') === '2023-06-29'
             ))
             ->shouldBeCalled()
             ->willReturn(new Id(9));
@@ -247,7 +246,7 @@ class EmitInvoiceUseCaseTest extends TestCase
             ->willReturn(new TaxIdentity(new Id(2), ...$this->generateTaxData()));
         $this->invoiceNumberGenerator->__invoke(Argument::any())
             ->willReturn(new InvoiceNumber('20230001'));
-        $this->invoiceAggregateRepository->save(Argument::any())->willReturn(new Id(9));
+        $this->invoiceRepository->save(Argument::any())->willReturn(new Id(9));
 
         // 3 x 10.00 + 2 x 2.50, VAT excluded
         $this->transactionRepository->save(Argument::that(
@@ -288,9 +287,9 @@ class EmitInvoiceUseCaseTest extends TestCase
             ->willReturn(new InvoiceNumber('20230001'));
 
         // 3 x 10.00 at 5.2%; the second line defaults to no surcharge
-        $this->invoiceAggregateRepository->save(Argument::that(
-            fn (InvoiceAggregate $invoice) => $invoice->equivalenceSurchargeAmount()->amountCents === 156
-                && $invoice->invoiceLines()[1]->equivalence_surcharge_percentage->value === 0.0
+        $this->invoiceRepository->save(Argument::that(
+            fn (FullInvoice $invoice) => $invoice->equivalenceSurchargeAmount->amountCents === 156
+                && $invoice->lines[1]->equivalence_surcharge_percentage->value === 0.0
         ))->shouldBeCalled()->willReturn(new Id(9));
         $this->transactionRepository->save(Argument::that(
             fn (Transaction $income) => $income->amount->amountCents === 3500
@@ -331,7 +330,7 @@ class EmitInvoiceUseCaseTest extends TestCase
             ->willReturn($userTaxIdentity);
         $this->invoiceNumberGenerator->__invoke(new Id(2))
             ->willReturn($invoiceNumber);
-        $this->invoiceAggregateRepository->save(Argument::any())
+        $this->invoiceRepository->save(Argument::any())
             ->willReturn(new Id(7));
         
         $this->eventPublisher->publish(Argument::type(InvoiceEmittedEvent::class))
@@ -345,8 +344,8 @@ class EmitInvoiceUseCaseTest extends TestCase
         $this->givenTaxIdentitiesExist();
         $this->invoiceNumberGenerator->__invoke(Argument::any())
             ->willReturn(new InvoiceNumber('2023-00001'), new InvoiceNumber('2023-00002'));
-        $this->invoiceAggregateRepository->save(Argument::any())->will(function (array $arguments) {
-            $number = $arguments[0]->invoiceNumber();
+        $this->invoiceRepository->save(Argument::any())->will(function (array $arguments) {
+            $number = $arguments[0]->number;
             if ('2023-00001' === $number->number) {
                 throw new InvoiceNumberAlreadyTakenException($number);
             }
@@ -368,7 +367,7 @@ class EmitInvoiceUseCaseTest extends TestCase
         $this->invoiceNumberGenerator->__invoke(Argument::any())
             ->shouldBeCalledTimes(EmitInvoiceUseCase::NUMBERING_ATTEMPTS)
             ->willReturn(new InvoiceNumber('2023-00001'));
-        $this->invoiceAggregateRepository->save(Argument::any())
+        $this->invoiceRepository->save(Argument::any())
             ->willThrow(new InvoiceNumberAlreadyTakenException(new InvoiceNumber('2023-00001')));
         $this->transactionRepository->save(Argument::any())->shouldNotBeCalled();
         $this->eventPublisher->publish(Argument::any())->shouldNotBeCalled();
@@ -389,7 +388,7 @@ class EmitInvoiceUseCaseTest extends TestCase
     private function givenInvoiceIsSaved(): void
     {
         $this->invoiceNumberGenerator->__invoke(Argument::any())->willReturn(new InvoiceNumber('2023-00001'));
-        $this->invoiceAggregateRepository->save(Argument::any())->willReturn(new Id(9));
+        $this->invoiceRepository->save(Argument::any())->willReturn(new Id(9));
         $this->transactionRepository->save(Argument::any())->willReturn(new Id(1));
     }
 
@@ -414,7 +413,7 @@ class EmitInvoiceUseCaseTest extends TestCase
             $this->transactionRepository->reveal(),
             $this->taxIdentityResolver->reveal(),
             $this->invoiceNumberGenerator->reveal(),
-            $this->invoiceAggregateRepository->reveal(),
+            $this->invoiceRepository->reveal(),
             $this->eventPublisher->reveal(),
         );
     }

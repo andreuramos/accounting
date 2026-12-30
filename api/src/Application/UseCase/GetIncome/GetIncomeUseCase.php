@@ -5,7 +5,9 @@ namespace App\Application\UseCase\GetIncome;
 use App\Application\DTO\ExposableInvoice;
 use App\Application\DTO\ExposableTransaction;
 use App\Domain\Exception\TransactionNotFoundException;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Entities\FullInvoice;
+use App\Domain\Repository\BusinessRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\TransactionDirection;
 
@@ -13,7 +15,8 @@ class GetIncomeUseCase
 {
     public function __construct(
         private readonly TransactionRepositoryInterface $transactionRepository,
-        private readonly InvoiceAggregateRepositoryInterface $invoiceRepository,
+        private readonly InvoiceRepositoryInterface $invoiceRepository,
+        private readonly BusinessRepositoryInterface $businessRepository,
     ) {
     }
 
@@ -32,10 +35,13 @@ class GetIncomeUseCase
         $invoice = null === $income->invoiceId
             ? null
             : $this->invoiceRepository->findById($command->accountId, $income->invoiceId);
+        $customer = $invoice instanceof FullInvoice
+            ? $this->businessRepository->findByTaxIdentityId($command->accountId, $invoice->receiver->id)
+            : null;
 
         return array_merge(
             ExposableTransaction::from($income),
-            null === $invoice ? [] : ['invoice' => ExposableInvoice::withLines($invoice)],
+            null === $invoice ? [] : ['invoice' => ExposableInvoice::withLines($invoice, $customer, $income)],
         );
     }
 }

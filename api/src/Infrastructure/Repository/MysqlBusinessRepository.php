@@ -68,6 +68,32 @@ class MysqlBusinessRepository implements BusinessRepositoryInterface
         return false === $row ? null : $this->toBusiness($row);
     }
 
+    public function findByTaxIdentityIds(Id $accountId, array $taxIdentityIds): array
+    {
+        if ([] === $taxIdentityIds) {
+            return [];
+        }
+        $ids = array_map(fn (Id $id) => $id->getInt(), $taxIdentityIds);
+        $stmt = $this->pdo->prepare(
+            'SELECT requested.id AS requested_id, business.id, business.account_id, business.name, ' .
+            'business.language, tax_identity.id AS tax_identity_id, ' .
+            'tax_identity.tax_name, tax_identity.tax_number, tax_identity.tax_address, tax_identity.tax_zip_code ' .
+            'FROM tax_identity AS requested ' .
+            'JOIN business ON business.id = requested.business_id ' .
+            'JOIN tax_identity ON tax_identity.id = ' .
+            '(SELECT MAX(latest.id) FROM tax_identity AS latest WHERE latest.business_id = business.id) ' .
+            'WHERE business.account_id = ? AND requested.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+        );
+        $stmt->execute([$accountId->getInt(), ...$ids]);
+
+        $businesses = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $businesses[(int) $row['requested_id']] = $this->toBusiness($row);
+        }
+
+        return $businesses;
+    }
+
     public function findOwn(Id $accountId): ?Business
     {
         $stmt = $this->pdo->prepare(

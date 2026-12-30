@@ -2,7 +2,7 @@
 
 namespace App\Infrastructure\Service;
 
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Service\InvoiceRendererInterface;
 use App\Domain\ValueObject\Iban;
 use App\Domain\ValueObject\InvoiceLine;
@@ -15,7 +15,7 @@ use League\Plates\Engine;
 class DompdfInvoiceRenderer implements InvoiceRendererInterface
 {
     public function __invoke(
-        InvoiceAggregate $invoiceAggregate,
+        FullInvoice $invoice,
         Language $language,
         ?Iban $iban,
         ?Logo $logo,
@@ -24,7 +24,7 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
         $options->setIsRemoteEnabled(true);
 
         $pdf = new Dompdf($options);
-        $pdf->loadHtml($this->renderTemplate($invoiceAggregate, $language, $iban, $logo));
+        $pdf->loadHtml($this->renderTemplate($invoice, $language, $iban, $logo));
         $pdf->setPaper('A4');
         $pdf->render();
 
@@ -32,7 +32,7 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
     }
 
     private function renderTemplate(
-        InvoiceAggregate $invoiceAggregate,
+        FullInvoice $invoice,
         Language $language,
         ?Iban $iban,
         ?Logo $logo,
@@ -42,7 +42,7 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
 
         $invoice_lines = [];
         /** @var InvoiceLine $invoice_line */
-        foreach ($invoiceAggregate->invoiceLines() as $invoice_line) {
+        foreach ($invoice->lines as $invoice_line) {
             $invoice_lines[] = [
                 'concept' => $invoice_line->product,
                 'price' => $format->money($invoice_line->amount),
@@ -58,32 +58,32 @@ class DompdfInvoiceRenderer implements InvoiceRendererInterface
         return $template->render('invoice', [
             'language' => $language->value,
             'text' => require __DIR__ . "/InvoiceTemplate/translations/{$language->value}.php",
-            'invoiceNumber' => (string)$invoiceAggregate->invoiceNumber(),
-            'date' => $format->date($invoiceAggregate->invoiceDate()),
+            'invoiceNumber' => (string)$invoice->number,
+            'date' => $format->date($invoice->date),
             'emitter' => [
-                'tax_name' => $invoiceAggregate->emitterTaxName(),
-                'tax_id' => $invoiceAggregate->emitterTaxNumber(),
-                'address' => $invoiceAggregate->emitterTaxAddress(),
+                'tax_name' => $invoice->emitter->taxName,
+                'tax_id' => $invoice->emitter->taxNumber,
+                'address' => (string)$invoice->emitter->taxAddress,
             ],
             'receiver' => [
-                'tax_name' => $invoiceAggregate->receiverTaxName(),
-                'tax_id' => $invoiceAggregate->receiverTaxNumber(),
-                'address' => $invoiceAggregate->receiverTaxAddress(),
+                'tax_name' => $invoice->receiver->taxName,
+                'tax_id' => $invoice->receiver->taxNumber,
+                'address' => (string)$invoice->receiver->taxAddress,
             ],
             'lines' => $invoice_lines,
-            'baseAmount' => $format->money($invoiceAggregate->baseAmount()),
-            'vatAmount' => $format->money($invoiceAggregate->vatAmount()),
-            'hasEquivalenceSurcharge' => $this->hasEquivalenceSurcharge($invoiceAggregate),
-            'equivalenceSurchargeAmount' => $format->money($invoiceAggregate->equivalenceSurchargeAmount()),
-            'totalAmount' => $format->money($invoiceAggregate->totalAmount()),
+            'baseAmount' => $format->money($invoice->baseAmount),
+            'vatAmount' => $format->money($invoice->vatAmount),
+            'hasEquivalenceSurcharge' => $this->hasEquivalenceSurcharge($invoice),
+            'equivalenceSurchargeAmount' => $format->money($invoice->equivalenceSurchargeAmount),
+            'totalAmount' => $format->money($invoice->totalAmount()),
             'iban' => $iban?->formatted(),
             'logo' => $logo?->dataUri(),
         ]);
     }
 
-    private function hasEquivalenceSurcharge(InvoiceAggregate $invoiceAggregate): bool
+    private function hasEquivalenceSurcharge(FullInvoice $invoice): bool
     {
-        foreach ($invoiceAggregate->invoiceLines() as $invoiceLine) {
+        foreach ($invoice->lines as $invoiceLine) {
             if ($invoiceLine->equivalence_surcharge_percentage->value > 0) {
                 return true;
             }

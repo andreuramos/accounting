@@ -7,7 +7,7 @@ use App\Application\UseCase\RefreshToken\RefreshTokenGeneratorInterface;
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\AttachmentRepositoryInterface;
 use App\Domain\Repository\BusinessRepositoryInterface;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Repository\TaxDataAggregateRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\Repository\UserRepositoryInterface;
@@ -22,7 +22,7 @@ use App\Infrastructure\Auth\JWTRefreshTokenGenerator;
 use App\Infrastructure\Repository\MysqlAccountRepository;
 use App\Infrastructure\Repository\MysqlAttachmentRepository;
 use App\Infrastructure\Repository\MysqlBusinessRepository;
-use App\Infrastructure\Repository\MysqlInvoiceAggregateRepository;
+use App\Infrastructure\Repository\MysqlInvoiceRepository;
 use App\Infrastructure\Repository\MysqlTaxDataAggregateRepository;
 use App\Infrastructure\Repository\MysqlTransactionRepository;
 use App\Infrastructure\Repository\MysqlUserRepository;
@@ -46,7 +46,7 @@ return [
     FileDeleterInterface::class => DI\get(LocalFileDeleter::class),
     FileReaderInterface::class => DI\get(LocalFileReader::class),
     FileSaverInterface::class => DI\get(LocalFileSaver::class),
-    InvoiceAggregateRepositoryInterface::class => DI\get(MysqlInvoiceAggregateRepository::class),
+    InvoiceRepositoryInterface::class => DI\get(MysqlInvoiceRepository::class),
     InvoiceRendererInterface::class => DI\get(DompdfInvoiceRenderer::class),
     MessageBusInterface::class => DI\get(MessageBus::class),
     RefreshTokenGeneratorInterface::class => DI\get(JWTRefreshTokenGenerator::class),

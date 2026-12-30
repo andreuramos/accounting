@@ -3,10 +3,10 @@
 namespace App\Application\UseCase\RenderInvoice;
 
 use App\Domain\Entities\Account;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\BusinessRepositoryInterface;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Service\FileReaderInterface;
 use App\Domain\Service\FileSaverInterface;
 use App\Domain\Service\InvoicePdfFileName;
@@ -19,7 +19,7 @@ use App\Domain\ValueObject\Logo;
 class RenderInvoiceUseCase
 {
     public function __construct(
-        private readonly InvoiceAggregateRepositoryInterface $invoiceRepository,
+        private readonly InvoiceRepositoryInterface $invoiceRepository,
         private readonly InvoiceRendererInterface $invoiceRenderer,
         private readonly FileSaverInterface $fileSaver,
         private readonly AccountRepositoryInterface $accountRepository,
@@ -54,9 +54,9 @@ class RenderInvoiceUseCase
         ($this->fileSaver)($renderedInvoiceContent, $invoiceFileName);
     }
 
-    private function languageFor(InvoiceAggregate $invoice, Account $account): Language
+    private function languageFor(FullInvoice $invoice, Account $account): Language
     {
-        $customer = $this->businessRepository->findByTaxIdentityId($account->id, $invoice->receiverTaxIdentity()->id);
+        $customer = $this->businessRepository->findByTaxIdentityId($account->id, $invoice->receiver->id);
 
         return $customer?->language ?? $account->defaultLanguage;
     }

@@ -2,22 +2,15 @@
 
 namespace App\Application\DTO;
 
-use App\Domain\Entities\InvoiceAggregate;
-
 class ExposableInvoices
 {
-    private array $exposableInvoiceData = [];
-
-    public function __construct(array $invoices)
+    /** @param array[] $summaries as ExposableInvoice::summary builds them */
+    public function __construct(private readonly array $summaries)
     {
-        /** @var InvoiceAggregate $invoice */
-        foreach ($invoices as $invoice) {
-            $this->exposableInvoiceData[] = ExposableInvoice::summary($invoice);
-        }
     }
 
     public function __toArray(): array
     {
-        return $this->exposableInvoiceData;
+        return $this->summaries;
     }
 }

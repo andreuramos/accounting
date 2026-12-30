@@ -5,13 +5,14 @@ namespace Test\Unit\Application\UseCase;
 use App\Application\UseCase\GetExpense\GetExpenseCommand;
 use App\Application\UseCase\GetExpense\GetExpenseUseCase;
 use App\Domain\Entities\Attachment;
-use App\Domain\Entities\Invoice;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\Business;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Entities\Transaction;
 use App\Domain\Exception\ExpenseNotFoundException;
 use App\Domain\Repository\AttachmentRepositoryInterface;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\BusinessRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\AttachmentType;
@@ -33,13 +34,15 @@ class GetExpenseUseCaseTest extends TestCase
     private $transactionRepository;
     private $invoiceRepository;
     private $attachmentRepository;
+    private $businessRepository;
 
     public function setUp(): void
     {
         $this->transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
-        $this->invoiceRepository = $this->prophesize(InvoiceAggregateRepositoryInterface::class);
+        $this->invoiceRepository = $this->prophesize(InvoiceRepositoryInterface::class);
         $this->attachmentRepository = $this->prophesize(AttachmentRepositoryInterface::class);
         $this->attachmentRepository->findByTransaction(new Id(2), new Id(7))->willReturn([]);
+        $this->businessRepository = $this->prophesize(BusinessRepositoryInterface::class);
     }
 
     public function test_returns_the_expense_of_the_account(): void
@@ -85,14 +88,17 @@ class GetExpenseUseCaseTest extends TestCase
             new TransactionInvoice(new InvoiceNumber('F-233'), 'Sullerica', null, new Money(1050), new Money(6050)),
             ExpenseCategory::Production,
         ));
-        $this->invoiceRepository->findById(new Id(2), new Id(9))->willReturn(new InvoiceAggregate(
-            new Invoice(new Id(9), new InvoiceNumber('F-233'), new Id(4), new Id(1), new \DateTime('2026-12-02')),
-            [new InvoiceLine('Pale malt', 2, new Money(2500), new Percentage(21))],
-            new TaxIdentity(new Id(4), "Sullerica SL", "B07654654", new Address("Camp Llarg 20", "07130")),
+        $supplierTaxIdentity = new TaxIdentity(new Id(4), "Sullerica SL", "B07654654", new Address("Camp Llarg 20", "07130"));
+        $this->invoiceRepository->findById(new Id(2), new Id(9))->willReturn(new FullInvoice(
+            new Id(9),
+            new InvoiceNumber('F-233'),
+            $supplierTaxIdentity,
             new TaxIdentity(new Id(1), "Moixa Brewing SL", "B12345678", new Address("C Major 1", "07001")),
-            "Sullerica",
-            new Id(31),
+            new \DateTime('2026-12-02'),
+            [new InvoiceLine('Pale malt', 2, new Money(2500), new Percentage(21))],
         ));
+        $this->businessRepository->findByTaxIdentityId(new Id(2), new Id(4))
+            ->willReturn(new Business(new Id(31), new Id(2), "Sullerica", $supplierTaxIdentity));
 
         $expense = $this->buildUseCase()(new GetExpenseCommand(new Id(2), new Id(7)));
 
@@ -143,6 +149,7 @@ class GetExpenseUseCaseTest extends TestCase
             $this->transactionRepository->reveal(),
             $this->invoiceRepository->reveal(),
             $this->attachmentRepository->reveal(),
+            $this->businessRepository->reveal(),
         );
     }
 }

@@ -4,13 +4,17 @@ namespace App\Application\UseCase\GetInvoice;
 
 use App\Application\DTO\ExposableInvoice;
 use App\Domain\Exception\InvoiceNotFoundException;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\BusinessRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
+use App\Domain\Repository\TransactionRepositoryInterface;
 use App\Domain\ValueObject\InvoiceNumber;
 
 class GetInvoiceUseCase
 {
     public function __construct(
-        private readonly InvoiceAggregateRepositoryInterface $invoiceRepository,
+        private readonly InvoiceRepositoryInterface $invoiceRepository,
+        private readonly BusinessRepositoryInterface $businessRepository,
+        private readonly TransactionRepositoryInterface $transactionRepository,
     ) {
     }
 
@@ -24,6 +28,11 @@ class GetInvoiceUseCase
             new InvoiceNumber($command->invoiceNumber),
         );
 
-        return ExposableInvoice::withLines($invoice);
+        return ExposableInvoice::withLines(
+            $invoice,
+            $this->businessRepository->findByTaxIdentityId($command->accountId, $invoice->receiver->id),
+            $this->transactionRepository->findByInvoiceIds($command->accountId, [$invoice->id])[$invoice->id->getInt()]
+                ?? null,
+        );
     }
 }

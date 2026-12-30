@@ -3,12 +3,13 @@
 namespace App\Infrastructure\Repository;
 
 use App\Domain\Criteria\InvoiceCriteria;
+use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\Invoice;
-use App\Domain\Entities\InvoiceAggregate;
+use App\Domain\Entities\SimplifiedInvoice;
 use App\Domain\Entities\TaxIdentity;
 use App\Domain\Exception\InvoiceNotFoundException;
 use App\Domain\Exception\InvoiceNumberAlreadyTakenException;
-use App\Domain\Repository\InvoiceAggregateRepositoryInterface;
+use App\Domain\Repository\InvoiceRepositoryInterface;
 use App\Domain\ValueObject\Address;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceDirection;
@@ -19,40 +20,32 @@ use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\Percentage;
 use PDOStatement;
 
-class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInterface
+class MysqlInvoiceRepository implements InvoiceRepositoryInterface
 {
     private const DUPLICATE_KEY_ERROR = 1062;
 
-    // every tax identity of an invoice belongs to a business of the same account, its owner; the
-    // counterparty is the side that is not the owner's own business; a simplified invoice has no
-    // receiver, hence the left joins
+    // every tax identity of an invoice belongs to a business of the same account, its owner; a
+    // simplified invoice has no receiver, hence the left joins
     private const SELECT_INVOICES =
         'SELECT invoice.*, ' .
         'emitter.tax_name AS emitter_tax_name, emitter.tax_number AS emitter_tax_id, ' .
         'emitter.tax_address AS emitter_tax_address, emitter.tax_zip_code AS emitter_tax_zip_code, ' .
         'receiver.tax_name AS receiver_tax_name, receiver.tax_number AS receiver_tax_id, ' .
-        'receiver.tax_address AS receiver_tax_address, receiver.tax_zip_code AS receiver_tax_zip_code, ' .
-        'IF(emitter_business.id = owner.business_id, receiver_business.name, emitter_business.name) ' .
-        'AS counterparty_name, ' .
-        'IF(emitter_business.id = owner.business_id, receiver_business.id, emitter_business.id) ' .
-        'AS counterparty_id, ' .
-        'booked.id AS transaction_id, booked.description AS transaction_description ' .
+        'receiver.tax_address AS receiver_tax_address, receiver.tax_zip_code AS receiver_tax_zip_code ' .
         'FROM invoice ' .
         'JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
         'LEFT JOIN tax_identity AS receiver ON receiver.id = invoice.receiver_id ' .
         'JOIN business AS emitter_business ON emitter_business.id = emitter.business_id ' .
         'LEFT JOIN business AS receiver_business ON receiver_business.id = receiver.business_id ' .
-        'JOIN account AS owner ON owner.id = emitter_business.account_id ' .
-        'LEFT JOIN transaction AS booked ON booked.invoice_id = invoice.id ';
+        'JOIN account AS owner ON owner.id = emitter_business.account_id ';
 
     public function __construct(
         private readonly \PDO $pdo
     ) {
     }
 
-    public function save(InvoiceAggregate $invoiceAggregate): Id
+    public function save(Invoice $invoice): Id
     {
-        $invoice = $invoiceAggregate->invoice();
         if (null !== $invoice->id->getInt()) {
             $this->updatePayment($invoice);
             return $invoice->id;
@@ -60,7 +53,7 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
 
         $invoiceId = $this->saveInvoice($invoice);
 
-        $this->saveInvoiceLines($invoiceAggregate->invoiceLines(), $invoiceId);
+        $this->saveInvoiceLines($invoice->lines, $invoiceId);
 
         return $invoiceId;
     }
@@ -70,90 +63,80 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         // the payment is all that can change: an invoice is corrected with a rectifying invoice,
         // never edited
         $stmt = $this->pdo->prepare('UPDATE invoice SET paid_on = :paid_on WHERE id = :id');
-        $paidOn = $invoice->paidOn()?->format('Y-m-d');
-        $stmt->bindParam(':paid_on', $paidOn);
-        $id = $invoice->id->getInt();
-        $stmt->bindParam(':id', $id);
-        $stmt->execute();
+        $stmt->execute([
+            'paid_on' => $invoice->paidOn()?->format('Y-m-d'),
+            'id' => $invoice->id->getInt(),
+        ]);
     }
 
-    public function findByAccountIdAndNumber(Id $accountId, InvoiceNumber $invoiceNumber): InvoiceAggregate
+    public function findByAccountIdAndNumber(Id $accountId, InvoiceNumber $invoiceNumber): FullInvoice
     {
         $stmt = $this->pdo->prepare(
             self::SELECT_INVOICES .
             'WHERE invoice.number = :number AND owner.id = :account_id AND owner.business_id = emitter_business.id'
         );
+        $stmt->execute(['number' => $invoiceNumber->number, 'account_id' => $accountId->getInt()]);
 
-        $number = $invoiceNumber->number;
-        $account = $accountId->getInt();
-        $stmt->bindParam(':number', $number);
-        $stmt->bindParam(':account_id', $account);
-
-        $stmt->execute();
-
-        $result = $stmt->fetchAll();
-        if (!count($result)) {
+        $result = $stmt->fetch();
+        if (false === $result) {
             throw new InvoiceNotFoundException((string)$invoiceNumber);
         }
 
-        return $this->buildAggregate($result[0]);
+        return $this->buildInvoice($result);
     }
 
-    public function findById(Id $accountId, Id $invoiceId): ?InvoiceAggregate
+    public function findById(Id $accountId, Id $invoiceId): ?Invoice
     {
         $stmt = $this->pdo->prepare(self::SELECT_INVOICES . 'WHERE invoice.id = :id AND owner.id = :account_id');
-        $stmt->bindValue(':id', $invoiceId->getInt());
-        $stmt->bindValue(':account_id', $accountId->getInt());
-        $stmt->execute();
+        $stmt->execute(['id' => $invoiceId->getInt(), 'account_id' => $accountId->getInt()]);
 
         $result = $stmt->fetch();
 
-        return false === $result ? null : $this->buildAggregate($result);
+        return false === $result ? null : $this->buildInvoice($result);
     }
 
     public function findByEmitterTaxNumberAndInvoiceNumber(
         Id $accountId,
         string $emitterTaxId,
         InvoiceNumber $invoiceNumber
-    ): ?InvoiceAggregate {
+    ): ?FullInvoice {
         $stmt = $this->pdo->prepare(
             self::SELECT_INVOICES .
             'WHERE invoice.number = :number AND emitter.tax_number = :emitter_tax_id AND owner.id = :account_id'
         );
-        $number = $invoiceNumber->number;
-        $stmt->bindParam(':number', $number);
-        $stmt->bindParam(':emitter_tax_id', $emitterTaxId);
-        $stmt->bindValue(':account_id', $accountId->getInt());
+        $stmt->execute([
+            'number' => $invoiceNumber->number,
+            'emitter_tax_id' => $emitterTaxId,
+            'account_id' => $accountId->getInt(),
+        ]);
 
-        $stmt->execute();
+        $result = $stmt->fetch();
 
-        $result = $stmt->fetchAll();
-        if (!count($result)) {
-            return null;
-        }
-
-        return $this->buildAggregate($result[0]);
+        return false === $result ? null : $this->buildInvoice($result);
     }
 
-    public function findLastEmittedByAccount(Id $accountId): ?Invoice
+    public function findLastEmittedNumber(Id $accountId): ?InvoiceNumber
     {
         $stmt = $this->pdo->prepare(
-            'SELECT invoice.* FROM invoice ' .
+            'SELECT invoice.number FROM invoice ' .
             'JOIN tax_identity AS emitter ON emitter.id = invoice.emitter_id ' .
             'JOIN account ON account.business_id = emitter.business_id ' .
             "WHERE account.id = :account_id AND invoice.kind = 'full' " .
             'ORDER BY invoice.number DESC LIMIT 1'
         );
-        $stmt->bindValue(':account_id', $accountId->getInt());
+        $stmt->execute(['account_id' => $accountId->getInt()]);
 
+        $number = $stmt->fetchColumn();
+
+        return false === $number ? null : new InvoiceNumber($number);
+    }
+
+    public function getByCriteria(InvoiceCriteria $criteria): array
+    {
+        $stmt = $this->prepareStatement($criteria, self::SELECT_INVOICES);
         $stmt->execute();
-        $result = $stmt->fetch();
 
-        if (false === $result) {
-            return null;
-        }
-
-        return $this->buildInvoice($result);
+        return array_map($this->buildInvoice(...), $stmt->fetchAll());
     }
 
     private function saveInvoice(Invoice $invoice): Id
@@ -162,19 +145,20 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
             'INSERT INTO invoice (kind, number, emitter_id, receiver_id, date, paid_on) ' .
             'VALUES (:kind, :number, :emitter_id, :receiver_id, :date, :paid_on)'
         );
+        $isFull = $invoice instanceof FullInvoice;
 
         try {
             $stmt->execute([
-                'kind' => $invoice->kind->value,
-                'number' => $invoice->invoiceNumber?->number,
-                'emitter_id' => $invoice->emitterTaxIdentityId->getInt(),
-                'receiver_id' => $invoice->receiverTaxIdentityId?->getInt(),
-                'date' => $invoice->dateTime->format('Y-m-d'),
+                'kind' => $invoice->kind()->value,
+                'number' => $isFull ? $invoice->number->number : null,
+                'emitter_id' => $invoice->emitter->id->getInt(),
+                'receiver_id' => $isFull ? $invoice->receiver->id->getInt() : null,
+                'date' => $invoice->date->format('Y-m-d'),
                 'paid_on' => $invoice->paidOn()?->format('Y-m-d'),
             ]);
         } catch (\PDOException $exception) {
-            if (self::DUPLICATE_KEY_ERROR === ($exception->errorInfo[1] ?? null)) {
-                throw new InvoiceNumberAlreadyTakenException($invoice->invoiceNumber, $exception);
+            if ($isFull && self::DUPLICATE_KEY_ERROR === ($exception->errorInfo[1] ?? null)) {
+                throw new InvoiceNumberAlreadyTakenException($invoice->number, $exception);
             }
             throw $exception;
         }
@@ -182,7 +166,8 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         return new Id($this->pdo->lastInsertId());
     }
 
-    private function saveInvoiceLines($invoiceLines, Id $invoiceId): void
+    /** @param InvoiceLine[] $invoiceLines */
+    private function saveInvoiceLines(array $invoiceLines, Id $invoiceId): void
     {
         $query = 'INSERT INTO invoice_line ' .
             '(invoice_id, product, amount_cents, quantity, position, vat_percent, equivalence_surcharge_percent) ' .
@@ -194,7 +179,6 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $stmt = $this->pdo->prepare($query);
 
         $data = [];
-        /** @var InvoiceLine $line */
         foreach ($invoiceLines as $position => $line) {
             array_push(
                 $data,
@@ -211,89 +195,53 @@ class MysqlInvoiceAggregateRepository implements InvoiceAggregateRepositoryInter
         $stmt->execute($data);
     }
 
-    private function buildAggregate(array $result): InvoiceAggregate
+    private function buildInvoice(array $result): Invoice
     {
-        $invoice = $this->buildInvoice($result);
-        [$emitter, $receiver] = $this->buildTaxIdentities($result);
-
-        return new InvoiceAggregate(
-            $invoice,
-            $this->getInvoiceLines($invoice),
-            $emitter,
-            $receiver,
-            $result['counterparty_name'],
-            null === $result['counterparty_id'] ? null : new Id((int) $result['counterparty_id']),
-            null === $result['transaction_id'] ? null : new Id((int) $result['transaction_id']),
-            $result['transaction_description'],
-        );
-    }
-
-    private function buildInvoice(mixed $result): Invoice
-    {
-        return new Invoice(
-            new Id($result['id']),
-            null === $result['number'] ? null : new InvoiceNumber($result['number']),
-            new Id($result['emitter_id']),
-            null === $result['receiver_id'] ? null : new Id($result['receiver_id']),
-            new \DateTime($result['date']),
-            null === $result['paid_on'] ? null : new \DateTime($result['paid_on']),
-            InvoiceKind::from($result['kind']),
-        );
-    }
-
-    private function getInvoiceLines(Invoice $invoice): array
-    {
-        $lines = [];
-        $stmt = $this->pdo->prepare("SELECT * FROM invoice_line WHERE invoice_id = :invoice_id ORDER BY position;");
-        $invoice_id = $invoice->id->getInt();
-        $stmt->bindParam(':invoice_id', $invoice_id);
-        $stmt->execute();
-        $result = $stmt->fetchAll();
-
-        foreach ($result as $line) {
-            $lines[] = new InvoiceLine(
-                $line['product'],
-                $line['quantity'],
-                new Money($line['amount_cents']),
-                new Percentage($line['vat_percent']),
-                new Percentage((float) $line['equivalence_surcharge_percent']),
-            );
-        }
-
-        return $lines;
-    }
-
-    private function buildTaxIdentities(mixed $result): array
-    {
+        $id = new Id($result['id']);
         $emitter = new TaxIdentity(
             new Id($result['emitter_id']),
             $result['emitter_tax_name'],
             $result['emitter_tax_id'],
             new Address($result['emitter_tax_address'], $result['emitter_tax_zip_code']),
         );
-        $receiver = null === $result['receiver_id'] ? null : new TaxIdentity(
-            new Id($result['receiver_id']),
-            $result['receiver_tax_name'],
-            $result['receiver_tax_id'],
-            new Address($result['receiver_tax_address'], $result['receiver_tax_zip_code']),
-        );
-        return [$emitter, $receiver];
+        $date = new \DateTime($result['date']);
+        $lines = $this->getInvoiceLines($id);
+
+        return match (InvoiceKind::from($result['kind'])) {
+            InvoiceKind::Simplified => new SimplifiedInvoice($id, $emitter, $date, $lines),
+            InvoiceKind::Full => new FullInvoice(
+                $id,
+                new InvoiceNumber($result['number']),
+                $emitter,
+                new TaxIdentity(
+                    new Id($result['receiver_id']),
+                    $result['receiver_tax_name'],
+                    $result['receiver_tax_id'],
+                    new Address($result['receiver_tax_address'], $result['receiver_tax_zip_code']),
+                ),
+                $date,
+                $lines,
+                null === $result['paid_on'] ? null : new \DateTime($result['paid_on']),
+            ),
+        };
     }
 
-    public function getByCriteria(InvoiceCriteria $criteria): array
+    /** @return InvoiceLine[] */
+    private function getInvoiceLines(Id $invoiceId): array
     {
-        $query = self::SELECT_INVOICES;
+        $stmt = $this->pdo->prepare('SELECT * FROM invoice_line WHERE invoice_id = :invoice_id ORDER BY position');
+        $stmt->execute(['invoice_id' => $invoiceId->getInt()]);
 
-        $stmt = $this->prepareStatement($criteria, $query);
-
-        $stmt->execute();
-        $results = $stmt->fetchAll();
-        $invoices = [];
-        foreach ($results as $result) {
-            $invoices[] = $this->buildAggregate($result);
-        }
-
-        return $invoices;
+        return array_map(
+            fn (array $line) => new InvoiceLine(
+                $line['product'],
+                $line['quantity'],
+                new Money($line['amount_cents']),
+                new Percentage($line['vat_percent']),
+                new Percentage((float) $line['equivalence_surcharge_percent']),
+            ),
+            $stmt->fetchAll(),
+        );
     }
 
     private function prepareStatement(InvoiceCriteria $criteria, string $query): PDOStatement
