@@ -4,42 +4,6 @@ Most important first within each section. Each item: what and why, then open que
 
 ## Next
 
-- **Consistent invoice writes: transaction, outbox, idempotent consumers.** Size: medium to large.
-  Emitting or receiving an invoice writes several things: business, invoice, lines, income or
-  expense, and the `InvoiceEmitted` event to Redis. Idea: create the income or expense
-  asynchronously from the event, and make sure nothing is left half done if a step fails.
-  Problems left, even before going async:
-  - Dual write: the event goes to Redis after the MySQL writes. If Redis is down, or the process
-    dies in between, the invoice exists but its PDF is never rendered. The other way round cannot
-    happen: the event is published after the commit.
-  - Redis has no volume or persistence configured in `docker-compose.yml`, so queued events are lost
-    when its container is recreated.
-  - `POST /invoice` has no protection against a double click or a retried request: it emits two
-    invoices.
-  Proposal, in steps:
-  1. Done: unique `(emitter_id, number)` on `invoice`, and the numbering retried on conflict.
-  2. Done: one database transaction per use case (`UnitOfWorkInterface`): business, invoice, lines
-     and income or expense commit together or not at all.
-  3. Transactional outbox: the event is written to an `outbox` table inside that same transaction,
-     and a relay in the worker moves it to Redis and marks it sent. The event is published if and
-     only if the invoice was committed, and is delivered at least once.
-  4. Idempotent consumers: at-least-once means an event can arrive twice. Each consumer must give
-     the same result when run twice: a unique `income.invoice_id`, an "already rendered" check, or
-     an inbox table of processed event ids.
-  5. Optional, mainly for learning: move the income or expense creation to a consumer of the event,
-     now safe thanks to 3 and 4. The trade-off is eventual consistency: right after emitting, the
-     income can take a moment to show up.
-  6. Idempotency keys on `POST /invoice` and `POST /invoice/receive`: the client sends a key per
-     attempt; a repeated key returns the first result instead of emitting again.
-  7. Safety nets: retries with exponential backoff (today a failed event is re-queued at once), a
-     reconciliation command that finds invoices without income or PDF and fixes them, and Redis
-     persistence (AOF and a volume).
-  Note: compensating by deleting the invoice when a later step fails is not an option here.
-  Spanish invoices must be numbered without gaps, and an emitted invoice is corrected with a
-  rectifying invoice, not deleted. Recovery has to go forward (retry until done), not backward.
-  Open question: is step 5 worth it for this app, or is the transaction (step 2) enough, keeping
-  the queue for side effects outside the database (PDFs, emails)?
-
 - **Business page: data shown read-only, edited on demand.** Size: small. Today `BusinessPage`
   opens straight into an editable form, so a stray keystroke and a save change a customer's tax
   data (which adds a new `TaxIdentity`). Show the data as a static card (name, tax name, tax
@@ -105,6 +69,30 @@ Most important first within each section. Each item: what and why, then open que
   - Its name: `<number>.pdf` as today's download, or the custom filename item?
 
 ## Later
+
+- **Invoice events that cannot be lost, and repeated requests.** Size: medium. What is left of the
+  consistent invoice writes: an invoice and its income or expense are already saved in one
+  database transaction, and a taken number is retried.
+  - **Lost events: accepted for now** (decided 2027-01-01). `InvoiceEmitted` goes to Redis after
+    the commit, so if Redis is down, the process dies in between, or the Redis container is
+    recreated (it has no volume), the PDF is never rendered. It is rare, and fixed by hand with
+    the `invoice:render` command. Talk about it again when events do something more complex or
+    dangerous than a PDF (e.g. emails to customers). Redis stays as the queue, the typical use
+    case for workers. Options then:
+    - Transactional outbox: the event saved in an `outbox` table in the invoice's transaction, and
+      the worker passing it to Redis (a polling publisher). Worth it with several consumers.
+    - The MySQL table as the queue itself, without Redis: simpler with one worker and one database.
+    - Either way an event can arrive twice, so consumers must be safe to repeat. Rendering
+      overwrites the same file, but in place: write to a temporary file and rename it.
+    - Cheaper safety nets: Redis persistence (AOF and a volume), retries with backoff (today a
+      failed event is re-queued at once), a command that finds invoices without a PDF.
+  - **Repeated requests:** `POST /invoice` has no protection against a retried request: it makes
+    two invoices, or books the same sales twice (receiving the same invoice twice is refused).
+    The forms disable their button while saving, which covers a double click. Idempotency keys:
+    the client sends a key per attempt, and a repeated key returns the first result. Independent
+    of the events.
+  Recovery always goes forward, never by deleting the invoice: Spanish invoices are numbered
+  without gaps, and an emitted one is corrected with a rectifying invoice.
 
 - **`ops/prod.conf` serves every file under `api/`.** Size: small. Not urgent: nothing is deployed
   with it (production is a local laptop running the Docker stack). It sets `root /api` with
