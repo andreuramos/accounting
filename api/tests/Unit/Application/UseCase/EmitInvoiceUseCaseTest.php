@@ -27,6 +27,7 @@ use App\Domain\ValueObject\TransactionDirection;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
+use Test\Fixtures\FakeUnitOfWork;
 
 class EmitInvoiceUseCaseTest extends TestCase
 {
@@ -38,10 +39,12 @@ class EmitInvoiceUseCaseTest extends TestCase
     private $invoiceRepository;
     private $invoiceNumberGenerator;
     private $eventPublisher;
+    private FakeUnitOfWork $unitOfWork;
     private User $user;
 
     public function setUp(): void
     {
+        $this->unitOfWork = new FakeUnitOfWork();
         parent::setUp();
         $this->transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
         $this->taxIdentityResolver = $this->prophesize(TaxIdentityResolver::class);
@@ -339,6 +342,30 @@ class EmitInvoiceUseCaseTest extends TestCase
         $useCase($command);
     }
 
+    public function test_saves_in_one_unit_of_work_and_publishes_once_it_is_done(): void
+    {
+        $this->givenTaxIdentitiesExist();
+        $this->invoiceNumberGenerator->__invoke(Argument::any())->willReturn(new InvoiceNumber('2023-00001'));
+        $unitOfWork = $this->unitOfWork;
+        $steps = [];
+        $this->invoiceRepository->save(Argument::any())->will(function () use ($unitOfWork, &$steps) {
+            $steps[] = ['invoice', $unitOfWork->isRunning];
+            return new Id(9);
+        });
+        $this->transactionRepository->save(Argument::any())->will(function () use ($unitOfWork, &$steps) {
+            $steps[] = ['income', $unitOfWork->isRunning];
+            return new Id(1);
+        });
+        $this->eventPublisher->publish(Argument::any())->will(function () use ($unitOfWork, &$steps) {
+            $steps[] = ['event', $unitOfWork->isRunning];
+        });
+
+        $this->buildUseCase()($this->emitCommand());
+
+        $this->assertSame([['invoice', true], ['income', true], ['event', false]], $steps);
+        $this->assertSame(1, $this->unitOfWork->timesRun);
+    }
+
     public function test_retries_with_a_new_number_when_the_number_is_taken(): void
     {
         $this->givenTaxIdentitiesExist();
@@ -359,6 +386,7 @@ class EmitInvoiceUseCaseTest extends TestCase
         $result = $this->buildUseCase()($this->emitCommand());
 
         $this->assertEquals(new InvoiceNumber('2023-00002'), $result);
+        $this->assertSame(2, $this->unitOfWork->timesRun);
     }
 
     public function test_gives_up_when_every_number_is_taken(): void
@@ -415,6 +443,7 @@ class EmitInvoiceUseCaseTest extends TestCase
             $this->invoiceNumberGenerator->reveal(),
             $this->invoiceRepository->reveal(),
             $this->eventPublisher->reveal(),
+            $this->unitOfWork,
         );
     }
 

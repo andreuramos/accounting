@@ -20,6 +20,7 @@ use App\Domain\ValueObject\TransactionDirection;
 use PHPUnit\Framework\TestCase;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
+use Test\Fixtures\FakeUnitOfWork;
 
 class RecordSimplifiedInvoiceUseCaseTest extends TestCase
 {
@@ -28,9 +29,11 @@ class RecordSimplifiedInvoiceUseCaseTest extends TestCase
     private $taxIdentityResolver;
     private $invoiceRepository;
     private $transactionRepository;
+    private FakeUnitOfWork $unitOfWork;
 
     public function setUp(): void
     {
+        $this->unitOfWork = new FakeUnitOfWork();
         $this->taxIdentityResolver = $this->prophesize(TaxIdentityResolver::class);
         $this->taxIdentityResolver->forAccount(new Id(2))->willReturn(
             new TaxIdentity(new Id(7), 'Cervesera SL', 'B07654321', new Address('Camp Llarg 20', '07130')),
@@ -104,6 +107,7 @@ class RecordSimplifiedInvoiceUseCaseTest extends TestCase
             $this->taxIdentityResolver->reveal(),
             $this->invoiceRepository->reveal(),
             $this->transactionRepository->reveal(),
+            $this->unitOfWork,
         );
     }
 }

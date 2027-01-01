@@ -3,6 +3,7 @@
 namespace App\Application\UseCase\RecordSimplifiedInvoice;
 
 use App\Application\Service\TaxIdentityResolver;
+use App\Application\Service\UnitOfWorkInterface;
 use App\Domain\Entities\SimplifiedInvoice;
 use App\Domain\Entities\Transaction;
 use App\Domain\Repository\InvoiceRepositoryInterface;
@@ -19,11 +20,17 @@ class RecordSimplifiedInvoiceUseCase
         private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceRepositoryInterface $invoiceRepository,
         private readonly TransactionRepositoryInterface $transactionRepository,
+        private readonly UnitOfWorkInterface $unitOfWork,
     ) {
     }
 
     /** @return Id of the income of the invoice */
     public function __invoke(RecordSimplifiedInvoiceCommand $command): Id
+    {
+        return $this->unitOfWork->run(fn () => $this->saveInvoiceAndIncome($command));
+    }
+
+    private function saveInvoiceAndIncome(RecordSimplifiedInvoiceCommand $command): Id
     {
         $emitterTaxIdentity = $this->taxIdentityResolver->forAccount($command->accountId);
         $invoice = new SimplifiedInvoice(

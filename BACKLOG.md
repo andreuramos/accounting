@@ -8,22 +8,18 @@ Most important first within each section. Each item: what and why, then open que
   Emitting or receiving an invoice writes several things: business, invoice, lines, income or
   expense, and the `InvoiceEmitted` event to Redis. Idea: create the income or expense
   asynchronously from the event, and make sure nothing is left half done if a step fails.
-  Problems found today, even before going async:
-  - No database transaction anywhere (`beginTransaction` is never called). The invoice row and its
-    lines are separate statements, so a failure in between leaves an invoice without lines. That
-    invoice then cannot be loaded: `Invoice` throws on empty lines. The same goes for an
-    invoice without its income.
+  Problems left, even before going async:
   - Dual write: the event goes to Redis after the MySQL writes. If Redis is down, or the process
-    dies in between, the invoice exists but its PDF is never rendered. The other way round is not
-    possible today, but it would be with a transaction (event published, then rollback).
+    dies in between, the invoice exists but its PDF is never rendered. The other way round cannot
+    happen: the event is published after the commit.
   - Redis has no volume or persistence configured in `docker-compose.yml`, so queued events are lost
     when its container is recreated.
   - `POST /invoice` has no protection against a double click or a retried request: it emits two
     invoices.
   Proposal, in steps:
   1. Done: unique `(emitter_id, number)` on `invoice`, and the numbering retried on conflict.
-  2. One database transaction per use case: invoice, lines and income or expense commit together
-     or not at all. This alone solves the inconsistency, because they all live in one database.
+  2. Done: one database transaction per use case (`UnitOfWorkInterface`): business, invoice, lines
+     and income or expense commit together or not at all.
   3. Transactional outbox: the event is written to an `outbox` table inside that same transaction,
      and a relay in the worker moves it to Redis and marks it sent. The event is published if and
      only if the invoice was committed, and is delivered at least once.
@@ -338,7 +334,11 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- refactor: full and simplified invoices are kinds of an abstract `Invoice`, merged with
+- feat: invoices saved whole or not at all: emitting, receiving and recording a simplified invoice
+  write the business, invoice, lines and income or expense in one database transaction
+  (`UnitOfWorkInterface`), step 2 of the consistent invoice writes. The `InvoiceEmitted` event is
+  published after the commit, and a taken invoice number is retried in a new transaction
+- `428088fc` refactor: full and simplified invoices are kinds of an abstract `Invoice`, merged with
   `InvoiceAggregate`: a `final` `FullInvoice` with its number and receiver, required, which alone
   can be marked paid and rendered, and a `final` `SimplifiedInvoice`, paid on its date, with no
   surcharge; stored as before, one `invoice` table whose `kind` says which to build. The invoice

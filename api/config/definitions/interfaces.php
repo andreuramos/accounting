@@ -3,6 +3,7 @@
 use App\Application\Auth\AuthTokenDecoderInterface;
 use App\Application\Auth\AuthTokenGeneratorInterface;
 use App\Application\Service\EventPublisherInterface;
+use App\Application\Service\UnitOfWorkInterface;
 use App\Application\UseCase\RefreshToken\RefreshTokenGeneratorInterface;
 use App\Domain\Repository\AccountRepositoryInterface;
 use App\Domain\Repository\AttachmentRepositoryInterface;
@@ -31,6 +32,7 @@ use App\Infrastructure\Service\LocalAttachmentStorage;
 use App\Infrastructure\Service\LocalFileDeleter;
 use App\Infrastructure\Service\LocalFileReader;
 use App\Infrastructure\Service\LocalFileSaver;
+use App\Infrastructure\Service\MysqlUnitOfWork;
 use App\Infrastructure\Service\RedisEventPublisher;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -52,5 +54,6 @@ return [
     RefreshTokenGeneratorInterface::class => DI\get(JWTRefreshTokenGenerator::class),
     TaxDataAggregateRepositoryInterface::class => DI\get(MysqlTaxDataAggregateRepository::class),
     TransactionRepositoryInterface::class => DI\get(MysqlTransactionRepository::class),
+    UnitOfWorkInterface::class => DI\get(MysqlUnitOfWork::class),
     UserRepositoryInterface::class => DI\get(MysqlUserRepository::class),
 ];

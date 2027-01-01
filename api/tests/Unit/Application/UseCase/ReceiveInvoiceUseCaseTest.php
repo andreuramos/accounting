@@ -26,6 +26,7 @@ use App\Domain\ValueObject\Money;
 use App\Domain\ValueObject\Percentage;
 use App\Domain\ValueObject\TransactionDirection;
 use PHPUnit\Framework\TestCase;
+use Test\Fixtures\FakeUnitOfWork;
 use Test\Fixtures\Invoices;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -42,11 +43,13 @@ class ReceiveInvoiceUseCaseTest extends TestCase
     private $taxIdentityResolver;
     private $invoiceRepository;
     private $transactionRepository;
+    private FakeUnitOfWork $unitOfWork;
     private User $user;
     private ReceiveInvoiceCommand $command;
     
     public function setUp(): void
     {
+        $this->unitOfWork = new FakeUnitOfWork();
         $this->taxIdentityResolver = $this->prophesize(TaxIdentityResolver::class);
         $this->invoiceRepository = $this->prophesize(InvoiceRepositoryInterface::class);
         $this->transactionRepository = $this->prophesize(TransactionRepositoryInterface::class);
@@ -271,6 +274,7 @@ class ReceiveInvoiceUseCaseTest extends TestCase
             $this->taxIdentityResolver->reveal(),
             $this->invoiceRepository->reveal(),
             $this->transactionRepository->reveal(),
+            $this->unitOfWork,
         );
     }
 

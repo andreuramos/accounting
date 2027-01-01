@@ -3,6 +3,7 @@
 namespace App\Application\UseCase\EmitInvoice;
 
 use App\Application\Service\TaxIdentityResolver;
+use App\Application\Service\UnitOfWorkInterface;
 use App\Application\Service\EventPublisherInterface;
 use App\Application\Service\InvoiceLinesFactory;
 use App\Domain\Entities\Business;
@@ -28,70 +29,59 @@ class EmitInvoiceUseCase
         private readonly InvoiceNumberGenerator $invoiceNumberGenerator,
         private readonly InvoiceRepositoryInterface $invoiceRepository,
         private readonly EventPublisherInterface $eventPublisher,
+        private readonly UnitOfWorkInterface $unitOfWork,
     ) {
     }
 
     public function __invoke(EmitInvoiceCommand $command): InvoiceNumber
     {
-        $emitterTaxIdentity = $this->taxIdentityResolver->forAccount($command->user->accountId());
-        $receiverTaxIdentity = $this->taxIdentityResolver->forBusiness($this->receiverBusiness($command));
-        $invoiceLines = InvoiceLinesFactory::fromArrays($command->invoiceLines);
-        [$invoice, $invoiceId] = $this->saveWithNextNumber(
-            $command,
-            $invoiceLines,
-            $emitterTaxIdentity,
-            $receiverTaxIdentity,
-        );
-
-        $income = new Transaction(
-            new Id(null),
-            $command->user->accountId(),
-            TransactionDirection::Income,
-            // the income is the base amount, VAT excluded, like expenses
-            $invoice->baseAmount,
-            "invoice " . $invoice->number,
-            $command->date,
-            $invoiceId,
-        );
-        $this->transactionRepository->save($income);
+        $invoice = $this->emitWithNextNumber($command);
 
         $this->publishEvent($invoice, $command->user->accountId());
 
         return $invoice->number;
     }
 
-    /** @return array{FullInvoice, Id} */
-    private function saveWithNextNumber(
+    private function emitWithNextNumber(
         EmitInvoiceCommand $command,
-        array $invoiceLines,
-        TaxIdentity $emitterTaxIdentity,
-        TaxIdentity $receiverTaxIdentity,
         int $attemptsLeft = self::NUMBERING_ATTEMPTS,
-    ): array {
+    ): FullInvoice {
+        try {
+            return $this->unitOfWork->run(fn () => $this->saveInvoiceAndIncome($command));
+        } catch (InvoiceNumberAlreadyTakenException $exception) {
+            if (1 === $attemptsLeft) {
+                throw $exception;
+            }
+
+            return $this->emitWithNextNumber($command, $attemptsLeft - 1);
+        }
+    }
+
+    private function saveInvoiceAndIncome(EmitInvoiceCommand $command): FullInvoice
+    {
+        $emitterTaxIdentity = $this->taxIdentityResolver->forAccount($command->user->accountId());
+        $receiverTaxIdentity = $this->taxIdentityResolver->forBusiness($this->receiverBusiness($command));
         $invoice = new FullInvoice(
             new Id(null),
             ($this->invoiceNumberGenerator)($command->user->accountId()),
             $emitterTaxIdentity,
             $receiverTaxIdentity,
             $command->date,
-            $invoiceLines,
+            InvoiceLinesFactory::fromArrays($command->invoiceLines),
         );
+        $invoiceId = $this->invoiceRepository->save($invoice);
 
-        try {
-            return [$invoice, $this->invoiceRepository->save($invoice)];
-        } catch (InvoiceNumberAlreadyTakenException $exception) {
-            if (1 === $attemptsLeft) {
-                throw $exception;
-            }
+        $this->transactionRepository->save(new Transaction(
+            new Id(null),
+            $command->user->accountId(),
+            TransactionDirection::Income,
+            $invoice->baseAmount,
+            "invoice " . $invoice->number,
+            $command->date,
+            $invoiceId,
+        ));
 
-            return $this->saveWithNextNumber(
-                $command,
-                $invoiceLines,
-                $emitterTaxIdentity,
-                $receiverTaxIdentity,
-                $attemptsLeft - 1,
-            );
-        }
+        return $invoice;
     }
 
     private function receiverBusiness(EmitInvoiceCommand $command): Business

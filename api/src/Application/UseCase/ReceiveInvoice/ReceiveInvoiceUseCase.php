@@ -4,6 +4,7 @@ namespace App\Application\UseCase\ReceiveInvoice;
 
 use App\Application\Service\InvoiceLinesFactory;
 use App\Application\Service\TaxIdentityResolver;
+use App\Application\Service\UnitOfWorkInterface;
 use App\Domain\Entities\Business;
 use App\Domain\Entities\FullInvoice;
 use App\Domain\Entities\TaxIdentity;
@@ -23,6 +24,7 @@ class ReceiveInvoiceUseCase
         private readonly TaxIdentityResolver $taxIdentityResolver,
         private readonly InvoiceRepositoryInterface $invoiceRepository,
         private readonly TransactionRepositoryInterface $transactionRepository,
+        private readonly UnitOfWorkInterface $unitOfWork,
     ) {
     }
 
@@ -30,6 +32,12 @@ class ReceiveInvoiceUseCase
     public function __invoke(ReceiveInvoiceCommand $command): Id
     {
         $this->guardInvoiceDoesNotYetExist($command);
+
+        return $this->unitOfWork->run(fn () => $this->saveInvoiceAndExpense($command));
+    }
+
+    private function saveInvoiceAndExpense(ReceiveInvoiceCommand $command): Id
+    {
         $receiver_tax_identity = $this->taxIdentityResolver->forAccount($command->user->accountId());
         $emitter_tax_identity = $this->taxIdentityResolver->forBusiness($this->emitterBusiness($command));
 
