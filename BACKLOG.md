@@ -322,7 +322,9 @@ one, and works the same way (a rate per invoice, subtracted from the total inste
 
 ## Done
 
-- feat: invoices saved whole or not at all: emitting, receiving and recording a simplified invoice
+- fix: emitting an invoice with Redis down returns its number instead of an error that invited to
+  emit it again; the event is logged with its data, to render the PDF with `invoice:render`
+- `f6c3babf` feat: invoices saved whole or not at all: emitting, receiving and recording a simplified invoice
   write the business, invoice, lines and income or expense in one database transaction
   (`UnitOfWorkInterface`), step 2 of the consistent invoice writes. The `InvoiceEmitted` event is
   published after the commit, and a taken invoice number is retried in a new transaction

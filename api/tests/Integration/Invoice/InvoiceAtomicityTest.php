@@ -19,6 +19,9 @@ use App\Domain\ValueObject\ExpenseCategory;
 use App\Domain\ValueObject\Id;
 use App\Domain\ValueObject\InvoiceNumber;
 use App\Infrastructure\ContainerFactory;
+use App\Infrastructure\Service\RedisEventPublisher;
+use App\Infrastructure\Service\RedisEventQueue;
+use Predis\Client;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Test\Integration\EndpointTest;
@@ -153,6 +156,20 @@ class InvoiceAtomicityTest extends EndpointTest
         $this->assertStringEndsWith('-00002', $number->number);
         $this->assertSame(2, $this->countRows('invoice WHERE emitter_id IN (' . $this->taxIdentities() . ')'));
         $this->assertSame(2, $this->countRows('transaction WHERE account_id = ' . $this->user->accountId()->getInt()));
+    }
+
+    public function test_emitting_succeeds_when_redis_is_unreachable(): void
+    {
+        $unreachableRedis = new Client(['host' => '127.0.0.1', 'port' => 1]);
+        $this->container->set(EventPublisherInterface::class, new RedisEventPublisher(
+            new RedisEventQueue($unreachableRedis),
+            fn (string $line) => null,
+        ));
+
+        $number = $this->container->get(EmitInvoiceUseCase::class)($this->emitCommand());
+
+        $this->assertStringEndsWith('-00001', $number->number);
+        $this->assertSame(1, $this->countRows('invoice WHERE emitter_id IN (' . $this->taxIdentities() . ')'));
     }
 
     private function givenTransactionsCannotBeSaved(): void
